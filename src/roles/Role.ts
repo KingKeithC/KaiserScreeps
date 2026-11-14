@@ -1,13 +1,15 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { Colony } from 'Colony';
 import { CreepExtra } from 'Creep';
-import { GetRandomName } from 'Data';
+import { GetRandomName, RESOURCES_NON_ENERGY } from 'Data';
 import { RoomExtra } from 'Room';
+import { Build, Repair, Retire } from 'tasks';
 import { Transfer } from 'tasks/Transfer';
 import { CreepTask } from 'tasks/types';
 import { Filters, MakeBody, Sorts } from 'utils/Collections';
 import { TryCollectFromAdjacent, TryTransferToAdjacent } from 'utils/CreepUtils';
 import { Logger } from 'utils/Logger';
+import { CreatePendingRepairs, RepairPrioritySelection } from 'utils/RepairUtils';
 import { FirstBodyByEnergyCapacity } from 'utils/RoomUtils';
 
 export interface CreepRole {
@@ -242,5 +244,91 @@ export abstract class CreepRoleBase {
     );
     if (towerSupply) return towerSupply;
     return null;
+  }
+
+  SelectHaulerTask(creep: CreepExtra): CreepTask | null {
+    const storeTask = Transfer.stash(creep);
+
+    // Store any non-energy resources first
+    if (creep.HasNonEnergy && storeTask) return storeTask;
+
+    // If the creep has energy, try to deliver it to various structures in order of priority.
+    if (creep.HasEnergy) {
+      // Resupply the spawns/extensions
+      const spawnSupply = Transfer.supply(creep, creep.AssignedRoom.SpawnsOrExtensions);
+      if (spawnSupply) return spawnSupply;
+
+      // Or refill towers needing energy that aren't next to a miner
+      const tower = this.TowerNotNearMinersAndNeedingEnergy(creep);
+      if (tower) return tower;
+
+      // Or refill the terminal with a base amount of energy
+      const terminal = creep.AssignedRoom.terminal;
+      if (terminal && terminal.isActive() && terminal.store.getUsedCapacity(RESOURCE_ENERGY) <= 20_000)
+        return new Transfer(terminal);
+
+      // Or refill lab energy
+      const labs: StructureLab[] = creep.AssignedRoom.find(FIND_MY_STRUCTURES, {
+        filter: s => Filters.StructureLab(s) && s.isActive() && s.store.getFreeCapacity(RESOURCE_ENERGY) > 0,
+      });
+      for (const lab of labs) return new Transfer(lab);
+
+      // Leftover energy or resources can be stored
+      if (storeTask) return storeTask;
+    }
+
+    if (!creep.IsFull) {
+      const minSearchAmount = Math.min(creep.FreeCapacity(), 100);
+      let gather = Transfer.supply(creep, { collect: [RESOURCE_ENERGY], minAmount: minSearchAmount });
+      gather ??= Transfer.supply(creep, { collect: RESOURCES_NON_ENERGY });
+      gather ??= Transfer.fromStorage(creep.AssignedRoom, 0);
+      if (gather) return gather;
+    }
+
+    return null;
+  }
+
+  NearestConstruction(creep: CreepExtra): Build | null {
+    return Build.nearestPriority(
+      creep,
+      creep.colony.FlatMapOverWorkableRooms(room => room.find(FIND_MY_CONSTRUCTION_SITES)),
+    );
+  }
+
+  NearestRepair(creep: CreepExtra): Repair | null {
+    const groups: RepairPrioritySelection[] = [];
+    const pendingRooms = creep.colony.FlatMapOverWorkableRooms(room => {
+      if (room.controller?.my && room.find(FIND_MY_STRUCTURES, { filter: Filters.StructureTower }).length > 0)
+        return [];
+      return [{ room, pending: CreatePendingRepairs(room) }];
+    });
+    for (const { room, pending } of pendingRooms) {
+      pending.priorities.forEach((priority, index) => {
+        const candidates = pending.candidates.filter(structure =>
+          priority.allowedStructures.includes(structure.structureType),
+        );
+        const selection = priority.callback(room, candidates);
+        groups[index] ??= { repairs: [], maxWorkers: selection.maxWorkers };
+        groups[index].repairs.push(...selection.repairs);
+      });
+    }
+    const inProgress = [...creep.colony.AssignedTasks(Repair, creep)];
+    for (const group of groups) {
+      const repair = Repair.nearestInGroup(creep, group, inProgress);
+      if (repair) return repair;
+    }
+    return null;
+  }
+
+  RetireEnabled = false;
+  RetireWhenIdleFor = 30;
+  ConsiderRetirement(creep: CreepExtra, idleTime = this.RetireWhenIdleFor): Retire | null {
+    const spawn = creep.AssignedRoom.SpawnsOrExtensions.filter(Filters.StructureSpawn).pop();
+    if (!(spawn && this.RetireEnabled && creep.LifetimeIdle > idleTime)) return null;
+    const remaining = this.GetRoomCreepsInRole(creep.AssignedRoom).filter(
+      worker => !(worker.currentTask instanceof Retire),
+    );
+    if (remaining.length <= this.GetRoomQuota(creep.AssignedRoom)) return null;
+    return new Retire(spawn);
   }
 }
