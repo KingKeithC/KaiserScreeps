@@ -50,7 +50,7 @@ export class Worker extends CreepRoleBase implements CreepRole {
       storage.store.getUsedCapacity(RESOURCE_ENERGY) < creep.AssignedRoom.StorageWartimeEnergyBuffer;
 
     // ------ STORE ------
-    if (storage && !creep.IsEmpty && (storageLow || haulerCount === 0)) {
+    if (storage && !creep.IsEmpty && (creep.HasNonEnergy || storageLow || haulerCount === 0)) {
       const store = Transfer.stash(creep, storage);
       if (store) return store;
     }
