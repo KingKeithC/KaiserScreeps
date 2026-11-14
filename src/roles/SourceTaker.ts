@@ -74,7 +74,7 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
   }
 
   GetNewCreepBody(): BodyPartConstant[] {
-    return MakeBody([TOUGH, 20], [MOVE, 12], [HEAL, 4]);
+    return MakeBody([MOVE, 6], [HEAL, 6]);
   }
 
   override OnSpawn(creep: CreepExtra): void {

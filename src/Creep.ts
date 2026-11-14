@@ -3,7 +3,7 @@ import type { RoomExtra } from 'Room';
 import { Logger } from 'utils/Logger';
 import { Colony } from 'Colony';
 import { CreepRole } from 'roles/Role';
-import { DeserializeRoomPosition, OK_MOVE_DONE, SerializeRoomPosition } from 'utils/Collections';
+import { DeserializeRoomPosition, Filters, OK_MOVE_DONE, SerializeRoomPosition, Sorts } from 'utils/Collections';
 import { CreepTask, DeserializeTask } from 'tasks/types';
 import { FromEdgeIntoRoom as DirectionIntoRoomFromEdge, EdgeStoodOn } from 'utils/CreepUtils';
 import { Scout, ScoutingReport } from 'roles/Scout';
@@ -306,10 +306,27 @@ export class CreepExtra extends Creep {
   EndOfTick(): void {
     this.LastPos = this.pos;
 
-    if (this.fatigue > 0 || this.spawning) return; // Fatigue and spawning don't count as idle
+    // If we have the ability to heal and are injured or have injured allies nearby,
+    // cancel any move order, and do healing.
+    if (this.getActiveBodyparts(HEAL) > 0) {
+      // Heal nearby injured allies within a range of 3.
+      const nearby = this.pos.findInRange(FIND_MY_CREEPS, 3, { filter: Filters.Damaged });
+      if (nearby.length > 0) {
+        this.cancelOrder('move');
+        const mostDamaged = nearby.sort(Sorts.StructureHitsRatioDesc).pop();
+        if (mostDamaged) if (this.heal(mostDamaged) === OK) this.ActedThisTick = true;
+      }
+
+      // If allies are ok and we haven't acted yet and are injured, heal ourselves.
+      if (!this.ActedThisTick && this.hits < this.hitsMax) {
+        this.cancelOrder('move');
+        if (this.heal(this) === OK) this.ActedThisTick = true;
+      }
+    }
 
     // If we didn't move and didn't act, and aren't tired, increment the idle counter
-    if (!(this.MovedBetweenRooms || this.MovedBetweenTicks || this.ActedThisTick)) this.IncrementIdle();
+    if (!(this.fatigue > 0 || this.spawning || this.MovedBetweenRooms || this.MovedBetweenTicks || this.ActedThisTick))
+      this.IncrementIdle();
   }
 
   MovedBetweenRooms = false;

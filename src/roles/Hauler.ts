@@ -4,6 +4,7 @@ import { RoomExtra } from 'Room';
 import { Transfer } from 'tasks/Transfer';
 import { CreepTask } from 'tasks/types';
 import { Filters, MakeBody } from 'utils/Collections';
+import { TryTransferToAdjacent } from 'utils/CreepUtils';
 import { CreepRole, CreepRoleBase } from './Role';
 
 export class Hauler extends CreepRoleBase implements CreepRole {
@@ -85,6 +86,14 @@ export class Hauler extends CreepRoleBase implements CreepRole {
   }
 
   TickCreep(creep: CreepExtra): void {
-    this.AmbientWorkerTransfers(creep);
+    if (this.AmbientWorkerTransfers(creep)) return;
+    if (
+      TryTransferToAdjacent(
+        creep,
+        creep.pos.findInRange(FIND_MY_CREEPS, 1, { filter: Filters.CreepMemoryRoleName('Worker') }),
+        [RESOURCE_ENERGY],
+      ) === OK
+    )
+      return;
   }
 }

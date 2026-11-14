@@ -114,7 +114,7 @@ export abstract class CreepRoleBase {
   OnCleanup(): void {
     return;
   }
-  OnSpawn(_creep: CreepExtra): void {
+  OnSpawn(creep: CreepExtra): void {
     return;
   }
   OnSpawnScheduled(room: RoomExtra, name: string): void {
@@ -123,10 +123,10 @@ export abstract class CreepRoleBase {
   RoomTickEnd(): void {
     return;
   }
-  RoomTickStart(_room: RoomExtra): void {
+  RoomTickStart(room: RoomExtra): void {
     return;
   }
-  TickCreep(_creep: CreepExtra): void {
+  TickCreep(creep: CreepExtra): void {
     return;
   }
   EndOfTick(): void {
@@ -210,7 +210,7 @@ export abstract class CreepRoleBase {
     return ERR_NOT_FOUND;
   }
 
-  AmbientWorkerTransfers(creep: CreepExtra): void {
+  AmbientWorkerTransfers(creep: CreepExtra): boolean {
     if (
       TryTransferToAdjacent(
         creep,
@@ -218,12 +218,15 @@ export abstract class CreepRoleBase {
         [RESOURCE_ENERGY],
       ) === OK
     )
-      return;
-    if (TryCollectFromAdjacent(creep, creep.pos.findInRange(FIND_STRUCTURES, 1).filter(Filters.StructureContainer)))
-      return;
-    if (TryCollectFromAdjacent(creep, creep.pos.findInRange(creep.AssignedRoom.LinkReceivers, 1)) === OK) return;
-    if (TryCollectFromAdjacent(creep, creep.pos.findInRange(FIND_DROPPED_RESOURCES, 1)) === OK) return;
-    if (TryCollectFromAdjacent(creep, creep.pos.findInRange(FIND_TOMBSTONES, 1)) === OK) return;
+      return true;
+    if (
+      TryCollectFromAdjacent(creep, creep.pos.findInRange(FIND_STRUCTURES, 1).filter(Filters.StructureContainer)) === OK
+    )
+      return true;
+    if (TryCollectFromAdjacent(creep, creep.pos.findInRange(creep.AssignedRoom.LinkReceivers, 1)) === OK) return true;
+    if (TryCollectFromAdjacent(creep, creep.pos.findInRange(FIND_DROPPED_RESOURCES, 1)) === OK) return true;
+    if (TryCollectFromAdjacent(creep, creep.pos.findInRange(FIND_TOMBSTONES, 1)) === OK) return true;
+    return false;
   }
 
   TowerNotNearMinersAndNeedingEnergy(creep: CreepExtra, minFreepCapacity = 100): Transfer | null {
