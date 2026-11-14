@@ -1,12 +1,12 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { CreepExtra } from 'Creep';
-import { some, sum } from 'lodash';
+import { some } from 'lodash';
 import { RoomExtra } from 'Room';
 
 import { Build, Mine, Repair, Transfer, UpgradeController } from 'tasks';
 import { Retire } from 'tasks/Retire';
 import { CreepTask } from 'tasks/types';
-import { Filters, GetValueByName, MakeBody } from 'utils/Collections';
+import { Filters, MakeBody } from 'utils/Collections';
 import { BodyCost, TryCollectFromAdjacent } from 'utils/CreepUtils';
 import { CreatePendingRepairs, RepairPrioritySelection } from 'utils/RepairUtils';
 import { CreepRoleBase, CreepRole } from './Role';
@@ -35,52 +35,8 @@ export class Worker extends CreepRoleBase implements CreepRole {
     this.AmbientWorkerTransfers(creep);
   }
 
-  GetMinQuota(_room: RoomExtra) {
-    return 1;
-  }
-
-  GetMaxQuota(room: RoomExtra) {
-    return room.WorkableClaimedSources.length * 2;
-  }
-
-  GrowAmount = 1;
-  GrowQuotaWhenEnergyAbove = 3000;
-
-  ShrinkAmount = 1;
-  ShrinkQuotaWhenEnergyBelow = 1000;
-
-  rollingAvgEnergyInSources: { [roomName: Room['name']]: number } = {};
-  private energySamplesByRoom: { [roomName: Room['name']]: number } = {};
-
-  RoomTickStart(room: RoomExtra): void {
-    // Dont count storage in the energy calculation, only sources and workers' carried energy.
-    const sourceEnergy = sum(
-      room.colony.Logistics.Sources(room.WorkableAreaRoomNames, RESOURCE_ENERGY).map(source => source[1]),
-    );
-    const workerEnergy = sum(
-      room.GetAssignedCreepsOfRole('Worker').map(creep => creep.store.getUsedCapacity(RESOURCE_ENERGY) ?? 0),
-    );
-    const energyInSources = sourceEnergy + workerEnergy;
-    const sampleCount = GetValueByName(this.energySamplesByRoom, room, () => 0) + 1;
-    const previousAverage = GetValueByName(this.rollingAvgEnergyInSources, room, () => 0);
-
-    this.rollingAvgEnergyInSources[room.name] = previousAverage + (energyInSources - previousAverage) / sampleCount;
-    this.energySamplesByRoom[room.name] = sampleCount;
-  }
-
-  GetQuotaChange(room: RoomExtra): number {
-    const energyInSources = GetValueByName(this.rollingAvgEnergyInSources, room, () => 0);
-    this.log.info('Rolling Average Energy In Sources', {
-      room: room.name,
-      energyInSources,
-      sampleCount: GetValueByName(this.energySamplesByRoom, room, () => 0),
-    });
-    this.rollingAvgEnergyInSources[room.name] = 0;
-    this.energySamplesByRoom[room.name] = 0;
-    if (energyInSources > this.GrowQuotaWhenEnergyAbove) return this.GrowAmount;
-    // Shrinking is only done by idle workers
-    // if (energyInSources < this.ShrinkQuotaWhenEnergyBelow) return -this.ShrinkAmount;
-    return 0;
+  GetMinQuota(room: RoomExtra) {
+    return room.WorkableClaimedSources.length;
   }
 
   IsSpawnNeeded(room: RoomExtra) {
@@ -144,9 +100,6 @@ export class Worker extends CreepRoleBase implements CreepRole {
     );
   }
 
-  private deathLockoutTimes: { [roomName: Room['name']]: number } = {};
-
-  DeathLockoutDuration = 100;
   WorkersMineBelowMinerBodyTotalCost = 1000;
   DesiredStorageTasks = 2;
   RetireEnabled = true;
@@ -197,20 +150,13 @@ export class Worker extends CreepRoleBase implements CreepRole {
     return null;
   }
 
-  ConsiderRetirement(creep: CreepExtra, quotaChangeOnDeath = true, idleTime = this.RetireWhenIdleFor): Retire | null {
+  ConsiderRetirement(creep: CreepExtra, idleTime = this.RetireWhenIdleFor): Retire | null {
     const spawn = creep.AssignedRoom.SpawnsOrExtensions.filter(Filters.StructureSpawn).pop();
     if (!(spawn && this.RetireEnabled && creep.LifetimeIdle > idleTime)) return null;
-
-    // Change the quota if there is no death lockout
-    if (
-      quotaChangeOnDeath &&
-      Game.time - GetValueByName(this.deathLockoutTimes, creep.AssignedRoom, () => 0) > this.DeathLockoutDuration &&
-      this.GetRoomCreepsInRole(creep.AssignedRoom).length > 1
-    ) {
-      this.ChangeQuota(creep.AssignedRoom, -this.ShrinkAmount, false);
-      this.deathLockoutTimes[creep.AssignedRoom.name] = Game.time;
-    }
-
+    const remaining = this.GetRoomCreepsInRole(creep.AssignedRoom).filter(
+      worker => !(worker.currentTask instanceof Retire),
+    );
+    if (remaining.length <= this.GetRoomQuota(creep.AssignedRoom)) return null;
     return new Retire(spawn);
   }
 

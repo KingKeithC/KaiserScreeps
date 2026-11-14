@@ -1,5 +1,4 @@
 import { CreepExtra } from 'Creep';
-import { Filters } from 'utils/Collections';
 import { Logger } from 'utils/Logger';
 import { RegisterTask, TaskActionResult } from 'tasks/types';
 import { TargetTask } from './TargetTask';
@@ -62,14 +61,6 @@ export class UpgradeController extends TargetTask<StructureController> {
 
   isCreepAbleToContinue(creep: CreepExtra): boolean {
     if (!creep.HasEnergy) return false;
-    // If we are in upgrade mode, and the creep is a maintainer,
-    // and spawns need energy, end early
-    if (
-      this.mode === 'upgrade' &&
-      Filters.CreepRoleName('Maintainer')(creep) &&
-      creep.AssignedRoom.energyAvailable < creep.AssignedRoom.energyCapacityAvailable
-    )
-      return false;
     return true;
   }
 

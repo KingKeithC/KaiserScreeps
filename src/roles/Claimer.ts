@@ -31,15 +31,7 @@ export class Claimer extends CreepRoleBase implements CreepRole {
     return this.UnworkedClaims(room).length > 0;
   }
 
-  override GetMaxQuota(): number {
-    return 1;
-  }
-
   override GetMinQuota(): number {
-    return 0;
-  }
-
-  override GetQuotaChange(): number {
     return 1;
   }
 
@@ -72,8 +64,7 @@ export class Claimer extends CreepRoleBase implements CreepRole {
         claimedRoom.controller.owner.username !== username &&
         claimedRoom.controller.safeMode !== undefined
       ) {
-        this.log.warn('Claimed room in safe mode, delaying spawn and lowering quota.');
-        this.ChangeQuota(room, -1, false);
+        this.log.warn('Claimed room in safe mode, delaying spawn.');
         this.dontSpawnBefore[room.name] = Game.time + claimedRoom.controller.safeMode;
         continue;
       } else ret.push(claim);

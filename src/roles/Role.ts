@@ -5,7 +5,7 @@ import { GetRandomName } from 'Data';
 import { RoomExtra } from 'Room';
 import { Transfer } from 'tasks/Transfer';
 import { CreepTask } from 'tasks/types';
-import { Filters, GetValueByName, MakeBody, Sorts } from 'utils/Collections';
+import { Filters, MakeBody, Sorts } from 'utils/Collections';
 import { TryCollectFromAdjacent, TryTransferToAdjacent } from 'utils/CreepUtils';
 import { Logger } from 'utils/Logger';
 import { FirstBodyByEnergyCapacity } from 'utils/RoomUtils';
@@ -89,132 +89,17 @@ export abstract class CreepRoleBase {
     return `[role ${this.roleName}]`;
   }
 
-  /**
-   * Get a delta for how much the quota should change by.
-   * @param room The room in which to change quotas.
-   * @returns A delta for how much the quota should change
-   */
-  GetQuotaChange(room: RoomExtra): number {
-    return 0;
-  }
-
-  /**
-   * Get the maximum allowed quota of this role.
-   *
-   * Defaults to the min quota, no change allowed.
-   *
-   * @param room
-   * @returns
-   */
-  GetMaxQuota(room: RoomExtra): number {
-    return this.GetMinQuota(room);
-  }
-
-  // Mapping of room name to the current live quota value.
-  private currentRoomQuotas: { [roomName: RoomExtra['name']]: number } = {};
-
-  // Mapping of room name to the last time we called `SetQuota` for it.
-  private roomQuotaChangeCheckTimes: { [roomName: RoomExtra['name']]: number } = {};
-
-  // Default number of ticks between invocations of `GetQuotaChange`
-  protected RoleQuotaChangeFrequency = 500;
-
-  /**
-   * Base quota lookup for current value from cache, while respecting a
-   * room's `roleLimits`, and without updating the `roomQuotaCheckTimes`.
-   */
-  private CurrentQuota(room: RoomExtra): number {
-    const current = GetValueByName(this.currentRoomQuotas, room, () => this.GetRoomCreepsInRole(room).length);
+  protected QuotaOverride(room: RoomExtra, current: number): number | undefined {
     const overridenQuota = (room.memory.roleLimits ??= {})[this.roleName];
     if (overridenQuota !== undefined) {
       this.log.warn('Quota overridden.', { '<room>': room, current, overridenQuota });
-      return overridenQuota;
     }
-    return Math.min(this.GetMaxQuota(room), Math.max(this.GetMinQuota(room), current));
+    return overridenQuota;
   }
 
-  /**
-   * Change the quota for this role in the given room by some amount.
-   *
-   * This function updates the check times for the role, so
-   * automated checking will be delayed until the next cycle by calling this.
-   *
-   * @param room The room to change the quota in.
-   * @param quotaDelta Either a new number for the quota, or a function on the current quota to a new quota.
-   * @param current The current quota, optional to save the lookup if you already have the amount.
-   * @param minQuota The minimum quota, optional to save the lookup if you already have the amount.
-   * @param maxQuota The maximum quota, optional to save the lookup if you already have the amount.
-   * @returns The new (or current if unchanged) quota for the role.
-   */
-  protected ChangeQuota(
-    room: RoomExtra,
-    quotaDelta: number | ((curr: number) => number),
-    updateCheckTime = true,
-    current = this.CurrentQuota(room),
-    minQuota = this.GetMinQuota(room),
-    maxQuota = this.GetMaxQuota(room),
-  ): number {
-    if (updateCheckTime) this.roomQuotaChangeCheckTimes[room.name] = Game.time;
-
-    // Calculate new Quota based on input
-    if (typeof quotaDelta !== 'number') quotaDelta = quotaDelta(current);
-    let newQuota = current + quotaDelta;
-
-    // Early return for no change
-    if (quotaDelta === 0 || newQuota === current) return current;
-
-    // Clamp newQuota to Max
-    if (newQuota > maxQuota) {
-      this.log.warn('Clamping newQuota to maximum.', {
-        '<room>': room,
-        current,
-        minQuota,
-        newQuota,
-        quotaDelta,
-        maxQuota,
-      });
-      newQuota = maxQuota;
-    }
-
-    // Clamp newQuota to Min
-    if (newQuota < minQuota) {
-      this.log.warn('Clamping newQuota to minimum.', {
-        '<room>': room,
-        current,
-        minQuota,
-        newQuota,
-        quotaDelta,
-        maxQuota,
-      });
-      newQuota = minQuota;
-    }
-
-    if (newQuota === current) return current;
-
-    // Assign to cache to be served on later requests, and return
-    this.log.info('Changing quota.', { '<room>': room, current, quotaDelta, newQuota });
-    return (this.currentRoomQuotas[room.name] = newQuota);
-  }
-
-  protected TimeSinceQuotaUpdate(room: RoomExtra): number {
-    return Game.time - GetValueByName(this.roomQuotaChangeCheckTimes, room, () => Game.time);
-  }
-
-  /**
-   * Get the current quota for the role in the room.
-   *
-   * Also periodically checks if the quota needs to be changed, and if so
-   * invokes `GetQuotaChange` to fetch changes to the quota, and updates it
-   * accordingly before returning the new value.
-   *
-   * @param room The room in which to get the quota setting.
-   * @param current The current quota, optional to save the lookup if you already have the amount.
-   * @returns The current number of Creeps with this role that should be spawned in the room.
-   */
-  GetRoomQuota(room: RoomExtra, current = this.CurrentQuota(room)) {
-    if (this.TimeSinceQuotaUpdate(room) > this.RoleQuotaChangeFrequency)
-      return this.ChangeQuota(room, this.GetQuotaChange(room), true, current);
-    return current;
+  GetRoomQuota(room: RoomExtra): number {
+    const quota = this.GetMinQuota(room);
+    return this.QuotaOverride(room, quota) ?? quota;
   }
 
   GetGlobalCreepsInRole(): CreepExtra[] {
