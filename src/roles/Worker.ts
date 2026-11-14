@@ -43,55 +43,6 @@ export class Worker extends CreepRoleBase implements CreepRole {
     return this.IsRoleUnderRoomQuota(room);
   }
 
-  MaintainAssignedRoom(creep: CreepExtra): CreepTask | null {
-    // Main task is to prevent the controller from downgrading
-    const maintain = UpgradeController.maintain(creep);
-    if (maintain) return maintain;
-
-    // Secondary task is to resupply the spawns/extensions
-    const spawnSupply = Transfer.supply(creep, creep.AssignedRoom.SpawnsOrExtensions);
-    if (spawnSupply) return spawnSupply;
-
-    // Or refill towers needing energy that aren't next to a miner
-    const towers = creep.AssignedRoom.find(FIND_MY_STRUCTURES, {
-      filter: (st): st is StructureTower =>
-        Filters.StructureTower(st) &&
-        st.isActive() &&
-        !(st.pos.findInRange(creep.AssignedRoom.GetAssignedCreepsOfRoleGroup('Miners') ?? [], 1).length > 0),
-    });
-    const towerSupply = Transfer.supply(
-      creep,
-      towers.filter(st => st.store.getFreeCapacity(RESOURCE_ENERGY) >= 100),
-    );
-    if (towerSupply) return towerSupply;
-
-    // Or refill the terminal with a base amount of energy
-    const terminal = creep.AssignedRoom.terminal;
-    if (terminal && terminal.isActive() && terminal.store.getUsedCapacity(RESOURCE_ENERGY) <= 20_000)
-      return new Transfer(terminal);
-
-    // Or refill lab energy
-    const labs: StructureLab[] = creep.AssignedRoom.find(FIND_MY_STRUCTURES, {
-      filter: s => Filters.StructureLab(s) && s.isActive() && s.store.getFreeCapacity(RESOURCE_ENERGY) > 0,
-    });
-    for (const lab of labs) return new Transfer(lab);
-
-    // Or do construction
-    const construction = this.NearestConstruction(creep);
-    if (construction) return construction;
-
-    const repair = this.NearestRepair(creep);
-    if (repair) return repair;
-
-    // Leftover energy goes to controller upgrading
-    if (creep.AssignedRoom.controller) {
-      const upgrade = UpgradeController.upgrade(creep);
-      if (upgrade) return upgrade;
-    }
-
-    return null;
-  }
-
   ShouldRetire(creep: CreepExtra): boolean {
     return some(
       creep.AssignedRoom.FlatMapOverRoomsInClaimedArea(r =>
