@@ -29,10 +29,13 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
 
   NextAttackPhase(): AttackPhase {
     const group = this.GetGlobalCreepsInRole();
-    if (group.length < this.GetGlobalQuota()) return 'Queue';
     if (!this.SourceKeeperFlag) return 'Queue';
     const keeperRoom = this.colony.Rooms.get(this.SourceKeeperFlag.pos.roomName);
     if (!keeperRoom) {
+      if (group.length === 0) return 'Queue';
+      if (this.attackPhase !== 'Queue') return 'Drain';
+      if (group.length < this.GetGlobalQuota()) return 'Queue';
+
       if (this.attackPhase === 'Queue') {
         const queue = this.QueuePoint;
         if (!queue) return 'Queue';
@@ -41,6 +44,8 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
       }
       return 'Drain';
     }
+
+    if (this.attackPhase === 'Queue' && group.length < this.GetGlobalQuota()) return 'Queue';
 
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
     const invaderTowers = keeperRoom.find(FIND_STRUCTURES, {
