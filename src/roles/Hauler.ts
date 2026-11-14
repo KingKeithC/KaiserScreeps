@@ -61,15 +61,6 @@ export class Hauler extends CreepRoleBase implements CreepRole {
       });
       for (const lab of labs) return new Transfer(lab);
 
-      // Or transfer to a Worker
-      const workerNeedingEnergy = Transfer.supply(
-        creep,
-        this.colony.MyCreeps.filter(
-          c => c.role && c.role.roleName === 'Worker' && c.store.getFreeCapacity(RESOURCE_ENERGY) > 0,
-        ),
-      );
-      if (workerNeedingEnergy) return workerNeedingEnergy;
-
       // Leftover energy or resources can be stored
       if (storeTask) return storeTask;
     }
