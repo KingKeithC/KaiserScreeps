@@ -33,23 +33,23 @@ export class TradingSystem {
   }
 
   get TradeEnabled(): boolean {
-    return ((Memory as typeof Memory & { tradeEnabled?: boolean }).tradeEnabled ??= false);
+    return (Memory.tradeEnabled ??= false);
   }
 
   get ProfitableAbovePPU(): number {
-    return ((Memory as typeof Memory & { profitableAbovePPU?: number }).profitableAbovePPU ??= 20);
+    return (Memory.profitableAbovePPU ??= 20);
   }
 
   get ProfitableAboveUnits(): number {
-    return ((Memory as typeof Memory & { profitableAboveUnits?: number }).profitableAboveUnits ??= 200);
+    return (Memory.profitableAboveUnits ??= 200);
   }
 
   get LowCostFullfill(): number {
-    return ((Memory as typeof Memory & { lowCostFullfill?: number }).lowCostFullfill ??= 20);
+    return (Memory.lowCostFullfill ??= 20);
   }
 
   get TradeLockoutDuration(): number {
-    return ((Memory as typeof Memory & { tradeLockoutDuration?: number }).tradeLockoutDuration ??= 100);
+    return (Memory.tradeLockoutDuration ??= 100);
   }
 
   // 'Opportunity: ${estProfit} (${estProfitPerUnit}/u) of ${resourceType} sell ${fulfillableQty} @ ${price} from ${origin} to ${dest}: ${order}',
