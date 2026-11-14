@@ -136,6 +136,14 @@ export class Worker extends CreepRoleBase implements CreepRole {
     return null;
   }
 
+  ShouldRetire(creep: CreepExtra): boolean {
+    return some(
+      creep.AssignedRoom.FlatMapOverRoomsInClaimedArea(r =>
+        r instanceof Room ? [r.find(FIND_SOURCES_ACTIVE).length > 0] : [false],
+      ),
+    );
+  }
+
   private deathLockoutTimes: { [roomName: Room['name']]: number } = {};
 
   DeathLockoutDuration = 100;
@@ -148,7 +156,6 @@ export class Worker extends CreepRoleBase implements CreepRole {
     const storageLow =
       storage !== undefined &&
       storage.store.getUsedCapacity(RESOURCE_ENERGY) < creep.AssignedRoom.StorageWartimeEnergyBuffer;
-    const maintainers = creep.AssignedRoom.GetAssignedCreepsOfRole('Maintainer');
 
     // ------ SUPPLY ------
     if (storage && (creep.HasNonEnergy || (creep.HasEnergy && storageLow))) {
@@ -158,41 +165,19 @@ export class Worker extends CreepRoleBase implements CreepRole {
     }
 
     if (creep.HasEnergy) {
-      // Need to spend hauled energy
-
-      // Look for a spending task amongst typical targets, unless we are short on maintainers
-      const spend =
-        maintainers.length === 0
-          ? this.MaintainAssignedRoom(creep)
-          : this.WorkerSpendingTask(creep, undefined, maintainers.length);
+      const spend = this.WorkerSpendingTask(creep);
       if (spend) return spend;
-
-      // If no other spending task was found, store energy in storage
-      if (storage) {
-        const store = Transfer.stash(creep, storage);
-        if (store) return store;
-      }
     }
 
     // ------ GATHER ------
-    if (creep.IsEmpty) {
-      const resourcesToCollect = storage || storageLow || maintainers.length === 0 ? RESOURCES_ALL : [RESOURCE_ENERGY];
-      const gather = Transfer.supply(creep, { collect: resourcesToCollect, minAmount: 50 });
+    if (!creep.IsEmpty) {
+      let gather;
+      if (storage && !storageLow)
+        gather = Transfer.fromStorage(creep.AssignedRoom, creep.AssignedRoom.StorageWartimeEnergyBuffer);
+
+      gather ??= Transfer.supply(creep, { collect: [RESOURCE_ENERGY] });
+      gather ??= Mine.anyUnfilled(creep.AssignedRoom);
       if (gather) return gather;
-
-      // Fallback to gathering from storage if maintainers are absent and storage exists
-      if (maintainers.length === 0 && storage && !storageLow) {
-        return Transfer.fromStorage(creep.AssignedRoom, creep.AssignedRoom.StorageWartimeEnergyBuffer);
-      }
-
-      // If there aren't enough miners, then do mining
-      if (
-        sum([...creep.AssignedRoom.AssignedTasksWithCreep(Mine, creep)], m => BodyCost(m[0].body)) <
-        this.WorkersMineBelowMinerBodyTotalCost
-      ) {
-        const mine = Mine.anyUnfilled(creep.AssignedRoom);
-        if (mine) return mine;
-      }
     }
 
     // Didn't need or Can't find, gathering or spending task
@@ -200,20 +185,15 @@ export class Worker extends CreepRoleBase implements CreepRole {
     // Log a warning if we found nothing to do
     // Ignore the warning if all the sources are out of energy, as
     // that can cause it to spam when everything is running at peak efficiency
-    if (
-      some(
-        creep.AssignedRoom.FlatMapOverRoomsInClaimedArea(r =>
-          r instanceof Room ? [r.find(FIND_SOURCES_ACTIVE).length > 0] : [false],
-        ),
-      )
-    ) {
+    if (this.ShouldRetire(creep)) {
       this.log.warn('No task is available despite active energy sources.', {
         '<creep>': creep,
         idle: creep.LifetimeIdle,
       });
-      const retire = this.ConsiderRetirement(creep);
-      if (retire) return retire;
+      const retirement = this.ConsiderRetirement(creep);
+      if (retirement) return retirement;
     }
+
     return null;
   }
 
@@ -234,20 +214,16 @@ export class Worker extends CreepRoleBase implements CreepRole {
     return new Retire(spawn);
   }
 
-  MaxSupplyForTowers = 1;
-  MaxUpgradePerRoom = 2;
-  public WorkerSpendingTask(
-    creep: CreepExtra,
-    _supplyTasks?: Transfer[],
-    maintainers = creep.AssignedRoom.GetAssignedCreepsOfRole('Maintainer').length,
-  ): CreepTask | null {
-    if (maintainers === 0) {
+  public WorkerSpendingTask(creep: CreepExtra): CreepTask | null {
+    const haulers = creep.AssignedRoom.GetAssignedCreepsOfRole('Hauler').length;
+
+    if (haulers === 0) {
       const spawnSupply = Transfer.supply(creep, creep.AssignedRoom.SpawnsOrExtensions);
       if (spawnSupply) return spawnSupply;
     }
 
-    const upgrade = UpgradeController.upgrade(creep);
-    if (upgrade && maintainers === 0) return upgrade;
+    const maintain = UpgradeController.maintain(creep);
+    if (maintain) return maintain;
 
     if ((creep.AssignedRoom.controller?.level ?? 0) >= 3) {
       const repair = this.NearestRepair(creep);
@@ -256,6 +232,9 @@ export class Worker extends CreepRoleBase implements CreepRole {
 
     const construction = this.NearestConstruction(creep);
     if (construction) return construction;
+
+    const upgrade = UpgradeController.upgrade(creep);
+    if (upgrade) return upgrade;
 
     return null;
   }
