@@ -170,7 +170,7 @@ export class Worker extends CreepRoleBase implements CreepRole {
     }
 
     // ------ GATHER ------
-    if (!creep.IsEmpty) {
+    if (!creep.IsFull) {
       let gather;
       if (storage && !storageLow)
         gather = Transfer.fromStorage(creep.AssignedRoom, creep.AssignedRoom.StorageWartimeEnergyBuffer);
