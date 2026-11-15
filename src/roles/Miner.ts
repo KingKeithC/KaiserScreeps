@@ -21,10 +21,9 @@ export class Miner extends CreepRoleBase implements CreepRole {
   }
 
   PotentialBodies = [
-    MakeBody([CARRY, 1], [WORK, 7], [MOVE, 4]), // 950, containers.
-    // MakeBody([CARRY, 9], [WORK, 5], [MOVE, 7]), // 1300, no containers.
-    MakeBody([CARRY, 1], [WORK, 5], [MOVE, 3]), // 800, containers
-    // MakeBody([CARRY, 7], [WORK, 3], [MOVE, 3]), // 800, no containers
+    MakeBody([CARRY, 3], [WORK, 13], [MOVE, 7]), // 1800, RCL 5
+    MakeBody([CARRY, 1], [WORK, 10], [MOVE, 5]), // 1300, RCL4
+    MakeBody([CARRY, 1], [WORK, 6], [MOVE, 3]), // 800, RCL3
   ];
 
   GetNewCreepBody(room: RoomExtra): BodyPartConstant[] {
