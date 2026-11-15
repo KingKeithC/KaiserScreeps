@@ -1,5 +1,4 @@
 import { CreepExtra } from 'Creep';
-import { RoomExtra } from 'Room';
 import { Move } from 'tasks';
 import { CreepTask } from 'tasks/types';
 import { Filters, MakeBody } from 'utils/Collections';
@@ -31,10 +30,8 @@ export class Scout extends CreepRoleBase implements CreepRole {
     return 1;
   }
 
-  // Ensure a scout is only spawned once every `ScoutReportTTL` ticks.
-  // And when no other scout assigned to this room is living.
-  IsSpawnNeeded(room: RoomExtra): boolean {
-    return Game.time - room.LastSpawnTick(this.roleName) > CREEP_LIFE_TIME;
+  IsSpawnNeeded(): boolean {
+    return true;
   }
 
   OnSpawn(creep: CreepExtra): void {
