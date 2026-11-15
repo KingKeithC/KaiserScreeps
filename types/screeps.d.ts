@@ -17,6 +17,7 @@ declare global {
     lifetimeIdle?: number;
     lifetimeStuck?: number;
     intendedToMove?: boolean;
+    enableSwitchMoveMode?: boolean;
     _move?: { dest: { x: number; y: number; room: string }; time: number; path: string; room: string };
   }
 

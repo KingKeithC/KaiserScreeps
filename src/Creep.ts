@@ -80,6 +80,13 @@ export class CreepExtra extends Creep {
     return this.FreeCapacity() === 0;
   }
 
+  get EnableSwitchMoveMode(): boolean {
+    return (this.memory.enableSwitchMoveMode ??= true);
+  }
+  set EnableSwitchMoveMode(value: boolean) {
+    this.memory.enableSwitchMoveMode = value;
+  }
+
   IsAMiningMiner(): boolean {
     if (!(this.role instanceof Miner)) return false;
     if (this.currentTask?.action !== Mine.action) return false;
@@ -210,18 +217,19 @@ export class CreepExtra extends Creep {
     }
 
     // Switch move mode
-    if (this.memory.moveMode === 'long' && (this.memory.stuckTicks ?? 0) > this.MaxStuckTicks) {
-      this.memory.moveMode = 'avoidCreeps';
-      this.memory.stuckTicks = 0;
-      this.memory.successfulAvoidMoves = 0;
-    } else if (
-      this.memory.moveMode === 'avoidCreeps' &&
-      (this.memory.successfulAvoidMoves ?? 0) >= this.MaxAvoidTicks
-    ) {
-      this.memory.moveMode = 'long';
-      this.memory.stuckTicks = 0;
-      this.memory.successfulAvoidMoves = 0;
-    }
+    if (this.EnableSwitchMoveMode)
+      if (this.memory.moveMode === 'long' && (this.memory.stuckTicks ?? 0) > this.MaxStuckTicks) {
+        this.memory.moveMode = 'avoidCreeps';
+        this.memory.stuckTicks = 0;
+        this.memory.successfulAvoidMoves = 0;
+      } else if (
+        this.memory.moveMode === 'avoidCreeps' &&
+        (this.memory.successfulAvoidMoves ?? 0) >= this.MaxAvoidTicks
+      ) {
+        this.memory.moveMode = 'long';
+        this.memory.stuckTicks = 0;
+        this.memory.successfulAvoidMoves = 0;
+      }
 
     return this.memory.moveMode === 'long' ? this.MoveLong(targetPos, opts) : this.MoveAvoidCreeps(targetPos, opts);
   }

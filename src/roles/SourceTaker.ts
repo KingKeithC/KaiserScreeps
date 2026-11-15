@@ -79,6 +79,7 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
 
   override OnSpawn(creep: CreepExtra): void {
     creep.notifyWhenAttacked(false);
+    creep.EnableSwitchMoveMode = false;
   }
 
   get SourceKeeperFlag(): Flag | undefined {
