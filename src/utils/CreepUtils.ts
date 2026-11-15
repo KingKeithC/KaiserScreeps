@@ -66,7 +66,7 @@ export function TryCollectFromAdjacent<T extends AnyStoreStructure | Resource | 
         if (rt === source.resourceType && source.amount > 0 && creep.pickup(source) === OK) return OK;
         else continue;
       else if ((source.store.getUsedCapacity(rt) ?? 0) > 0)
-        if (source instanceof Structure && creep.withdraw(source, rt, amount) === OK) return OK;
+        if (!(source instanceof Creep) && creep.withdraw(source, rt, amount) === OK) return OK;
         else if (source instanceof Creep) if (source.transfer(creep, rt, amount) === OK) return OK;
     }
   }
