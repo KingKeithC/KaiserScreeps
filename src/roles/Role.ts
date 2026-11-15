@@ -3,7 +3,7 @@ import { Colony } from 'Colony';
 import { CreepExtra } from 'Creep';
 import { GetRandomName, RESOURCES_NON_ENERGY } from 'Data';
 import { RoomExtra } from 'Room';
-import { Build, Repair, Retire } from 'tasks';
+import { Build, Mine, Repair, Retire } from 'tasks';
 import { Transfer } from 'tasks/Transfer';
 import { CreepTask } from 'tasks/types';
 import { Filters, MakeBody, Sorts } from 'utils/Collections';
@@ -246,11 +246,38 @@ export abstract class CreepRoleBase {
     return null;
   }
 
-  SelectHaulerTask(creep: CreepExtra): CreepTask | null {
-    const storeTask = Transfer.stash(creep);
+  SelectGatherTask(creep: CreepExtra): CreepTask | null {
+    if (creep.IsFull) return null;
+    const minSearchAmount = Math.min(creep.FreeCapacity(), 250);
+    let gather: CreepTask | null = Transfer.supply(creep, { collect: [RESOURCE_ENERGY], minAmount: minSearchAmount });
+    gather ??= Transfer.supply(creep, { collect: [RESOURCE_ENERGY] });
+    gather ??= Transfer.supply(creep, { collect: RESOURCES_NON_ENERGY });
+    gather ??= Transfer.fromStorage(creep.AssignedRoom, 0);
+    if (creep.getActiveBodyparts(WORK) > 0) gather ??= Mine.anyUnfilled(creep.AssignedRoom);
+    if (gather) return gather;
+    return null;
+  }
 
+  SelectStorageTask(
+    creep: CreepExtra,
+    storage = creep.AssignedRoom.storage,
+    haulerCount = creep.AssignedRoom.GetAssignedCreepsOfRole('Hauler').length,
+  ): CreepTask | null {
+    const storageLow =
+      storage !== undefined &&
+      storage.store.getUsedCapacity(RESOURCE_ENERGY) < creep.AssignedRoom.StorageWartimeEnergyBuffer;
+
+    if (storage && !creep.IsEmpty && (creep.HasNonEnergy || storageLow || haulerCount === 0)) {
+      const store = Transfer.stash(creep, storage);
+      if (store) return store;
+    }
+    return null;
+  }
+
+  SelectHaulerTask(creep: CreepExtra): CreepTask | null {
     // Store any non-energy resources first
-    if (creep.HasNonEnergy && storeTask) return storeTask;
+    const store = this.SelectStorageTask(creep);
+    if (store) return store;
 
     // If the creep has energy, try to deliver it to various structures in order of priority.
     if (creep.HasEnergy) {
@@ -274,16 +301,12 @@ export abstract class CreepRoleBase {
       for (const lab of labs) return new Transfer(lab);
 
       // Leftover energy or resources can be stored
+      const storeTask = Transfer.stash(creep);
       if (storeTask) return storeTask;
     }
 
-    if (!creep.IsFull) {
-      const minSearchAmount = Math.min(creep.FreeCapacity(), 100);
-      let gather = Transfer.supply(creep, { collect: [RESOURCE_ENERGY], minAmount: minSearchAmount });
-      gather ??= Transfer.supply(creep, { collect: RESOURCES_NON_ENERGY });
-      gather ??= Transfer.fromStorage(creep.AssignedRoom, 0);
-      if (gather) return gather;
-    }
+    const gather = this.SelectGatherTask(creep);
+    if (gather) return gather;
 
     return null;
   }

@@ -44,16 +44,9 @@ export class Worker extends CreepRoleBase implements CreepRole {
 
   SelectNextTask(creep: CreepExtra): CreepTask | null {
     const haulerCount = creep.AssignedRoom.GetAssignedCreepsOfRole('Hauler').length;
-    const storage = creep.AssignedRoom.storage;
-    const storageLow =
-      storage !== undefined &&
-      storage.store.getUsedCapacity(RESOURCE_ENERGY) < creep.AssignedRoom.StorageWartimeEnergyBuffer;
 
-    // ------ STORE ------
-    if (storage && !creep.IsEmpty && (creep.HasNonEnergy || storageLow || haulerCount === 0)) {
-      const store = Transfer.stash(creep, storage);
-      if (store) return store;
-    }
+    const store = this.SelectStorageTask(creep, undefined, haulerCount);
+    if (store) return store;
 
     // ------ SUPPLY ------
     if (!creep.IsEmpty) {
@@ -66,15 +59,8 @@ export class Worker extends CreepRoleBase implements CreepRole {
     }
 
     // ------ GATHER ------
-    if (!creep.IsFull) {
-      let gather;
-      if (storage && !storageLow)
-        gather = Transfer.fromStorage(creep.AssignedRoom, creep.AssignedRoom.StorageWartimeEnergyBuffer);
-
-      gather ??= Transfer.supply(creep, { collect: [RESOURCE_ENERGY] });
-      gather ??= Mine.anyUnfilled(creep.AssignedRoom);
-      if (gather) return gather;
-    }
+    const gather = this.SelectGatherTask(creep);
+    if (gather) return gather;
 
     // ------ RETIREMENT ------
 
