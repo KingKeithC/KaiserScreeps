@@ -1,10 +1,9 @@
 import { CreepExtra } from 'Creep';
-import { RESOURCES_NON_ENERGY as RESOURCES_NON_ENERGY } from 'Data';
 import { sum } from 'lodash';
 import { RoomExtra } from 'Room';
 import { Mine } from 'tasks';
 import { CreepTask } from 'tasks/types';
-import { Filters, Sorts, MakeBody, SerializeRoomPosition } from 'utils/Collections';
+import { Filters, Sorts, MakeBody } from 'utils/Collections';
 import { TryCollectFromAdjacent, TryTransferToAdjacent } from 'utils/CreepUtils';
 import { CreepRole, CreepRoleBase } from './Role';
 
@@ -41,32 +40,30 @@ export class Miner extends CreepRoleBase implements CreepRole {
   TickCreep(creep: CreepExtra): void {
     if (!creep.IsInAssignedMiningPosition()) return; // Don't make us tired
 
-    // Skip ambient actions when we are a miner assigned to a mining task and we are not in position
-    if (
-      creep.role instanceof Miner &&
-      creep.currentTask?.action === Mine.action &&
-      (creep.currentTask as Mine).targetPos !== SerializeRoomPosition(creep.pos)
-    )
-      return;
+    const linkAndTowerDemand =
+      creep.NearbyLinkReceivers.reduce((total, link) => total + link.store.getFreeCapacity(RESOURCE_ENERGY), 0) +
+      creep.NearbyTowers.reduce((total, tower) => total + tower.store.getFreeCapacity(RESOURCE_ENERGY), 0);
+    if (TryCollectFromAdjacent(creep, creep.NearbyContainers, [RESOURCE_ENERGY], linkAndTowerDemand) === OK) return;
 
     const nearbyWorkers = creep.pos.findInRange(this.colony.MyCreeps, 1, {
       filter: c => c.FreeCapacity() > 0 && c.role && c.role.groupName === 'Workers',
     });
     if (TryTransferToAdjacent(creep, nearbyWorkers, [RESOURCE_ENERGY]) === OK) return;
-    if (TryCollectFromAdjacent(creep, creep.pos.findInRange(FIND_DROPPED_RESOURCES, 1)) === OK) return;
 
-    const nearbyContainers = creep.pos.findInRange(FIND_STRUCTURES, 1).filter(Filters.StructureContainer);
-    if (TryTransferToAdjacent(creep, nearbyContainers, RESOURCES_NON_ENERGY) === OK) return;
+    if (TryTransferToAdjacent(creep, creep.NearbyTowers, [RESOURCE_ENERGY]) === OK) return;
+    if (TryTransferToAdjacent(creep, creep.NearbyLinkSenders, [RESOURCE_ENERGY]) === OK) return;
 
-    const nearbyTowers = creep.pos.findInRange(FIND_MY_STRUCTURES, 1).filter(Filters.StructureTower);
-    const nearbyLinks = creep.AssignedRoom.LinkSenders.filter(link => link.pos.isNearTo(creep));
-    const nearbyEnergyDemand =
-      sum(nearbyTowers.map(tower => tower.store.getFreeCapacity(RESOURCE_ENERGY))) +
-      sum(nearbyLinks.map(link => link.store.getFreeCapacity(RESOURCE_ENERGY)));
-    if (TryCollectFromAdjacent(creep, nearbyContainers, [RESOURCE_ENERGY], nearbyEnergyDemand * 2) === OK) return;
-    if (TryTransferToAdjacent(creep, nearbyTowers, [RESOURCE_ENERGY]) === OK) return;
-    if (TryTransferToAdjacent(creep, nearbyLinks, [RESOURCE_ENERGY]) === OK) return;
-    if (TryTransferToAdjacent(creep, nearbyContainers, [RESOURCE_ENERGY]) === OK) return;
+    if (
+      TryCollectFromAdjacent(
+        creep,
+        creep.NearbyDroppedResources,
+        undefined,
+        sum(creep.NearbyDroppedResources.map(d => d.amount)),
+      ) === OK
+    )
+      return;
+
+    if (TryTransferToAdjacent(creep, creep.NearbyContainers) === OK) return;
 
     if (!(creep.currentTask instanceof Mine && creep.currentTask.target instanceof Source)) return;
     if (creep.currentTask.target.energy > 0) return;

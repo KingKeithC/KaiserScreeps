@@ -266,6 +266,45 @@ export class CreepExtra extends Creep {
     return (this.memory.intendedToMove ??= false);
   }
 
+  private cachedNearbyContainers?: StructureContainer[];
+  get NearbyContainers(): StructureContainer[] {
+    return (this.cachedNearbyContainers ??= this.pos
+      .findInRange(FIND_STRUCTURES, 1)
+      .filter(Filters.StructureContainer));
+  }
+
+  private cachedNearbyLinkReceivers?: StructureLink[];
+  get NearbyLinkReceivers(): StructureLink[] {
+    return (this.cachedNearbyLinkReceivers ??= this.pos.findInRange(this.AssignedRoom.LinkReceivers, 1));
+  }
+
+  private cachedNearbyLinkSenders?: StructureLink[];
+  get NearbyLinkSenders(): StructureLink[] {
+    return (this.cachedNearbyLinkSenders ??= this.pos.findInRange(this.AssignedRoom.LinkSenders, 1));
+  }
+
+  private cachedNearbyTowers?: StructureTower[];
+  get NearbyTowers(): StructureTower[] {
+    return (this.cachedNearbyTowers ??= this.pos.findInRange(this.AssignedRoom.Towers, 1));
+  }
+
+  private cachedNearbyDroppedResources?: Resource[];
+  get NearbyDroppedResources(): Resource[] {
+    return (this.cachedNearbyDroppedResources ??= this.pos.findInRange(FIND_DROPPED_RESOURCES, 1));
+  }
+
+  private cachedNearbyTombstones?: Tombstone[];
+  get NearbyTombstones(): Tombstone[] {
+    return (this.cachedNearbyTombstones ??= this.pos.findInRange(FIND_TOMBSTONES, 1));
+  }
+
+  private cachedNearbySpawnsOrExtensions?: (StructureSpawn | StructureExtension)[];
+  get NearbySpawnsOrExtensions(): (StructureSpawn | StructureExtension)[] {
+    return (this.cachedNearbySpawnsOrExtensions ??= this.pos.findInRange(FIND_MY_STRUCTURES, 1, {
+      filter: Filters.StructureSpawnOrExtension,
+    }));
+  }
+
   NewScoutingReport(): ScoutingReport {
     const dist = Game.map.getRoomLinearDistance(this.room.name, this.AssignedRoom.name);
     if (

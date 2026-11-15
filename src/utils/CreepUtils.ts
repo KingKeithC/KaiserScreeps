@@ -59,6 +59,7 @@ export function TryCollectFromAdjacent<T extends AnyStoreStructure | Resource | 
   resources: ResourceConstant[] = RESOURCES_ALL,
   amount?: number,
 ): ScreepsReturnCode {
+  if (amount !== undefined && amount <= 0) return ERR_NOT_FOUND;
   for (const source of sources) {
     if (!creep.pos.isNearTo(source)) continue;
     for (const rt of resources) {

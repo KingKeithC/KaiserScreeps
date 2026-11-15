@@ -28,7 +28,7 @@ export class Scout extends CreepRoleBase implements CreepRole {
 
   // 1 per owned room
   GetMinQuota(): number {
-    return 0;
+    return 1;
   }
 
   // Ensure a scout is only spawned once every `ScoutReportTTL` ticks.
@@ -59,6 +59,7 @@ export class Scout extends CreepRoleBase implements CreepRole {
   }
 
   FindNearbyRandomRoom(creep: CreepExtra): string | null {
+    Memory.scoutingReports ??= {};
     for (let attempts = 0; attempts < this.MaxSearchAttempts; attempts++) {
       const roomIsNorth = creep.room.name.includes('N');
       const [hRange, roomMapYStr] = creep.room.name.split(roomIsNorth ? 'N' : 'S');
@@ -77,17 +78,35 @@ export class Scout extends CreepRoleBase implements CreepRole {
       if (dist > this.RandomMoveRadius) continue;
 
       // Check recency
-      if (Memory.scoutingReports) {
-        const lastVisitedTooRecently =
-          targetRoomName in Memory.scoutingReports &&
-          Memory.scoutingReports[targetRoomName].lastSeen &&
-          Game.time - Memory.scoutingReports[targetRoomName].lastSeen < Scout.ScoutReportTTL;
-        if (lastVisitedTooRecently) {
-          this.log.info('Random target was visited too recently.', {
+      const existingReport = Memory.scoutingReports[targetRoomName];
+      const lastVisitedTooRecently =
+        existingReport && existingReport.lastSeen && Game.time - existingReport.lastSeen < Scout.ScoutReportTTL;
+      if (lastVisitedTooRecently) {
+        this.log.info('Random target was visited too recently.', {
+          '<creep>': creep,
+          targetRoomName,
+          ticksSinceLastSeen: Game.time - existingReport.lastSeen,
+          reportTTL: Scout.ScoutReportTTL,
+        });
+        continue;
+      }
+
+      // Skip rooms owned by allies / rivals
+      if (existingReport && existingReport.owner) {
+        if (this.colony.Allies.includes(existingReport.owner)) {
+          this.log.info('Random target is owned by an ally.', {
             '<creep>': creep,
             targetRoomName,
-            ticksSinceLastSeen: Game.time - Memory.scoutingReports[targetRoomName].lastSeen,
-            reportTTL: Scout.ScoutReportTTL,
+            owner: existingReport.owner,
+          });
+          continue;
+        }
+
+        if (this.colony.Rivals.includes(existingReport.owner)) {
+          this.log.info('Random target is owned by a rival.', {
+            '<creep>': creep,
+            targetRoomName,
+            owner: existingReport.owner,
           });
           continue;
         }

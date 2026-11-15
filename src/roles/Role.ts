@@ -213,21 +213,11 @@ export abstract class CreepRoleBase {
   }
 
   AmbientWorkerTransfers(creep: CreepExtra): boolean {
-    if (
-      TryTransferToAdjacent(
-        creep,
-        creep.pos.findInRange(FIND_MY_STRUCTURES, 1, { filter: Filters.StructureSpawnOrExtension }),
-        [RESOURCE_ENERGY],
-      ) === OK
-    )
-      return true;
-    if (
-      TryCollectFromAdjacent(creep, creep.pos.findInRange(FIND_STRUCTURES, 1).filter(Filters.StructureContainer)) === OK
-    )
-      return true;
-    if (TryCollectFromAdjacent(creep, creep.pos.findInRange(creep.AssignedRoom.LinkReceivers, 1)) === OK) return true;
-    if (TryCollectFromAdjacent(creep, creep.pos.findInRange(FIND_DROPPED_RESOURCES, 1)) === OK) return true;
-    if (TryCollectFromAdjacent(creep, creep.pos.findInRange(FIND_TOMBSTONES, 1)) === OK) return true;
+    if (TryTransferToAdjacent(creep, creep.NearbySpawnsOrExtensions, [RESOURCE_ENERGY]) === OK) return true;
+    if (TryCollectFromAdjacent(creep, creep.NearbyContainers) === OK) return true;
+    if (TryCollectFromAdjacent(creep, creep.NearbyLinkReceivers) === OK) return true;
+    if (TryCollectFromAdjacent(creep, creep.NearbyDroppedResources) === OK) return true;
+    if (TryCollectFromAdjacent(creep, creep.NearbyTombstones) === OK) return true;
     return false;
   }
 

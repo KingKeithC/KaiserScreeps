@@ -698,10 +698,15 @@ export class RoomExtra extends Room {
     }
   }
 
+  private cachedTowers?: StructureTower[];
+  get Towers(): StructureTower[] {
+    return (this.cachedTowers ??= this.find(FIND_MY_STRUCTURES, { filter: Filters.StructureTower }));
+  }
+
   RunTowers(): void {
     if (this.DisableTowers) return;
 
-    const towers = this.find(FIND_MY_STRUCTURES, { filter: Filters.StructureTower });
+    const towers = this.Towers;
     if (towers.length === 0) return;
 
     const hostiles = this.Hostiles;
