@@ -112,17 +112,16 @@ class RallyPhase implements SwarmPhase<SourceTaker> {
   }
 
   selectTask(creep: CreepExtra): CreepTask | null {
-    // If the creep has an assigned position, move there
+    // If the creep has no assigned slot, defer to the last phase's task selection
     const assignedSlot = this.queueAssignments.get(creep.id);
-    if (assignedSlot) {
-      const slotPos = DeserializeRoomPosition(assignedSlot);
-      if (!slotPos.isEqualTo(creep.pos)) {
-        return new Move(slotPos, this.role.RallyDistance);
-      }
-    }
+    if (!assignedSlot) return this.last.selectTask(creep);
 
-    // Otherwise, move in range of the rally point
-    return this.last.selectTask(creep);
+    // If the if not in their assigned slot, move there
+    const slotPos = DeserializeRoomPosition(assignedSlot);
+    if (!slotPos.isEqualTo(creep.pos)) return new Move(slotPos, this.role.RallyDistance);
+
+    // Otherwise, the creep is in its assigned slot, do nothing
+    return null;
   }
 
   next(): SwarmPhase<SourceTaker> {
