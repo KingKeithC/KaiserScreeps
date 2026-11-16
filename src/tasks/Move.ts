@@ -10,23 +10,22 @@ export class Move extends TaskBase implements CreepTask {
     RegisterTask(this);
   }
 
-  public readonly targetPos: string;
+  public readonly targetPos: RoomPositionString;
 
   public constructor(
     targetPos: RoomPosition | RoomPositionString | { pos: RoomPosition | RoomPositionString },
     public readonly minDistance: number = 5,
   ) {
     super();
-    if (typeof targetPos === 'string') {
+    if (typeof targetPos === 'object') {
+      if ('pos' in targetPos) {
+        this.targetPos = typeof targetPos.pos === 'string' ? targetPos.pos : SerializeRoomPosition(targetPos.pos);
+      } else {
+        this.targetPos = SerializeRoomPosition(targetPos);
+      }
+    } else {
       this.targetPos = targetPos;
-    } else if (!('pos' in targetPos)) {
-      this.targetPos = SerializeRoomPosition(targetPos);
-    } else if ('pos' in targetPos && typeof targetPos.pos === 'string') {
-      this.targetPos = targetPos.pos;
-    } else if ('pos' in targetPos && typeof targetPos.pos !== 'string') {
-      this.targetPos = SerializeRoomPosition(targetPos.pos);
     }
-    throw new Error(`Invalid targetPos: ${JSON.stringify(targetPos)}`);
   }
 
   public toRoomPosition(): RoomPosition {
