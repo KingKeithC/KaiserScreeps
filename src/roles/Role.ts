@@ -251,6 +251,15 @@ export abstract class CreepRoleBase {
     return null;
   }
 
+  CollectFromMiner(creep: CreepExtra): CreepTask | null {
+    const miners = creep.AssignedRoom.GetAssignedCreepsOfRole('Miner').filter(m => m.UsedCapacity() > 0);
+    for (const miner of miners) {
+      const task = Transfer.collect(creep, miner);
+      if (task) return task;
+    }
+    return null;
+  }
+
   SelectGatherTask(creep: CreepExtra): CreepTask | null {
     if (creep.IsFull) return null;
     const minSearchAmount = Math.min(creep.FreeCapacity(), 250);
@@ -258,6 +267,7 @@ export abstract class CreepRoleBase {
     gather ??= Transfer.supply(creep, { collect: [RESOURCE_ENERGY] });
     gather ??= Transfer.supply(creep, { collect: RESOURCES_NON_ENERGY });
     gather ??= Transfer.fromStorage(creep.AssignedRoom, 0);
+    gather ??= this.CollectFromMiner(creep);
     if (creep.getActiveBodyparts(WORK) > 0) gather ??= Mine.anyUnfilled(creep.AssignedRoom);
     if (gather) return gather;
     return null;
