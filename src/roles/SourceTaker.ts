@@ -168,17 +168,23 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
 
   RallyTask(creep: CreepExtra): CreepTask | null {
     if (!this.RallyPoints || this.RallyPoints.length === 0) return null;
-    const occupied = new Set(
+    const otherCreepPositions = new Set(
       this.GetGlobalCreepsInRole()
         .filter(other => other.id !== creep.id)
         .map(other => SerializeRoomPosition(other.pos)),
     );
-    const nearest = this.RallyPoints.filter(point => !occupied.has(point))
-      .map(point => DeserializeRoomPosition(point))
-      .sort((a, b) => creep.pos.getRangeTo(a) - creep.pos.getRangeTo(b))[0];
-    if (!nearest) return null;
-    if (creep.pos.isEqualTo(nearest)) return null;
-    return new Move(nearest, 0);
+    const occupiedRallyPoints = this.RallyPoints.filter(point => otherCreepPositions.has(point)).map(point =>
+      DeserializeRoomPosition(point),
+    );
+    const available = this.RallyPoints.filter(point => !otherCreepPositions.has(point)).map(point =>
+      DeserializeRoomPosition(point),
+    );
+    const adjacent = available.filter(point =>
+      occupiedRallyPoints.some(other => point.roomName === other.roomName && point.getRangeTo(other) === 1),
+    );
+    const rallyPoint = (adjacent.length > 0 ? adjacent : available)[0];
+    if (!rallyPoint || creep.pos.isEqualTo(rallyPoint)) return null;
+    return new Move(rallyPoint, 0);
   }
 
   TickCreep(creep: CreepExtra): void {
