@@ -1,4 +1,4 @@
-import { CreepExtra } from 'Creep';
+import { CreepExtra } from 'CreepExtra';
 import { RegisterTask } from 'tasks/types';
 import { Sorts } from 'utils/Collections';
 import { PickByLocation } from 'utils/CreepUtils';

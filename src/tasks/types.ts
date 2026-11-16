@@ -1,4 +1,4 @@
-import type { CreepExtra } from 'Creep';
+import type { CreepExtra } from 'CreepExtra';
 export interface TaskClass<Task extends CreepTask = CreepTask> {
   readonly action: Task['action'];
   readonly prototype: Task;

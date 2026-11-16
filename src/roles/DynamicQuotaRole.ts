@@ -1,4 +1,4 @@
-import { RoomExtra } from 'Room';
+import { RoomExtra } from 'RoomExtra';
 import { GetValueByName } from 'utils/Collections';
 import { CreepRoleBase } from './Role';
 

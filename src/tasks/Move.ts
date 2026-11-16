@@ -1,4 +1,4 @@
-import { CreepExtra } from 'Creep';
+import { CreepExtra } from 'CreepExtra';
 import { CreepTask, RegisterTask, TaskActionResult, TaskBase } from 'tasks/types';
 import { DeserializeRoomPosition, RoomPositionString, SerializeRoomPosition } from 'utils/Collections';
 

@@ -1,5 +1,5 @@
-import { CreepExtra } from 'Creep';
-import { RoomExtra } from 'Room';
+import { CreepExtra } from 'CreepExtra';
+import { RoomExtra } from 'RoomExtra';
 import { CreepTask } from 'tasks/types';
 import { Filters, MakeBody } from 'utils/Collections';
 import { TryTransferToAdjacent } from 'utils/CreepUtils';

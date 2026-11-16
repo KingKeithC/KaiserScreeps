@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { Colony } from 'Colony';
-import { CreepExtra } from 'Creep';
+import { CreepExtra } from 'CreepExtra';
 import { GetRandomName, RESOURCES_NON_ENERGY } from 'Data';
-import { RoomExtra } from 'Room';
+import { RoomExtra } from 'RoomExtra';
 import { Build, Mine, Repair, Retire } from 'tasks';
 import { Transfer } from 'tasks/Transfer';
 import { CreepTask } from 'tasks/types';

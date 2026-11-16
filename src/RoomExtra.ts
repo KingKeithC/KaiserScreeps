@@ -9,7 +9,7 @@ import {
   MiningPosition,
 } from 'utils/RoomUtils';
 import { Colony } from 'Colony';
-import { CreepExtra } from 'Creep';
+import { CreepExtra } from 'CreepExtra';
 import {
   AssignedTasksWithEntity,
   DeserializeRoomPosition,

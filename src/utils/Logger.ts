@@ -1,5 +1,5 @@
 /* eslint-disable no-underscore-dangle */
-import { CreepExtra } from 'Creep';
+import { CreepExtra } from 'CreepExtra';
 import { CreepRole } from 'roles/Role';
 
 declare global {

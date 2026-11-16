@@ -1,4 +1,4 @@
-import { CreepExtra } from 'Creep';
+import { CreepExtra } from 'CreepExtra';
 import { flatten, unique } from 'lodash';
 import { Attacker } from 'roles/Attacker';
 import { Claimer } from 'roles/Claimer';
@@ -9,7 +9,7 @@ import { Scout } from 'roles/Scout';
 import { Worker } from 'roles/Worker';
 import { SourceTaker } from 'roles/SourceTaker';
 import { Hauler } from 'roles/Hauler';
-import { RoomExtra } from 'Room';
+import { RoomExtra } from 'RoomExtra';
 import profiler from 'screeps-profiler';
 import { GetColonyStats, ColonyStats } from 'Stats';
 import { TargetTask, TaskPrototypes, Transfer } from 'tasks';

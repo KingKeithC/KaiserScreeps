@@ -1,5 +1,5 @@
 import { Colony } from 'Colony';
-import { RoomExtra } from 'Room';
+import { RoomExtra } from 'RoomExtra';
 import { Sorts } from 'utils/Collections';
 import { Logger } from 'utils/Logger';
 

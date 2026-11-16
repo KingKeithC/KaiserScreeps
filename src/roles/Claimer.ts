@@ -1,6 +1,6 @@
-import { CreepExtra } from 'Creep';
+import { CreepExtra } from 'CreepExtra';
 import { unique } from 'lodash';
-import type { RoomExtra } from 'Room';
+import type { RoomExtra } from 'RoomExtra';
 import { Claim, Move } from 'tasks';
 import { CreepTask } from 'tasks/types';
 import { GetValueByName, MakeBody } from 'utils/Collections';

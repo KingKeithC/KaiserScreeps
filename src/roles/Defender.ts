@@ -1,6 +1,6 @@
-import { CreepExtra } from 'Creep';
+import { CreepExtra } from 'CreepExtra';
 import { flatten, groupBy } from 'lodash';
-import type { RoomExtra } from 'Room';
+import type { RoomExtra } from 'RoomExtra';
 import { Dismantle, GuardTask } from 'tasks';
 import { Attack } from 'tasks/Attack';
 import { CreepTask } from 'tasks/types';

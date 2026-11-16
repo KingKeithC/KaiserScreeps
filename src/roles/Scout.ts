@@ -1,4 +1,4 @@
-import { CreepExtra } from 'Creep';
+import { CreepExtra } from 'CreepExtra';
 import { Move } from 'tasks';
 import { CreepTask } from 'tasks/types';
 import { Filters, MakeBody } from 'utils/Collections';

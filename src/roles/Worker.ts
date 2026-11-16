@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
-import { CreepExtra } from 'Creep';
+import { CreepExtra } from 'CreepExtra';
 import { some } from 'lodash';
-import { RoomExtra } from 'Room';
+import { RoomExtra } from 'RoomExtra';
 import { Build, Mine, Repair, Transfer, UpgradeController } from 'tasks';
 import { CreepTask } from 'tasks/types';
 import { MakeBody } from 'utils/Collections';

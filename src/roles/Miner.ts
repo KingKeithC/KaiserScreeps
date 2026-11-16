@@ -1,6 +1,6 @@
-import { CreepExtra } from 'Creep';
+import { CreepExtra } from 'CreepExtra';
 import { sum } from 'lodash';
-import { RoomExtra } from 'Room';
+import { RoomExtra } from 'RoomExtra';
 import { Mine } from 'tasks';
 import { CreepTask } from 'tasks/types';
 import { Filters, Sorts, MakeBody } from 'utils/Collections';

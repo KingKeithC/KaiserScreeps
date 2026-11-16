@@ -1,5 +1,5 @@
 import { countBy, Dictionary } from 'lodash';
-import type { CreepExtra } from 'Creep';
+import type { CreepExtra } from 'CreepExtra';
 import { DeserializeRoomPosition, RoomPositionString } from './Collections';
 
 /** Closest target by path, ignoring creeps as obstacles so the search doesn't stall on traffic. */

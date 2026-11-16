@@ -1,5 +1,5 @@
 import { Colours } from 'Data';
-import type { RoomExtra } from 'Room';
+import type { RoomExtra } from 'RoomExtra';
 import { Logger } from 'utils/Logger';
 import { Colony } from 'Colony';
 import { CreepRole } from 'roles/Role';

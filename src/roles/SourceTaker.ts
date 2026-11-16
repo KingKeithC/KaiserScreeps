@@ -1,5 +1,5 @@
 /* eslint-disable max-classes-per-file */
-import { CreepExtra } from 'Creep';
+import { CreepExtra } from 'CreepExtra';
 import { Move } from 'tasks';
 import { CreepTask } from 'tasks/types';
 import { DeserializeRoomPosition, MakeBody, RoomPositionString, SerializeRoomPosition } from 'utils/Collections';

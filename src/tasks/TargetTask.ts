@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
-import { CreepExtra } from 'Creep';
+import { CreepExtra } from 'CreepExtra';
 import { CreepTask, Targetable, TaskActionResult, TaskBase } from 'tasks/types';
 import { DeserializeRoomPosition, RoomPositionString, SerializeRoomPosition } from 'utils/Collections';
 import { Logger } from 'utils/Logger';

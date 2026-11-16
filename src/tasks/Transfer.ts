@@ -1,5 +1,5 @@
-import { CreepExtra } from 'Creep';
-import type { RoomExtra } from 'Room';
+import { CreepExtra } from 'CreepExtra';
+import type { RoomExtra } from 'RoomExtra';
 import { RegisterTask } from 'tasks/types';
 import { ResourceContainerUsedRatio, RoomPositionString, Sorts } from 'utils/Collections';
 import { PickByLocation } from 'utils/CreepUtils';

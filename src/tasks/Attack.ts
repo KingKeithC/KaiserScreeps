@@ -1,4 +1,4 @@
-import type { CreepExtra } from 'Creep';
+import type { CreepExtra } from 'CreepExtra';
 import { CreepTask, RegisterTask } from 'tasks/types';
 import { TargetTask } from './TargetTask';
 

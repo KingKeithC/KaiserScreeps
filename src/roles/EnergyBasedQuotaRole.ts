@@ -1,6 +1,6 @@
-import { CreepExtra } from 'Creep';
+import { CreepExtra } from 'CreepExtra';
 import { sum } from 'lodash';
-import { RoomExtra } from 'Room';
+import { RoomExtra } from 'RoomExtra';
 import { GetValueByName } from 'utils/Collections';
 import { DynamicQuotaRole } from './DynamicQuotaRole';
 
