@@ -80,21 +80,23 @@ class RallyPhase implements SwarmPhase<SourceTaker> {
   }
 
   tick(): void {
+    const creeps = this.role.GetGlobalCreepsInRole();
+    const liveCreepIds = new Set(creeps.map(creep => String(creep.id)));
+    for (const creepId of this.queueAssignments.keys())
+      if (!liveCreepIds.has(String(creepId))) this.queueAssignments.delete(creepId);
+
     const rallyRoom = this.role.colony.Rooms.get(this.rallyPoint.roomName) ?? Game.rooms[this.rallyPoint.roomName];
     if (!rallyRoom) return;
     const exitToTargetRoom = rallyRoom.findExitTo(this.sourceKeeperFlag.pos.roomName);
     if (!exitToTargetRoom || exitToTargetRoom === ERR_NO_PATH || exitToTargetRoom === ERR_INVALID_ARGS) return;
     const possibleExits = rallyRoom.find(exitToTargetRoom);
     const directionToSafety = FromEdgeIntoRoom(exitToTargetRoom);
-    const globalQuota = this.role.GetGlobalQuota();
-    if (!possibleExits || possibleExits.length < globalQuota || !directionToSafety) return;
-    const creeps = this.role.GetGlobalCreepsInRole();
-    if (creeps.length === 0) return;
+    if (!possibleExits || possibleExits.length === 0 || !directionToSafety || creeps.length === 0) return;
 
     // Line the creeps up along the exits inside our rally room
     // If there are more creeps than exit points, we will create
     // multiple rows of creeps along the exits
-    const rows = Math.floor(creeps.length / possibleExits.length);
+    const rows = Math.ceil(creeps.length / possibleExits.length);
     for (const yoff of Array.from({ length: rows }, (_, i) => i))
       for (const exit of possibleExits) {
         const potentialSlot = AddDirectionToPosition(exit, directionToSafety, 1 + yoff);
@@ -158,7 +160,7 @@ class AttackPhase implements SwarmPhase<SourceTaker> {
   }
 
   selectTask(): CreepTask | null {
-    return new Move(this.last.rallyPoint, this.role.RallyDistance);
+    return new Move(this.last.sourceKeeperFlag.pos, this.role.RallyDistance);
   }
 
   next(): SwarmPhase<SourceTaker> {
