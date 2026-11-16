@@ -125,10 +125,10 @@ export abstract class CreepRoleBase {
     return (this.cachedRoomCreepsInRole[roomName] ??= room.GetAssignedCreepsOfRole(this.roleName));
   }
 
-  GetNewCreepName(_room: RoomExtra): string {
+  GetNewCreepName(room: RoomExtra): string {
     return GetRandomName();
   }
-  OnCleanup(): void {
+  OnCleanup(room: RoomExtra, creepName: string, creepMemory: CreepMemory): void {
     return;
   }
   OnSpawn(creep: CreepExtra): void {
@@ -137,7 +137,7 @@ export abstract class CreepRoleBase {
   OnSpawnScheduled(room: RoomExtra, name: string): void {
     return;
   }
-  RoomTickEnd(): void {
+  RoomTickEnd(room: RoomExtra): void {
     return;
   }
   RoomTickStart(room: RoomExtra): void {

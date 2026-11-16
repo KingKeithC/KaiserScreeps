@@ -1,6 +1,5 @@
 declare global {
   interface Creep {
-    EnableSwitchMoveMode: boolean;
     LifetimeIdle: number;
     LifetimeStuck: number;
     IntendedToMove: boolean;
@@ -8,15 +7,6 @@ declare global {
 }
 
 Object.defineProperties(Creep.prototype, {
-  EnableSwitchMoveMode: {
-    configurable: true,
-    get(this: Creep): boolean {
-      return (this.memory.enableSwitchMoveMode ??= true);
-    },
-    set(this: Creep, value: boolean) {
-      this.memory.enableSwitchMoveMode = value;
-    },
-  },
   LifetimeIdle: {
     configurable: true,
     get(this: Creep): number {

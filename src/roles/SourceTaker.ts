@@ -10,6 +10,7 @@ import {
   DeserializeRoomPosition,
   Filters,
   MakeBody,
+  PositionsAreAdjacent,
   RoomPositionString,
   SerializeRoomPosition,
 } from 'utils/Collections';
@@ -71,14 +72,13 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
 
   override OnSpawn(creep: CreepExtra): void {
     creep.notifyWhenAttacked(false);
-    creep.EnableSwitchMoveMode = false;
   }
 
   get SourceKeeperFlag(): Flag | undefined {
     return Game.flags.SourceKeeper;
   }
 
-  DirectionFromRally?: DirectionConstant;
+  DirectionToAttack?: DirectionConstant;
   RallyPoints?: RoomPositionString[];
   ResetRallyPoints(): RoomPositionString[] {
     // Generate the list of Rally Points
@@ -95,7 +95,7 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
     const possibleExits = rallyRoom.find(exitToTargetRoom);
     const directionToInside = FromEdgeIntoRoom(exitToTargetRoom);
     if (!possibleExits || possibleExits.length === 0 || !directionToInside) return [];
-    this.DirectionFromRally = InvertDirection(directionToInside);
+    this.DirectionToAttack = InvertDirection(directionToInside);
 
     // Line the creeps up along the exits inside our rally room
     // If there are more creeps than exit points, we will create
@@ -106,10 +106,10 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
   AttackDuration = 100;
   LastAttackTime = 0;
   StartOfTick(): void {
-    this.RallyPoints ??= this.ResetRallyPoints();
+    if (this.RallyPoints === undefined || this.RallyPoints.length === 0) this.RallyPoints = this.ResetRallyPoints();
     if (Game.time - this.LastAttackTime > this.AttackDuration) {
       this.Rallying =
-        !this.DirectionFromRally ||
+        !this.DirectionToAttack ||
         !this.SourceKeeperFlag ||
         this.RallyPoints === undefined ||
         this.RallyPoints.length === 0 ||
@@ -119,34 +119,48 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
     }
   }
 
+  override RoomTickEnd(room: RoomExtra): void {
+    if (!room.EnableVisuals) return;
+    if (!this.RallyPoints) return;
+    for (const [idx, rallyPoint] of this.RallyPoints.entries()) {
+      const pos = DeserializeRoomPosition(rallyPoint);
+      room.visual.circle(pos.x, pos.y, { fill: 'transparent', radius: 0.5, stroke: 'yellow' });
+      room.visual.text(idx.toString(), pos.x, pos.y, { color: 'yellow', font: 0.5 });
+    }
+  }
+
   *MakeRallyPoints(
     rallyRoom: Room,
     possibleExits: RoomPosition[],
     directionToInside: DirectionConstant,
   ): IterableIterator<RoomPositionString> {
     const rows = Math.ceil(this.GetGlobalQuota() / possibleExits.length);
+    let lastSlot: RoomPosition | undefined;
     for (const yoff of Array.from({ length: rows }, (_, i) => i))
       for (const exit of possibleExits) {
         const potentialSlot = AddDirectionToPosition(exit, directionToInside, 1 + yoff);
         if (!potentialSlot) continue;
         if (!IsWalkable(potentialSlot.x, potentialSlot.y, rallyRoom)) continue;
-        yield SerializeRoomPosition(potentialSlot);
+        if (lastSlot && !PositionsAreAdjacent(lastSlot, potentialSlot)) continue;
+        const slot = potentialSlot;
+        yield SerializeRoomPosition(slot);
+        lastSlot = slot;
       }
   }
 
   Rallying = true;
   SelectNextTask(creep: CreepExtra): CreepTask | null {
     if (!this.SourceKeeperFlag) return null;
-    if (this.IsRoleUnderGlobalQuota()) return this.RallyTask(creep);
+    if (!this.DirectionToAttack) return null;
     if (this.Rallying) return this.RallyTask(creep);
-    if (!this.DirectionFromRally) return null;
+    if (creep.pos.roomName === this.SourceKeeperFlag.pos.roomName) return this.AttackRoomTask(creep);
 
-    // Move to the exit
-    if (creep.pos.roomName !== this.SourceKeeperFlag.pos.roomName)
-      return new Move(AddDirectionToPosition(creep.pos, this.DirectionFromRally, 1), 0);
-
-    // We should have visibility on the target room now
-    return this.AttackRoomTask(creep);
+    // Return a Move in the attack direction (the exit tile)
+    // This should clamp to the room boundaries, and result in a move to the exit tile
+    // so long as we are 10 tiles away from the exit in the attack direction
+    const exitTile = AddDirectionToPosition(creep.pos, this.DirectionToAttack, 10);
+    if (!exitTile) return null;
+    return new Move(exitTile, 0);
   }
 
   AttackRoomTask(creep: CreepExtra): CreepTask | null {
@@ -189,5 +203,15 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
 
   TickCreep(creep: CreepExtra): void {
     this.AttackOrHeal(creep);
+
+    if (
+      creep.currentTask &&
+      creep.currentTask instanceof Move &&
+      creep.currentTask
+        .toRoomPosition()
+        .lookFor(LOOK_CREEPS)
+        .find(c => c.id !== creep.id) !== undefined
+    )
+      creep.finishCurrentTask();
   }
 }

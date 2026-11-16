@@ -97,6 +97,14 @@ export function DeserializeRoomPosition(str: RoomPositionString): RoomPosition {
   return new RoomPosition(x, y, roomName);
 }
 
+export function PositionsAreAdjacent(pos1: RoomPosition, pos2: RoomPosition): boolean {
+  const xDiff = Math.abs(pos1.x - pos2.x);
+  const yDiff = Math.abs(pos1.y - pos2.y);
+  if (pos1.roomName !== pos2.roomName) return false;
+  if (xDiff === 0 && yDiff === 0) return false;
+  return xDiff <= 1 && yDiff <= 1;
+}
+
 export function FormatStructureHits(s: AnyStructure, precision = 3, includeUnits = true): string {
   const health = ((s.hits / s.hitsMax) * 100).toPrecision(precision);
   return `Hits: %${health}${includeUnits ? ` (${s.hits}/${s.hitsMax})` : ''}`;

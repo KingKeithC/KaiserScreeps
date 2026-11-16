@@ -608,6 +608,8 @@ export class RoomExtra extends Room {
       c.DoTasks();
       c.MoveIntoRoomIfOnEdge();
     }
+
+    for (const role of Object.values(this.colony.Roles)) role.RoomTickEnd(this);
   }
 
   private cachedTowers?: StructureTower[];
@@ -641,9 +643,14 @@ export class RoomExtra extends Room {
     for (const sender of this.LinkSenders) for (const receiver of this.LinkReceivers) this.SendLink(sender, receiver);
   }
 
+  get EnableVisuals(): boolean {
+    if (this.memory.enableVisuals === false) return false;
+    return Game.time - (this.memory.lastViewed ?? 0) <= 10;
+  }
+
   DrawVisuals(): void {
     // If we were not viewing the room in the browser recently, skip
-    if (Game.time - (this.memory.lastViewed ?? 0) > 10) return;
+    if (!this.EnableVisuals) return;
     if (this.EnableRepairOverlay) this.DrawRepairOverlay();
     if (this.EnableCostMatrixOverlay) this.DrawCostMatrixOverlay();
   }
