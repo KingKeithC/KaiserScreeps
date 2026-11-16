@@ -80,13 +80,6 @@ export class CreepExtra extends Creep {
     return this.FreeCapacity() === 0;
   }
 
-  get EnableSwitchMoveMode(): boolean {
-    return (this.memory.enableSwitchMoveMode ??= true);
-  }
-  set EnableSwitchMoveMode(value: boolean) {
-    this.memory.enableSwitchMoveMode = value;
-  }
-
   IsAMiningMiner(): boolean {
     if (!(this.role instanceof Miner)) return false;
     if (this.currentTask?.action !== Mine.action) return false;
@@ -242,22 +235,9 @@ export class CreepExtra extends Creep {
   private IncrementIdle() {
     this.memory.lifetimeIdle = this.LifetimeIdle + 1;
   }
-  get LifetimeIdle(): number {
-    return (this.memory.lifetimeIdle ??= 0);
-  }
 
   private IncrementStuck() {
     this.memory.lifetimeStuck = this.LifetimeStuck + 1;
-  }
-  get LifetimeStuck(): number {
-    return (this.memory.lifetimeStuck ??= 0);
-  }
-
-  private set IntendedToMove(value: boolean) {
-    this.memory.intendedToMove = value;
-  }
-  get IntendedToMove(): boolean {
-    return (this.memory.intendedToMove ??= false);
   }
 
   private cachedNearbyContainers?: StructureContainer[];

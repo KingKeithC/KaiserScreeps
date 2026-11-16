@@ -1,4 +1,4 @@
-import { Dictionary, flatten, range, unique } from 'lodash';
+import { flatten, range, unique } from 'lodash';
 import { Mine, UpgradeController } from 'tasks';
 import {
   FormatHostileInfos,
@@ -89,81 +89,6 @@ export class RoomExtra extends Room {
     yield* AssignedTasksWithEntity<CreepExtra, CreepTask, Task>(this.AssignedCreeps, taskClass, excluding);
   }
 
-  get MinHostilesForResponse(): number {
-    return (this.memory.minHostilesForResponse ??= 2);
-  }
-  get StoreOverUpgrade() {
-    return (this.memory.storeOverUpgrade ??= true);
-  }
-  get EnableRepairOverlay(): boolean {
-    return (this.memory.enableRepairOverlay ??= false);
-  }
-  set EnableRepairOverlay(value: boolean) {
-    this.memory.enableRepairOverlay = value;
-  }
-  get AttackHostiles(): boolean {
-    return (this.memory.attackHostiles ??= true);
-  }
-  set AttackHostiles(value: boolean) {
-    this.memory.attackHostiles = value;
-  }
-  get DisableWarriors(): boolean {
-    return (this.memory.disableWarriors ??= false);
-  }
-  set DisableWarriors(value: boolean) {
-    this.memory.disableWarriors = value;
-  }
-  get DisableTowers(): boolean {
-    return (this.memory.disableTowers ??= false);
-  }
-  set DisableTowers(value: boolean) {
-    this.memory.disableTowers = value;
-  }
-  get DisableTowerAttacks(): boolean {
-    return (this.memory.disableTowerAttacks ??= false);
-  }
-  set DisableTowerAttacks(value: boolean) {
-    this.memory.disableTowerAttacks = value;
-  }
-  get TowerAttackRange(): number {
-    return (this.memory.towerAttackRange ??= 20);
-  }
-  set TowerAttackRange(value: number) {
-    this.memory.towerAttackRange = value;
-  }
-  get TowerCriticalSupplyRatio(): number {
-    return (this.memory.towerCriticalSupplyRatio ??= 0.75);
-  }
-  set TowerCriticalSupplyRatio(value: number) {
-    this.memory.towerCriticalSupplyRatio = value;
-  }
-  get HostileNotificationThreshold(): number {
-    return (this.memory.hostileNotificationThreshold ??= 2);
-  }
-  set HostileNotificationThreshold(value: number) {
-    this.memory.hostileNotificationThreshold = value;
-  }
-  get StorageWartimeEnergyBuffer(): number {
-    return (this.memory.storageWartimeEnergyBuffer ??= 5000);
-  }
-  get LinkGroups(): { [key: string]: Id<StructureLink>[] } {
-    return (this.memory.linkGroups ??= {});
-  }
-  set LinkGroups(value: { [key: string]: Id<StructureLink>[] }) {
-    this.memory.linkGroups = value;
-  }
-  get EnableCostMatrixOverlay(): boolean {
-    return this.memory.enableCostMatrixOverlay ?? false;
-  }
-  set EnableCostMatrixOverlay(value: boolean) {
-    this.memory.enableCostMatrixOverlay = value;
-  }
-  get ForeverRepairs(): boolean {
-    return (this.memory.foreverRepair ??= false);
-  }
-  set ForeverRepairs(value: boolean) {
-    this.memory.foreverRepair = value;
-  }
   set Mines(value: MiningPosition[]) {
     this.memory.mines = value;
   }
@@ -176,19 +101,6 @@ export class RoomExtra extends Room {
   get ClaimedNearby(): string[] {
     return (this.memory.claimedNearby ??= []);
   }
-  private set EventCounts(value: Dictionary<number>) {
-    this.memory.eventCounts = value;
-  }
-  get EventCounts(): Dictionary<number> {
-    return (this.memory.eventCounts ??= {});
-  }
-  private set EventAmounts(value: Dictionary<number>) {
-    this.memory.eventAmounts = value;
-  }
-  get EventAmounts(): Dictionary<number> {
-    return (this.memory.eventAmounts ??= {});
-  }
-
   private cachedWorkableClaimedRooms: Room[] = [];
   get WorkableClaimedRooms(): Room[] {
     if (this.cachedWorkableClaimedRooms.length > 0) return this.cachedWorkableClaimedRooms;
