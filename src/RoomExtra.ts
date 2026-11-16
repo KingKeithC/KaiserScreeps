@@ -349,6 +349,9 @@ export class RoomExtra extends Room {
     // Blot out exits
     for (const s of this.find(FIND_EXIT)) matrix.set(s.x, s.y, this.PathfindingParams.ExitCost);
 
+    // Blot out sources
+    for (const s of this.find(FIND_SOURCES)) matrix.set(s.pos.x, s.pos.y, this.PathfindingParams.Unwalkable);
+
     // Cache
     this.cachedDeserializedStructuresCostMatrix = matrix;
 
