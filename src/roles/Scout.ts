@@ -77,7 +77,9 @@ export class Scout extends CreepRoleBase implements CreepRole {
       // Check recency
       const existingReport = Memory.scoutingReports[targetRoomName];
       const lastVisitedTooRecently =
-        existingReport && existingReport.lastSeen && Game.time - existingReport.lastSeen < Scout.ScoutReportTTL;
+        existingReport &&
+        existingReport.lastSeen &&
+        Game.time - existingReport.lastSeen < (Memory.scoutInterval ?? Scout.ScoutReportTTL);
       if (lastVisitedTooRecently) {
         this.log.info('Random target was visited too recently.', {
           '<creep>': creep,
