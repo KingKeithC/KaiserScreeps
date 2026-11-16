@@ -1,7 +1,8 @@
 /* eslint-disable max-classes-per-file */
+import { Colony } from 'Colony';
 import { CreepExtra } from 'CreepExtra';
 // eslint-disable-next-line id-blacklist
-import { any } from 'lodash';
+import { any, sum } from 'lodash';
 import { Dismantle, Move, Transfer } from 'tasks';
 import { CreepTask } from 'tasks/types';
 import {
@@ -20,25 +21,28 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
   override groupName = 'Warriors';
   override priority = 30;
 
-  Quota = 4;
   RallyRange = 3;
   SearchRange = 10;
-
-  override GetGlobalQuota = () => this.Quota;
-  GetMinQuota(): number {
-    return this.SourceKeeperFlag !== undefined ? this.Quota : 0;
-  }
-
-  IsSpawnNeeded(): boolean {
-    return this.SourceKeeperFlag !== undefined;
-  }
 
   BodyQuotas = {
     Tanks: { Body: MakeBody([MOVE, 6], [ATTACK, 6], [HEAL, 6]), Count: 4 },
     Siegers: { Body: MakeBody([MOVE, 15], [WORK, 6], [CARRY, 9]), Count: 2 },
   };
 
-  BodyTypeOf(creep: CreepExtra): 'Tanks' | 'Siegers' {
+  override GetGlobalQuota = () => this.Quota;
+  GetMinQuota = () => this.Quota;
+
+  readonly Quota: number;
+  constructor(colony: Colony) {
+    super(colony);
+    this.Quota = sum(Object.values(this.BodyQuotas).map(bq => bq.Count));
+  }
+
+  IsSpawnNeeded(): boolean {
+    return this.SourceKeeperFlag !== undefined;
+  }
+
+  BodyTypeOf(creep: CreepExtra): keyof typeof this.BodyQuotas {
     return creep.getActiveBodyparts(HEAL) > 0 ? 'Tanks' : 'Siegers';
   }
 
