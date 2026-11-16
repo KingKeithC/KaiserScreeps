@@ -310,7 +310,11 @@ export abstract class CreepRoleBase {
       if (storeTask) return storeTask;
     }
 
-    const gather = this.SelectGatherTask(creep);
+    let gather;
+    if (!creep.IsFull && creep.AssignedRoom.energyAvailable < creep.AssignedRoom.energyCapacityAvailable)
+      gather = Transfer.fromStorage(creep.AssignedRoom, 0);
+
+    gather ??= this.SelectGatherTask(creep);
     if (gather) return gather;
 
     return null;
