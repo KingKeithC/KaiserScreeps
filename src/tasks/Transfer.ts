@@ -157,6 +157,33 @@ export class Transfer extends TargetTask<ResourceContainer> {
     return null;
   }
 
+  /** Collect requested resource types from a specific source. */
+  public static collect(
+    creep: CreepExtra,
+    source: ResourceContainer,
+    resources: ResourceConstant[] = RESOURCES_ALL,
+  ): Transfer | null {
+    if (creep.FreeCapacity() <= 0) return null;
+
+    const logistics = creep.colony.Logistics;
+    const availableResources = resources.filter(resourceType => {
+      if (creep.FreeCapacity(resourceType) <= 0) return false;
+      if (source instanceof Resource && source.resourceType !== resourceType) return false;
+      const available =
+        storedOf(source, resourceType) -
+        logistics.ledger.Outflow(source.pos.roomName, source.id, resourceType) -
+        logistics.ReservedCapacity(source.pos.roomName, source.id);
+      return available > 0;
+    });
+    if (availableResources.length === 0) return null;
+
+    logistics.Reserve(source.pos.roomName, source.id, creep.FreeCapacity());
+    return new Transfer(
+      source,
+      ...availableResources.map((resourceType): TransferEntry => [resourceType, -MAX_TRANSFER_QUANTITY]),
+    );
+  }
+
   /**
    * Deposit into the first priority group with room and under its supplier cap, or collect via a `CollectRequest`.
    * Both pick by location: current room, assigned room, its claims, then anywhere else.

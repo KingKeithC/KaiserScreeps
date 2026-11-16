@@ -2,9 +2,15 @@
 import { CreepExtra } from 'CreepExtra';
 // eslint-disable-next-line id-blacklist
 import { any } from 'lodash';
-import { Move } from 'tasks';
+import { Dismantle, Move, Transfer } from 'tasks';
 import { CreepTask } from 'tasks/types';
-import { DeserializeRoomPosition, MakeBody, RoomPositionString, SerializeRoomPosition } from 'utils/Collections';
+import {
+  DeserializeRoomPosition,
+  Filters,
+  MakeBody,
+  RoomPositionString,
+  SerializeRoomPosition,
+} from 'utils/Collections';
 import { FromEdgeIntoRoom, InvertDirection } from 'utils/CreepUtils';
 import { AddDirectionToPosition, FindClosestOfRoom, IsWalkable } from 'utils/RoomUtils';
 import { CreepRole, CreepRoleBase } from './Role';
@@ -27,8 +33,27 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
     return this.SourceKeeperFlag !== undefined;
   }
 
+  BodyQuotas = {
+    Tanks: { Body: MakeBody([MOVE, 6], [HEAL, 6]), Count: 4 },
+    Siegers: { Body: MakeBody([MOVE, 12], [WORK, 6], [CARRY, 6]), Count: 2 },
+  };
+
+  BodyTypeOf(creep: CreepExtra): 'Tanks' | 'Siegers' {
+    return creep.getActiveBodyparts(HEAL) > 0 ? 'Tanks' : 'Siegers';
+  }
+
   GetNewCreepBody(): BodyPartConstant[] {
-    return MakeBody([MOVE, 6], [HEAL, 6]);
+    const aliveBodies: { [key: string]: number } = {};
+    for (const c of this.GetGlobalCreepsInRole()) {
+      const bodyType = this.BodyTypeOf(c);
+      aliveBodies[bodyType] = (aliveBodies[bodyType] ?? 0) + 1;
+    }
+
+    if ((aliveBodies.Tanks ?? 0) < this.BodyQuotas.Tanks.Count) return this.BodyQuotas.Tanks.Body;
+    if ((aliveBodies.Siegers ?? 0) < this.BodyQuotas.Siegers.Count) return this.BodyQuotas.Siegers.Body;
+
+    // Default
+    return this.BodyQuotas.Tanks.Body;
   }
 
   override OnSpawn(creep: CreepExtra): void {
@@ -102,8 +127,29 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
     if (this.IsRoleUnderGlobalQuota()) return null;
     if (this.Rallying) return this.RallyTask(creep);
     if (!this.DirectionFromRally) return null;
+
+    // Move to the exit
     if (creep.pos.roomName !== this.SourceKeeperFlag.pos.roomName)
       return new Move(AddDirectionToPosition(creep.pos, this.DirectionFromRally, 1), 0);
+
+    // We should have visibility on the target room now
+    return this.AttackRoomTask(creep);
+  }
+
+  AttackRoomTask(creep: CreepExtra): CreepTask | null {
+    if (!this.SourceKeeperFlag) return null;
+
+    const bodyType = this.BodyTypeOf(creep);
+
+    if (bodyType === 'Siegers') {
+      const container = this.SourceKeeperFlag.pos.lookFor(LOOK_STRUCTURES).find(Filters.StructureContainer);
+      if (container) {
+        const rampart = container.pos.lookFor(LOOK_STRUCTURES).find(Filters.StructureRampart);
+        if (rampart) return new Dismantle(rampart);
+        return Transfer.collect(creep, container, RESOURCES_ALL);
+      }
+    }
+
     return new Move(this.SourceKeeperFlag.pos, 2);
   }
 
