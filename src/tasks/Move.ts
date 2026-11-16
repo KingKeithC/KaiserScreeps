@@ -1,6 +1,6 @@
 import { CreepExtra } from 'Creep';
 import { CreepTask, RegisterTask, TaskActionResult, TaskBase } from 'tasks/types';
-import { DeserializeRoomPosition, SerializeRoomPosition } from 'utils/Collections';
+import { DeserializeRoomPosition, RoomPositionString, SerializeRoomPosition } from 'utils/Collections';
 
 export class Move extends TaskBase implements CreepTask {
   static readonly action = '👣' as const;
@@ -13,11 +13,20 @@ export class Move extends TaskBase implements CreepTask {
   public readonly targetPos: string;
 
   public constructor(
-    targetPos: RoomPosition | { pos: RoomPosition },
+    targetPos: RoomPosition | RoomPositionString | { pos: RoomPosition | RoomPositionString },
     public readonly minDistance: number = 5,
   ) {
     super();
-    this.targetPos = SerializeRoomPosition('pos' in targetPos ? targetPos.pos : targetPos);
+    if (typeof targetPos === 'string') {
+      this.targetPos = targetPos;
+    } else if (!('pos' in targetPos)) {
+      this.targetPos = SerializeRoomPosition(targetPos);
+    } else if ('pos' in targetPos && typeof targetPos.pos === 'string') {
+      this.targetPos = targetPos.pos;
+    } else if ('pos' in targetPos && typeof targetPos.pos !== 'string') {
+      this.targetPos = SerializeRoomPosition(targetPos.pos);
+    }
+    throw new Error(`Invalid targetPos: ${JSON.stringify(targetPos)}`);
   }
 
   public toRoomPosition(): RoomPosition {

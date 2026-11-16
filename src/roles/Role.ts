@@ -70,7 +70,7 @@ export abstract class CreepRoleBase {
 
   // Init
   protected readonly log: Logger<CreepRoleBase> = new Logger(this, { formatArgs: { '<role>': this } });
-  constructor(protected readonly colony: Colony) {
+  constructor(public readonly colony: Colony) {
     const roleClass = this.constructor as RoleClass;
     this.roleName = roleClass.roleName;
     this.groupName = roleClass.groupName;

@@ -152,7 +152,7 @@ export class CreepExtra extends Creep {
     const accountForCreeps = false;
     return this.moveTo(pos, {
       ...opts,
-      costCallback: (rn: string, cm: CostMatrix) => this.CostCallback(rn, cm, accountForCreeps),
+      costCallback: (rn: string, cm: CostMatrix) => this.colony.CostCallback(rn, cm, accountForCreeps),
       visualizePathStyle: Memory.globalEnablePathVisuals
         ? { stroke: Colours.PATH_LONG, lineStyle: 'solid' }
         : undefined,
@@ -169,7 +169,7 @@ export class CreepExtra extends Creep {
     // eslint-disable-next-line no-underscore-dangle
     return this.moveTo(pos, {
       ...opts,
-      costCallback: (rn: string, cm: CostMatrix) => this.CostCallback(rn, cm, accountForCreeps),
+      costCallback: (rn: string, cm: CostMatrix) => this.colony.CostCallback(rn, cm, accountForCreeps),
       visualizePathStyle: Memory.globalEnablePathVisuals
         ? { stroke: Colours.PATH_STUCK, lineStyle: 'dotted' }
         : undefined,
@@ -178,12 +178,6 @@ export class CreepExtra extends Creep {
       swampCost: this.AssignedRoom.PathfindingParams.SwampCost,
       ignoreCreeps: !accountForCreeps,
     });
-  }
-
-  CostCallback(roomName: string, matrix: CostMatrix, accountForCreeps = true): CostMatrix | void {
-    const myRoom = this.colony.Rooms.get(roomName);
-    if (!myRoom?.controller?.my) return matrix;
-    return accountForCreeps ? myRoom.CreepsCostMatrix : myRoom.StructuresCostMatrix;
   }
 
   // Returns 1 when in range; otherwise returns the moveTo result.

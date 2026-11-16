@@ -1,14 +1,172 @@
+/* eslint-disable max-classes-per-file */
 import { CreepExtra } from 'Creep';
-import { INVADER_USERNAME, SOURCE_KEEPER_USERNAME } from 'Data';
-import { sum } from 'lodash';
-import { Move, Attack } from 'tasks';
+import { Move } from 'tasks';
 import { CreepTask } from 'tasks/types';
-import { MakeBody, SerializeRoomPosition } from 'utils/Collections';
+import { DeserializeRoomPosition, MakeBody, RoomPositionString, SerializeRoomPosition } from 'utils/Collections';
 import { FromEdgeIntoRoom } from 'utils/CreepUtils';
 import { AddDirectionToPosition, FindClosestOfRoom, IsWalkable } from 'utils/RoomUtils';
 import { CreepRole, CreepRoleBase } from './Role';
 
-type AttackPhase = 'Queue' | 'Drain' | 'Attack';
+/**
+ * SwarmPhase represents a mutually exclusive step in a directed lifecycle for a creep role.
+ * It contains logic for determining when the phase is complete, what task a creep
+ * should perform during the phase, and what the next phase should be.
+ */
+interface SwarmPhase<T extends CreepRole> {
+  tick(): void;
+  selectTask(creep: CreepExtra): CreepTask | null;
+  next(): SwarmPhase<T>;
+  readonly last?: SwarmPhase<T>;
+}
+
+/**
+ * SpawnPhase is the initial default phase for the SourceTaker role.
+ * It waits for the SourceKeeperFlag to be defined, and uses it to set the initial rally point.
+ * Then once the rally point is set, it transitions to the Rally phase.
+ */
+class SpawnPhase implements SwarmPhase<SourceTaker> {
+  rallyPoint?: RoomPositionString;
+  constructor(private readonly role: SourceTaker) {}
+
+  tick(): void {
+    // If we don't have a SourceKeeper flag, we can't set a rally point yet.
+    if (!this.role.SourceKeeperFlag) return;
+
+    // Set a rally point in the centre of the closest room to the Source Keeper flag.
+    if (this.rallyPoint) return;
+    const myRooms = this.role.colony.MyRooms.map(r => r.name);
+    const closestRoomName = FindClosestOfRoom(myRooms, this.role.SourceKeeperFlag.pos.roomName);
+    if (!closestRoomName) return;
+    this.rallyPoint = SerializeRoomPosition(new RoomPosition(25, 25, closestRoomName));
+  }
+
+  selectTask(creep: CreepExtra): CreepTask | null {
+    return this.rallyPoint ? new Move(this.rallyPoint, 0) : new Move(new RoomPosition(25, 25, creep.pos.roomName), 20);
+  }
+
+  next(): SwarmPhase<SourceTaker> {
+    if (!this.role.SourceKeeperFlag) return this;
+    if (!this.rallyPoint) return this;
+    // eslint-disable-next-line @typescript-eslint/no-use-before-define
+    return new RallyPhase(this.role, this);
+  }
+}
+
+/**
+ * RallyPhase is the main phase that we will be in most of the time while spawning and
+ * waiting for the spawned creeps to reach the rally point.
+ */
+class RallyPhase implements SwarmPhase<SourceTaker> {
+  queueAssignments: Map<Id<Creep>, RoomPositionString> = new Map();
+  constructor(
+    private readonly role: SourceTaker,
+    public readonly last: SpawnPhase,
+  ) {}
+
+  get rallyPoint(): RoomPosition {
+    // The rally point should already be set, so we can safely deserialize it.
+    if (!this.last.rallyPoint) throw new Error('Rally point is not set');
+    return DeserializeRoomPosition(this.last.rallyPoint);
+  }
+
+  get sourceKeeperFlag(): Flag {
+    // The source keeper flag should already be set, so we can safely return it.
+    if (!this.role.SourceKeeperFlag) throw new Error('Source Keeper flag is not set');
+    return this.role.SourceKeeperFlag;
+  }
+
+  get unassignedCreeps(): CreepExtra[] {
+    return this.role.GetGlobalCreepsInRole().filter(creep => !this.queueAssignments.has(creep.id));
+  }
+
+  tick(): void {
+    const rallyRoom = this.role.colony.Rooms.get(this.rallyPoint.roomName) ?? Game.rooms[this.rallyPoint.roomName];
+    if (!rallyRoom) return;
+    const exitToTargetRoom = rallyRoom.findExitTo(this.sourceKeeperFlag.pos.roomName);
+    if (!exitToTargetRoom || exitToTargetRoom === ERR_NO_PATH || exitToTargetRoom === ERR_INVALID_ARGS) return;
+    const possibleExits = rallyRoom.find(exitToTargetRoom);
+    const directionToSafety = FromEdgeIntoRoom(exitToTargetRoom);
+    const globalQuota = this.role.GetGlobalQuota();
+    if (!possibleExits || possibleExits.length < globalQuota || !directionToSafety) return;
+    const creeps = this.role.GetGlobalCreepsInRole();
+    if (creeps.length === 0) return;
+
+    // Line the creeps up along the exits inside our rally room
+    // If there are more creeps than exit points, we will create
+    // multiple rows of creeps along the exits
+    const rows = Math.floor(creeps.length / possibleExits.length);
+    for (const yoff of Array.from({ length: rows }, (_, i) => i))
+      for (const exit of possibleExits) {
+        const potentialSlot = AddDirectionToPosition(exit, directionToSafety, 1 + yoff);
+        if (!potentialSlot) continue;
+        if (!IsWalkable(potentialSlot.x, potentialSlot.y, rallyRoom)) continue;
+
+        const creepPendingAssignment = potentialSlot.findClosestByPath(
+          creeps.filter(creep => !this.queueAssignments.has(creep.id)),
+        );
+        if (!creepPendingAssignment) continue;
+
+        // Assign the creep to this potential slot
+        this.queueAssignments.set(creepPendingAssignment.id, SerializeRoomPosition(potentialSlot));
+      }
+  }
+
+  selectTask(creep: CreepExtra): CreepTask | null {
+    // If the creep has an assigned position, move there
+    const assignedSlot = this.queueAssignments.get(creep.id);
+    if (assignedSlot) {
+      const slotPos = DeserializeRoomPosition(assignedSlot);
+      if (!slotPos.isEqualTo(creep.pos)) {
+        return new Move(slotPos, this.role.RallyDistance);
+      }
+    }
+
+    // Otherwise, move in range of the rally point
+    return this.last.selectTask(creep);
+  }
+
+  next(): SwarmPhase<SourceTaker> {
+    const globalQuota = this.role.GetGlobalQuota();
+    if (this.queueAssignments.size < globalQuota) {
+      this.queueAssignments.clear();
+      return this;
+    }
+
+    if (this.queueAssignments.size < globalQuota) {
+      this.queueAssignments.clear();
+      return this;
+    }
+
+    // Ensure each creep is in their assigned queue slot, and not fatigued
+    for (const [creepId, slot] of this.queueAssignments.entries()) {
+      const creep = Game.getObjectById(creepId);
+      if (!creep) return this;
+      if (!DeserializeRoomPosition(slot).isEqualTo(creep.pos) || creep.fatigue > 0) return this;
+    }
+    // eslint-disable-next-line @typescript-eslint/no-use-before-define
+    return new AttackPhase(this.role, this);
+  }
+}
+
+class AttackPhase implements SwarmPhase<SourceTaker> {
+  constructor(
+    private readonly role: SourceTaker,
+    public readonly last: RallyPhase,
+  ) {}
+
+  tick(): void {
+    // Noop
+  }
+
+  selectTask(): CreepTask | null {
+    return new Move(this.last.rallyPoint, this.role.RallyDistance);
+  }
+
+  next(): SwarmPhase<SourceTaker> {
+    if (this.role.GetGlobalCreepsInRole().length === 0) return this.last;
+    return this;
+  }
+}
 
 export class SourceTaker extends CreepRoleBase implements CreepRole {
   override roleName = 'SourceTaker';
@@ -17,6 +175,7 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
 
   Quota = 4;
   RallyRange = 3;
+  SearchRange = 10;
 
   override GetGlobalQuota = () => this.Quota;
   GetMinQuota(): number {
@@ -25,52 +184,6 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
 
   IsSpawnNeeded(): boolean {
     return this.SourceKeeperFlag !== undefined;
-  }
-
-  NextAttackPhase(): AttackPhase {
-    const creeps = this.GetGlobalCreepsInRole();
-    if (!this.SourceKeeperFlag) return 'Queue';
-    if (this.attackPhase === 'Queue') {
-      if (creeps.length === 0 || creeps.length < this.GetGlobalQuota()) return 'Queue';
-      if (
-        !creeps.every(creep => {
-          const slot = this.queueAssignments.get(creep.name);
-          return slot !== undefined && creep.pos.isEqualTo(slot) && creep.fatigue === 0;
-        })
-      )
-        return 'Queue';
-      return 'Drain';
-    }
-
-    const keeperRoom = this.colony.Rooms.get(this.SourceKeeperFlag.pos.roomName);
-    if (!keeperRoom) return creeps.length === 0 ? 'Queue' : 'Drain';
-
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
-    const invaderTowers = keeperRoom.find(FIND_STRUCTURES, {
-      filter: s => s.structureType === STRUCTURE_TOWER && s.owner && s.owner.username === INVADER_USERNAME,
-    }) as StructureTower[];
-
-    if (sum(invaderTowers, t => t.store.getUsedCapacity(RESOURCE_ENERGY) ?? 0) > 0) {
-      return 'Drain';
-    }
-
-    return 'Attack';
-  }
-
-  private attackPhase: AttackPhase = 'Queue';
-  get AttackPhase(): AttackPhase {
-    return this.attackPhase;
-  }
-
-  // When the attack phase changes, complete the current task of all creeps in this role
-  set AttackPhase(phase: AttackPhase) {
-    if (this.attackPhase !== phase) {
-      if (phase === 'Queue') this.GenerateQueueSlots();
-      this.GetGlobalCreepsInRole().forEach(creep => {
-        if (creep.currentTask) creep.currentTask.isCompleteFlag = true;
-      });
-    }
-    this.attackPhase = phase;
   }
 
   GetNewCreepBody(): BodyPartConstant[] {
@@ -86,132 +199,21 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
     return Game.flags.SourceKeeper;
   }
 
-  private queueSlots: RoomPosition[] = [];
-  private queueAssignments = new Map<string, RoomPosition>();
-  private sourceKeeperFlagPosition?: string;
-
-  GenerateQueueSlots(): void {
-    this.queueSlots = [];
-    this.queueAssignments.clear();
-    const myRooms = this.colony.MyRooms.map(r => r.name);
-    if (!this.SourceKeeperFlag) return;
-    const closestRoomName = FindClosestOfRoom(myRooms, this.SourceKeeperFlag.pos.roomName);
-    if (!closestRoomName) return;
-    const closestRoom = this.colony.Rooms.get(closestRoomName);
-    const room = Game.rooms[closestRoomName];
-    if (!closestRoom || !room) return;
-    const exitToTargetRoom = closestRoom.findExitTo(this.SourceKeeperFlag.pos.roomName);
-    if (!exitToTargetRoom || exitToTargetRoom === ERR_NO_PATH || exitToTargetRoom === ERR_INVALID_ARGS) return;
-    const directionToSafety = FromEdgeIntoRoom(exitToTargetRoom);
-    const exitPoss = closestRoom.find(exitToTargetRoom);
-    if (!exitPoss || exitPoss.length === 0 || !directionToSafety) return;
-    const center = AddDirectionToPosition(exitPoss[0], directionToSafety, this.RallyRange + 4);
-    const terrain = room.getTerrain();
-    for (let x = Math.max(1, center.x - this.RallyRange); x <= Math.min(48, center.x + this.RallyRange); x++)
-      for (let y = Math.max(1, center.y - this.RallyRange); y <= Math.min(48, center.y + this.RallyRange); y++) {
-        if (!IsWalkable(x, y, room, terrain)) continue;
-        const pos = new RoomPosition(x, y, room.name);
-        if (
-          pos.lookFor(LOOK_SOURCES).length ||
-          pos.lookFor(LOOK_MINERALS).length ||
-          room.controller?.pos.isEqualTo(pos)
-        )
-          continue;
-        this.queueSlots.push(pos);
-      }
-  }
-
-  private AssignQueueSlots(): void {
-    const group = this.GetGlobalCreepsInRole();
-    const names = new Set(group.map(creep => creep.name));
-    for (const name of this.queueAssignments.keys()) if (!names.has(name)) this.queueAssignments.delete(name);
-
-    for (const creep of group) {
-      if (this.queueAssignments.has(creep.name)) continue;
-      const assigned = [...this.queueAssignments.values()];
-      const available = this.queueSlots.filter(slot => !assigned.some(position => position.isEqualTo(slot)));
-      const adjacent = available.filter(slot => assigned.some(position => position.isNearTo(slot)));
-      for (const candidates of [adjacent, available]) {
-        if (candidates.length === 0) continue;
-        const atSlot = candidates.find(slot => creep.pos.isEqualTo(slot));
-        if (atSlot) {
-          this.queueAssignments.set(creep.name, atSlot);
-          break;
-        }
-        const path = PathFinder.search(
-          creep.pos,
-          candidates.map(pos => ({ pos, range: 0 })),
-          { roomCallback: roomName => this.colony.Rooms.get(roomName)?.StructuresCostMatrix ?? true },
-        );
-        const destination = path.path[path.path.length - 1];
-        if (!path.incomplete && destination) {
-          const slot = candidates.find(pos => pos.isEqualTo(destination));
-          if (slot) {
-            this.queueAssignments.set(creep.name, slot);
-            break;
-          }
-        }
-      }
-    }
-  }
-
+  AttackPhase: SwarmPhase<SourceTaker> = new SpawnPhase(this);
   StartOfTick(): void {
-    const flagPosition = this.SourceKeeperFlag && SerializeRoomPosition(this.SourceKeeperFlag.pos);
-    if (flagPosition !== this.sourceKeeperFlagPosition) {
-      this.sourceKeeperFlagPosition = flagPosition;
-      if (this.AttackPhase !== 'Queue') this.AttackPhase = 'Queue';
-      else {
-        this.GenerateQueueSlots();
-        this.GetGlobalCreepsInRole().forEach(creep => {
-          if (creep.currentTask) creep.currentTask.isCompleteFlag = true;
-        });
-      }
-    }
-    if (this.AttackPhase === 'Queue') {
-      if (this.queueSlots.length === 0 && flagPosition) this.GenerateQueueSlots();
-      this.AssignQueueSlots();
-    }
-    this.AttackPhase = this.NextAttackPhase();
+    // Switch the attack phase if it's done
+    this.AttackPhase = this.AttackPhase.next();
+
+    // Tick the current attack phase
+    this.AttackPhase.tick();
   }
 
-  SearchRange = 10;
   SelectNextTask(creep: CreepExtra): CreepTask | null {
-    if (this.SourceKeeperFlag === undefined) {
-      return null;
-    }
-
-    if (this.AttackPhase === 'Queue') {
-      const slot = this.queueAssignments.get(creep.name);
-      return slot && !creep.pos.isEqualTo(slot) ? new Move(slot, 0) : null;
-    }
-
-    // No longer in Queue phase, move towards the target room if not already there
-    if (creep.pos.roomName !== this.SourceKeeperFlag.pos.roomName) {
-      return new Move(this.SourceKeeperFlag.pos, this.RallyRange);
-    }
-
-    // Attack any nearby Source Keeper enemies within the search range
-    const enemies = creep.pos.findInRange(FIND_HOSTILE_CREEPS, this.SearchRange);
-    for (const enemy of enemies)
-      if (this.colony.Allies.includes(enemy.owner.username)) continue;
-      else if (enemy.owner.username !== SOURCE_KEEPER_USERNAME) continue;
-      else return new Attack(enemy);
-
-    return null;
+    if (!this.AttackPhase) return null;
+    return this.AttackPhase.selectTask(creep);
   }
 
   TickCreep(creep: CreepExtra): void {
     this.AttackOrHeal(creep);
-
-    const slot = this.queueAssignments.get(creep.name);
-    if (
-      this.AttackPhase === 'Queue' &&
-      creep.currentTask &&
-      creep.currentTask.action === Move.action &&
-      (!slot ||
-        !(creep.currentTask as Move).toRoomPosition().isEqualTo(slot) ||
-        (creep.currentTask as Move).minDistance !== 0)
-    )
-      creep.currentTask.isCompleteFlag = true;
   }
 }

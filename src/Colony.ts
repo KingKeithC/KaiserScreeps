@@ -139,6 +139,12 @@ export class Colony {
     return this.Rivals.includes(username);
   }
 
+  CostCallback(roomName: string, matrix: CostMatrix, accountForCreeps = true): CostMatrix | void {
+    const myRoom = this.Rooms.get(roomName);
+    if (!myRoom?.controller?.my) return matrix;
+    return accountForCreeps ? myRoom.CreepsCostMatrix : myRoom.StructuresCostMatrix;
+  }
+
   OnGlobalReset(): void {
     // Makes this object accessible as `Colony.whatever()` in the console.
     global.Colony = this;

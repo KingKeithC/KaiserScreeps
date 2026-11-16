@@ -61,7 +61,7 @@ export class Defender extends CreepRoleBase implements CreepRole {
       const roomName = room instanceof Room ? room.name : room;
       if (roomName === creep.room.name) {
         const found = creep.pos.findClosestByPath(creeps, {
-          costCallback: (rn: string, cm: CostMatrix) => creep.CostCallback(rn, cm),
+          costCallback: (rn: string, cm: CostMatrix) => creep.colony.CostCallback(rn, cm),
         });
         if (found) return found;
       }
@@ -72,7 +72,7 @@ export class Defender extends CreepRoleBase implements CreepRole {
   FindSameRoomHostileStructure(creep: CreepExtra): AnyOwnedStructure | null {
     const structures = flatten(Object.values(creep.AssignedRoom.HostileStructuresByOwner));
     const closest = creep.pos.findClosestByPath(structures, {
-      costCallback: (rn: string, cm: CostMatrix) => creep.CostCallback(rn, cm, false),
+      costCallback: (rn: string, cm: CostMatrix) => creep.colony.CostCallback(rn, cm, false),
     });
     if (closest) return closest;
     return null;
