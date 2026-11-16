@@ -25,13 +25,12 @@ export class Scout extends CreepRoleBase implements CreepRole {
 
   static ScoutReportTTL = 2000;
 
-  // 1 per owned room
   GetMinQuota(): number {
-    return 1;
+    return 0;
   }
 
   IsSpawnNeeded(): boolean {
-    return true;
+    return false;
   }
 
   OnSpawn(creep: CreepExtra): void {
