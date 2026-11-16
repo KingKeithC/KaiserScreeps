@@ -34,8 +34,8 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
   }
 
   BodyQuotas = {
-    Tanks: { Body: MakeBody([MOVE, 6], [HEAL, 6]), Count: 4 },
-    Siegers: { Body: MakeBody([MOVE, 12], [WORK, 6], [CARRY, 6]), Count: 2 },
+    Tanks: { Body: MakeBody([MOVE, 6], [ATTACK, 6], [HEAL, 6]), Count: 4 },
+    Siegers: { Body: MakeBody([MOVE, 15], [WORK, 6], [CARRY, 9]), Count: 2 },
   };
 
   BodyTypeOf(creep: CreepExtra): 'Tanks' | 'Siegers' {
