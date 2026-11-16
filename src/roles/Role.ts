@@ -263,20 +263,12 @@ export abstract class CreepRoleBase {
     return null;
   }
 
-  SelectStorageTask(
-    creep: CreepExtra,
-    storage = creep.AssignedRoom.storage,
-    haulerCount = creep.AssignedRoom.GetAssignedCreepsOfRole('Hauler').length,
-  ): CreepTask | null {
-    const storageLow =
-      storage !== undefined &&
-      storage.store.getUsedCapacity(RESOURCE_ENERGY) < creep.AssignedRoom.StorageWartimeEnergyBuffer;
-
-    if (storage && !creep.IsEmpty && (creep.HasNonEnergy || storageLow || haulerCount === 0)) {
-      const store = Transfer.stash(creep, storage);
-      if (store) return store;
-    }
-    return null;
+  SelectStorageTask(creep: CreepExtra, storage = creep.AssignedRoom.storage): CreepTask | null {
+    if (!storage) return null;
+    if (creep.IsEmpty) return null;
+    const isLow = storage.store.getUsedCapacity(RESOURCE_ENERGY) < creep.AssignedRoom.StorageWartimeEnergyBuffer;
+    if (!(creep.HasNonEnergy || isLow)) return null;
+    return Transfer.stash(creep, storage);
   }
 
   SelectHaulerTask(creep: CreepExtra): CreepTask | null {

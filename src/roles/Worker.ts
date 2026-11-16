@@ -13,7 +13,7 @@ export class Worker extends CreepRoleBase implements CreepRole {
   readonly roleName: string = 'Worker';
 
   PossibleBodies = [
-    MakeBody([WORK, 12], [CARRY, 9], [MOVE, 11]), // 2300, RCL 6
+    // MakeBody([WORK, 12], [CARRY, 9], [MOVE, 11]), // 2300, RCL 6
     MakeBody([WORK, 10], [CARRY, 7], [MOVE, 9]), // 1800, RCL 5
     MakeBody([WORK, 6], [CARRY, 7], [MOVE, 7]), // 1300, RCL 4
     MakeBody([WORK, 2], [CARRY, 4], [MOVE, 3]), // 550, RCL 3
@@ -45,7 +45,7 @@ export class Worker extends CreepRoleBase implements CreepRole {
   SelectNextTask(creep: CreepExtra): CreepTask | null {
     const haulerCount = creep.AssignedRoom.GetAssignedCreepsOfRole('Hauler').length;
 
-    const store = this.SelectStorageTask(creep, undefined, haulerCount);
+    const store = this.SelectStorageTask(creep);
     if (store) return store;
 
     // ------ SUPPLY ------
