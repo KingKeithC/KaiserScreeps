@@ -15,7 +15,10 @@
       "type": "process",
       "command": "rm",
       "problemMatcher": [],
-      "args": ["-r", "dist/", "node_modules/", "server/"]
+      "args": ["-rvf", "dist/", "node_modules/", "server/", ".cache/"],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      }
     },
     {
       "type": "shell",
