@@ -22,7 +22,8 @@ interface SwarmPhase<T extends CreepRole> {
 /**
  * SpawnPhase is the initial default phase for the SourceTaker role.
  * It waits for the SourceKeeperFlag to be defined, and uses it to set the initial rally point.
- * Then once the rally point is set, it transitions to the Rally phase.
+ * Then once the rally point is set, it waits for the global quota to be filled and transitions
+ * to the Rally phase.
  */
 class SpawnPhase implements SwarmPhase<SourceTaker> {
   rallyPoint?: RoomPositionString;
@@ -47,6 +48,7 @@ class SpawnPhase implements SwarmPhase<SourceTaker> {
   next(): SwarmPhase<SourceTaker> {
     if (!this.role.SourceKeeperFlag) return this;
     if (!this.rallyPoint) return this;
+    if (this.role.IsRoleUnderGlobalQuota()) return this;
     // eslint-disable-next-line @typescript-eslint/no-use-before-define
     return new RallyPhase(this.role, this);
   }
