@@ -3,6 +3,7 @@ import { Colony } from 'Colony';
 import { CreepExtra } from 'CreepExtra';
 // eslint-disable-next-line id-blacklist
 import { any, sum } from 'lodash';
+import { RoomExtra } from 'RoomExtra';
 import { Dismantle, Move, Transfer } from 'tasks';
 import { CreepTask } from 'tasks/types';
 import {
@@ -12,7 +13,7 @@ import {
   RoomPositionString,
   SerializeRoomPosition,
 } from 'utils/Collections';
-import { FromEdgeIntoRoom, InvertDirection } from 'utils/CreepUtils';
+import { BodyCost, FromEdgeIntoRoom, InvertDirection } from 'utils/CreepUtils';
 import { AddDirectionToPosition, FindClosestOfRoom, IsWalkable } from 'utils/RoomUtils';
 import { CreepRole, CreepRoleBase } from './Role';
 
@@ -46,15 +47,23 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
     return creep.getActiveBodyparts(HEAL) > 0 ? 'Tanks' : 'Siegers';
   }
 
-  GetNewCreepBody(): BodyPartConstant[] {
+  GetNewCreepBody(room: RoomExtra): BodyPartConstant[] {
     const aliveBodies: { [key: string]: number } = {};
     for (const c of this.GetGlobalCreepsInRole()) {
       const bodyType = this.BodyTypeOf(c);
       aliveBodies[bodyType] = (aliveBodies[bodyType] ?? 0) + 1;
     }
 
-    if ((aliveBodies.Tanks ?? 0) < this.BodyQuotas.Tanks.Count) return this.BodyQuotas.Tanks.Body;
-    if ((aliveBodies.Siegers ?? 0) < this.BodyQuotas.Siegers.Count) return this.BodyQuotas.Siegers.Body;
+    if (
+      (aliveBodies.Tanks ?? 0) < this.BodyQuotas.Tanks.Count &&
+      room.energyCapacityAvailable >= BodyCost(this.BodyQuotas.Tanks.Body)
+    )
+      return this.BodyQuotas.Tanks.Body;
+    else if (
+      (aliveBodies.Siegers ?? 0) < this.BodyQuotas.Siegers.Count &&
+      room.energyCapacityAvailable >= BodyCost(this.BodyQuotas.Siegers.Body)
+    )
+      return this.BodyQuotas.Siegers.Body;
 
     // Default
     return this.BodyQuotas.Tanks.Body;
@@ -128,7 +137,7 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
   Rallying = true;
   SelectNextTask(creep: CreepExtra): CreepTask | null {
     if (!this.SourceKeeperFlag) return null;
-    if (this.IsRoleUnderGlobalQuota()) return null;
+    if (this.IsRoleUnderGlobalQuota()) return this.RallyTask(creep);
     if (this.Rallying) return this.RallyTask(creep);
     if (!this.DirectionFromRally) return null;
 
