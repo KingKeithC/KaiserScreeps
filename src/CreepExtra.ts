@@ -29,6 +29,13 @@ export class CreepExtra extends Creep {
     return this.colony.GetRole(this.memory.role);
   }
 
+  finishCurrentTask(): void {
+    if (!this.currentTask) return;
+    const task = this.currentTask;
+    task.isCompleteFlag = true;
+    this.currentTask = task;
+  }
+
   private cachedCurrentTask?: CreepTask | null;
   get currentTask(): CreepTask | null {
     if (this.cachedCurrentTask) return this.cachedCurrentTask;
@@ -327,20 +334,17 @@ export class CreepExtra extends Creep {
   EndOfTick(): void {
     this.LastPos = this.pos;
 
-    // If we have the ability to heal and are injured or have injured allies nearby,
-    // cancel any move order, and do healing.
+    // If we have the ability to heal and are injured or have injured allies nearby, do healing.
     if (this.getActiveBodyparts(HEAL) > 0) {
       // Heal nearby injured allies within a range of 3.
       const nearby = this.pos.findInRange(FIND_MY_CREEPS, 3, { filter: Filters.Damaged });
       if (nearby.length > 0) {
-        this.cancelOrder('move');
         const mostDamaged = nearby.sort(Sorts.StructureHitsRatioDesc).pop();
         if (mostDamaged) if (this.heal(mostDamaged) === OK) this.ActedThisTick = true;
       }
 
       // If allies are ok and we haven't acted yet and are injured, heal ourselves.
       if (!this.ActedThisTick && this.hits < this.hitsMax) {
-        this.cancelOrder('move');
         if (this.heal(this) === OK) this.ActedThisTick = true;
       }
     }

@@ -104,14 +104,29 @@ export abstract class CreepRoleBase {
     return this.QuotaOverride(room, quota) ?? quota;
   }
 
+  private cachedGlobalCreepsInRoleTime = 0;
+  private cachedGlobalCreepsInRole?: CreepExtra[];
   GetGlobalCreepsInRole(): CreepExtra[] {
-    return this.colony.MyCreeps.filter(Filters.CreepMemoryRoleName(this.roleName));
+    if (Game.time !== this.cachedGlobalCreepsInRoleTime) {
+      this.cachedGlobalCreepsInRoleTime = Game.time;
+      this.cachedGlobalCreepsInRole = undefined;
+    }
+    return (this.cachedGlobalCreepsInRole ??= this.colony.MyCreeps.filter(Filters.CreepMemoryRoleName(this.roleName)));
   }
+
+  private cachedRoomCreepsInRole: Record<string, CreepExtra[] | undefined> = {};
+  private cachedRoomCreepsInRoleTime: Record<string, number> = {};
+  GetRoomCreepsInRole(room: RoomExtra): CreepExtra[] {
+    const roomName = room.name;
+    if (Game.time !== this.cachedRoomCreepsInRoleTime[roomName]) {
+      this.cachedRoomCreepsInRoleTime[roomName] = Game.time;
+      this.cachedRoomCreepsInRole[roomName] = undefined;
+    }
+    return (this.cachedRoomCreepsInRole[roomName] ??= room.GetAssignedCreepsOfRole(this.roleName));
+  }
+
   GetNewCreepName(_room: RoomExtra): string {
     return GetRandomName();
-  }
-  GetRoomCreepsInRole(room: RoomExtra): CreepExtra[] {
-    return room.GetAssignedCreepsOfRole(this.roleName);
   }
   OnCleanup(): void {
     return;

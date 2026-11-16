@@ -53,6 +53,14 @@ export function FromEdgeIntoRoom(exit: ExitConstant | null): DirectionConstant |
   else return null;
 }
 
+export function InvertDirection(direction: DirectionConstant): DirectionConstant {
+  if (direction === TOP) return BOTTOM;
+  else if (direction === RIGHT) return LEFT;
+  else if (direction === BOTTOM) return TOP;
+  else if (direction === LEFT) return RIGHT;
+  else throw new Error(`Invalid direction: ${direction}`);
+}
+
 export function TryCollectFromAdjacent<T extends AnyStoreStructure | Resource | Ruin | Tombstone | Creep>(
   creep: Creep,
   sources: T[],
