@@ -1,0 +1,44 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { createWorld } = require('screeps-integration-tests');
+const { assertNoErrors } = require('screeps-integration-tests/assertions');
+const { MAIN, twoRoomWorld } = require('./fixtures/two-room');
+
+const MAX_TICKS = 5000;
+
+/**
+ * Benchmark to time how long the bot takes to reach RCL 2 and 3.
+ */
+async function run(opts = {}) {
+  const milestones = {};
+  const world = await createWorld({
+    ...twoRoomWorld(),
+    ...opts,
+    ticks: MAX_TICKS,
+    until: { maxTicks: MAX_TICKS, predicate: () => milestones[3] !== undefined },
+    onTick: async currentWorld => {
+      const rcl = await currentWorld.getRcl(MAIN);
+      for (const level of [2, 3]) {
+        if (rcl >= level && milestones[level] === undefined) {
+          milestones[level] = currentWorld.report.ticksRun;
+        }
+      }
+    },
+  });
+
+  try {
+    await world.run();
+    world.report.rclMilestones = milestones;
+    console.log(
+      `RCL benchmark (${MAIN}): RCL 2: ${milestones[2] ?? 'not reached'}, RCL 3: ${milestones[3] ?? 'not reached'} ticks`,
+    );
+    assertNoErrors(world.report);
+    assert.notEqual(milestones[3], undefined, `RCL 3 was not reached within ${MAX_TICKS} ticks`);
+    return world.report;
+  } finally {
+    await world.dispose();
+  }
+}
+
+module.exports = { run };
