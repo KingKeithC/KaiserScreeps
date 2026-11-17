@@ -12,7 +12,7 @@ function twoRoomWorld() {
       {
         name: MAIN,
         controller: spec.controller({ level: 1, x: 32, y: 32 }),
-        sources: [spec.source(15, 15)],
+        sources: [spec.source(15, 15), spec.source(32, 15)],
         structures: [spec.spawn(SPAWN.x, SPAWN.y)],
         terrain: { walls: Array.from({ length: 30 }, (_, index) => ({ x: index + 10, y: 5 })) },
       },
