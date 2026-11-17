@@ -10,6 +10,9 @@ const {
   CLAIMABLE1,
   CLAIMABLE2,
   CLAIMABLE3,
+  CLAIMABLE1_FLAG,
+  CLAIMABLE2_FLAG,
+  CLAIMABLE3_FLAG,
   ORIGIN_FLAG,
 } = require('./fixtures/colony-expansion');
 
@@ -22,12 +25,16 @@ async function run(opts = {}) {
     ticks: MAX_TICKS,
     until: {
       maxTicks: MAX_TICKS,
-      predicate: async state => {
-        const claimed = await state.evalInBot(`JSON.stringify(Colony.AllClaimedNearby)`, USERNAME);
+      until: async state => {
+        const claimedNearby = await state.evalInBot(
+          `JSON.stringify(Colony.Rooms.get('${ORIGIN}').ClaimedNearby)`,
+          USERNAME,
+        );
+        if (claimedNearby.length !== 3) return false;
         return (
-          claimed.find(c => c === CLAIMABLE1) !== undefined &&
-          claimed.find(c => c === CLAIMABLE2) !== undefined &&
-          claimed.find(c => c === CLAIMABLE3) !== undefined
+          claimedNearby.find(c => c === CLAIMABLE1) !== undefined &&
+          claimedNearby.find(c => c === CLAIMABLE2) !== undefined &&
+          claimedNearby.find(c => c === CLAIMABLE3) !== undefined
         );
       },
     },
@@ -37,10 +44,37 @@ async function run(opts = {}) {
     await world.run(1);
     assertNoErrors(world.report);
 
-    // Verify at least the origin flag was created
-    const memory = await world.readMemory('bot');
-    assert.ok(memory.flags[ORIGIN_FLAG] !== undefined, 'the ORIGIN_FLAG should have been created');
+    assert.ok(
+      await world.evalInBot(`Game.flags['${ORIGIN_FLAG}'] !== undefined;`, 'the ORIGIN_FLAG should be in Game.flags'),
+    );
+    assert.ok(
+      await world.evalInBot(
+        `Game.flags['${CLAIMABLE1_FLAG}'] !== undefined;`,
+        'the CLAIMABLE1_FLAG should be in Game.flags',
+      ),
+    );
+    assert.ok(
+      await world.evalInBot(
+        `Game.flags['${CLAIMABLE2_FLAG}'] !== undefined;`,
+        'the CLAIMABLE2_FLAG should be in Game.flags',
+      ),
+    );
+    assert.ok(
+      await world.evalInBot(
+        `Game.flags['${CLAIMABLE3_FLAG}'] !== undefined;`,
+        'the CLAIMABLE3_FLAG should be in Game.flags',
+      ),
+    );
 
+    // Run until we should have spawned a scout
+    await world.run(275);
+    assertNoErrors(world.report);
+    assert.ok(
+      await world.evalInBot('Colony.Roles.Scout.GetGlobalCreepsInRole().length === 1', USERNAME),
+      'a scout should have been spawned by now',
+    );
+
+    // Run to completion
     await world.run();
     assertNoErrors(world.report);
     return world.report;
