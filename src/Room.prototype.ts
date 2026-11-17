@@ -1,8 +1,19 @@
-import { GetHostileInfo, GetMiningPositions, MiningPosition } from 'utils/RoomUtils';
+import { unique } from 'lodash';
+import { Filters } from 'utils/Collections';
+import { GetHostileInfo, GetMiningPositions, HostileInfo, MiningPosition } from 'utils/RoomUtils';
 import { Logger } from 'utils/Logger';
 
 declare global {
   interface Room {
+    ClaimedNearby: string[];
+    readonly EnableVisuals: boolean;
+    readonly Hostiles: Creep[];
+    readonly HostileStructuresByOwner: Record<Owner['username'], AnyOwnedStructure[]>;
+    readonly HostileInfo: HostileInfo[];
+    readonly Ramparts: StructureRampart[];
+    readonly Roads: StructureRoad[];
+    LastSpawnTick(roleName: string): number;
+    SetLastSpawnTick(roleName: string, value: number): void;
     Mines: NonNullable<RoomMemory['mines']>;
     LastSeen: RoomMemory['lastSeen'];
     HasController: NonNullable<RoomMemory['hasController']>;
@@ -36,6 +47,69 @@ declare global {
 }
 
 Object.defineProperties(Room.prototype, {
+  ClaimedNearby: {
+    configurable: true,
+    get(this: Room): string[] {
+      return (this.memory.claimedNearby ??= []);
+    },
+    set(this: Room, value: string[]) {
+      this.memory.claimedNearby = unique(value);
+    },
+  },
+  EnableVisuals: {
+    configurable: true,
+    get(this: Room): boolean {
+      if (this.memory.enableVisuals === false) return false;
+      return Game.time - (this.memory.lastViewed ?? 0) <= 10;
+    },
+  },
+  Hostiles: {
+    configurable: true,
+    get(this: Room): Creep[] {
+      return this.find(FIND_HOSTILE_CREEPS);
+    },
+  },
+  HostileStructuresByOwner: {
+    configurable: true,
+    get(this: Room): Record<Owner['username'], AnyOwnedStructure[]> {
+      const structures: Record<string, AnyOwnedStructure[]> = {};
+      for (const structure of this.find(FIND_HOSTILE_STRUCTURES)) {
+        const owner = structure.owner?.username ?? '<none>';
+        (structures[owner] ??= []).push(structure);
+      }
+      return structures;
+    },
+  },
+  HostileInfo: {
+    configurable: true,
+    get(this: Room): HostileInfo[] {
+      return GetHostileInfo(this);
+    },
+  },
+  Ramparts: {
+    configurable: true,
+    get(this: Room): StructureRampart[] {
+      return this.find(FIND_MY_STRUCTURES, { filter: Filters.StructureRampart });
+    },
+  },
+  Roads: {
+    configurable: true,
+    get(this: Room): StructureRoad[] {
+      return this.find(FIND_STRUCTURES, { filter: Filters.StructureRoad });
+    },
+  },
+  LastSpawnTick: {
+    configurable: true,
+    value(this: Room, roleName: string): number {
+      return ((this.memory.lastSpawnTick ??= {})[roleName] ??= 0);
+    },
+  },
+  SetLastSpawnTick: {
+    configurable: true,
+    value(this: Room, roleName: string, value: number): void {
+      (this.memory.lastSpawnTick ??= {})[roleName] = value;
+    },
+  },
   LastSeen: {
     configurable: true,
     get(this: Room): RoomMemory['lastSeen'] {

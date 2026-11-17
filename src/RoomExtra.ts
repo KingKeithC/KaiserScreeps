@@ -1,6 +1,6 @@
 import { flatten, range, unique } from 'lodash';
 import { Mine, UpgradeController } from 'tasks';
-import { FormatHostileInfos, GetHostileInfo, GetMinesForRoom, HostileInfo, MiningPosition } from 'utils/RoomUtils';
+import { FormatHostileInfos, GetHostileInfo, GetMinesForRoom, MiningPosition } from 'utils/RoomUtils';
 import { Colony } from 'Colony';
 import { CreepExtra } from 'CreepExtra';
 import {
@@ -82,12 +82,6 @@ export class RoomExtra extends Room {
     yield* AssignedTasksWithEntity<CreepExtra, CreepTask, Task>(this.AssignedCreeps, taskClass, excluding);
   }
 
-  set ClaimedNearby(value: string[]) {
-    this.memory.claimedNearby = unique(value);
-  }
-  get ClaimedNearby(): string[] {
-    return (this.memory.claimedNearby ??= []);
-  }
   private cachedWorkableClaimedRooms: Room[] = [];
   get WorkableClaimedRooms(): Room[] {
     if (this.cachedWorkableClaimedRooms.length > 0) return this.cachedWorkableClaimedRooms;
@@ -394,14 +388,6 @@ export class RoomExtra extends Room {
     return ret;
   }
 
-  LastSpawnTick(roleName: string): number {
-    return ((this.memory.lastSpawnTick ??= {})[roleName] ??= 0);
-  }
-
-  SetLastSpawnTick(roleName: string, value: number): void {
-    (this.memory.lastSpawnTick ??= {})[roleName] = value;
-  }
-
   private cachedSpawnsOrExtensions?: (StructureExtension | StructureSpawn)[];
   get SpawnsOrExtensions(): (StructureExtension | StructureSpawn)[] {
     if (this.cachedSpawnsOrExtensions && this.cachedSpawnsOrExtensions.length > 0) return this.cachedSpawnsOrExtensions;
@@ -410,29 +396,11 @@ export class RoomExtra extends Room {
     }));
   }
 
-  get Hostiles(): Creep[] {
-    return this.find(FIND_HOSTILE_CREEPS);
-  }
-
-  get HostileStructuresByOwner(): Record<Owner['username'], AnyOwnedStructure[]> {
-    const ret: { [username: string]: AnyOwnedStructure[] } = {};
-    for (const s of this.find(FIND_HOSTILE_STRUCTURES)) {
-      const owner = s.owner?.username ?? '<none>';
-      ret[owner] ??= [];
-      ret[owner].push(s);
-    }
-    return ret;
-  }
-
   get ConstructionSites(): ConstructionSite[] {
     const constructionGetter = (r: Room) => r.find(FIND_MY_CONSTRUCTION_SITES);
     let ret = [...constructionGetter(this)];
     for (const claimed of this.WorkableClaimedRooms) ret = ret.concat(...constructionGetter(claimed));
     return ret;
-  }
-
-  public get HostileInfo(): HostileInfo[] {
-    return GetHostileInfo(this);
   }
 
   get ClaimedContainers(): StructureContainer[] {
@@ -452,14 +420,6 @@ export class RoomExtra extends Room {
 
   get PendingRepairGroup() {
     return FindHighestPriorityRepairGroup(this, this.PendingRepairs);
-  }
-
-  get Ramparts(): StructureRampart[] {
-    return this.find(FIND_MY_STRUCTURES, { filter: Filters.StructureRampart });
-  }
-
-  get Roads(): StructureRoad[] {
-    return this.find(FIND_STRUCTURES, { filter: Filters.StructureRoad });
   }
 
   private GetLinks(groupName: 'Receivers' | 'Senders'): StructureLink[] {
@@ -630,11 +590,6 @@ export class RoomExtra extends Room {
   RunLinks(): void {
     // Send energy across links
     for (const sender of this.LinkSenders) for (const receiver of this.LinkReceivers) this.SendLink(sender, receiver);
-  }
-
-  get EnableVisuals(): boolean {
-    if (this.memory.enableVisuals === false) return false;
-    return Game.time - (this.memory.lastViewed ?? 0) <= 10;
   }
 
   DrawVisuals(): void {

@@ -246,13 +246,6 @@ export class CreepExtra extends Creep {
     this.memory.lifetimeStuck = this.LifetimeStuck + 1;
   }
 
-  private cachedNearbyContainers?: StructureContainer[];
-  get NearbyContainers(): StructureContainer[] {
-    return (this.cachedNearbyContainers ??= this.pos
-      .findInRange(FIND_STRUCTURES, 1)
-      .filter(Filters.StructureContainer));
-  }
-
   private cachedNearbyLinkReceivers?: StructureLink[];
   get NearbyLinkReceivers(): StructureLink[] {
     return (this.cachedNearbyLinkReceivers ??= this.pos.findInRange(this.AssignedRoom.LinkReceivers, 1));
@@ -266,23 +259,6 @@ export class CreepExtra extends Creep {
   private cachedNearbyTowers?: StructureTower[];
   get NearbyTowers(): StructureTower[] {
     return (this.cachedNearbyTowers ??= this.pos.findInRange(this.AssignedRoom.Towers, 1));
-  }
-
-  private cachedNearbyDroppedResources?: Resource[];
-  get NearbyDroppedResources(): Resource[] {
-    return (this.cachedNearbyDroppedResources ??= this.pos.findInRange(FIND_DROPPED_RESOURCES, 1));
-  }
-
-  private cachedNearbyTombstones?: Tombstone[];
-  get NearbyTombstones(): Tombstone[] {
-    return (this.cachedNearbyTombstones ??= this.pos.findInRange(FIND_TOMBSTONES, 1));
-  }
-
-  private cachedNearbySpawnsOrExtensions?: (StructureSpawn | StructureExtension)[];
-  get NearbySpawnsOrExtensions(): (StructureSpawn | StructureExtension)[] {
-    return (this.cachedNearbySpawnsOrExtensions ??= this.pos.findInRange(FIND_MY_STRUCTURES, 1, {
-      filter: Filters.StructureSpawnOrExtension,
-    }));
   }
 
   NewScoutingReport(): void {
