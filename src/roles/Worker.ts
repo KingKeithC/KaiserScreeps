@@ -51,8 +51,8 @@ export class Worker extends CreepRoleBase implements CreepRole {
     // ------ SUPPLY ------
     if (!creep.IsEmpty) {
       let spend: CreepTask | null = UpgradeController.maintain(creep);
-      if (haulerCount === 0) spend = Transfer.supply(creep, creep.AssignedRoom.SpawnsOrExtensions);
-      if ((creep.AssignedRoom.controller?.level ?? 0) >= 3) spend ??= this.NearestRepair(creep);
+      if (haulerCount === 0) spend ??= Transfer.supply(creep, creep.AssignedRoom.SpawnsOrExtensions);
+      spend ??= this.NearestRepair(creep);
       spend ??= this.NearestConstruction(creep);
       spend ??= UpgradeController.upgrade(creep);
       if (spend) return spend;
