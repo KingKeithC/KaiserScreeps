@@ -309,12 +309,25 @@ export abstract class CreepRoleBase {
       if (storeTask) return storeTask;
     }
 
-    let gather;
-    if (!creep.IsFull && creep.AssignedRoom.energyAvailable < creep.AssignedRoom.energyCapacityAvailable)
-      gather = Transfer.fromStorage(creep.AssignedRoom, 0);
+    if (!creep.IsFull) {
+      let gather;
 
-    gather ??= this.SelectGatherTask(creep);
-    if (gather) return gather;
+      // Prioritize gathering from storage when spawns need energy
+      if (creep.AssignedRoom.energyAvailable < creep.AssignedRoom.energyCapacityAvailable)
+        gather = Transfer.fromStorage(creep.AssignedRoom, 0);
+
+      // Otherwise, prioritize LinkReceivers
+      if (!gather) {
+        const linkReceiver = creep.AssignedRoom.LinkReceivers.find(
+          link => link.isActive() && link.store.getFreeCapacity(RESOURCE_ENERGY) > 0,
+        );
+        if (linkReceiver) gather = Transfer.collect(creep, linkReceiver);
+      }
+
+      // Or the generic gathering task if nothing else
+      gather ??= this.SelectGatherTask(creep);
+      if (gather) return gather;
+    }
 
     return null;
   }
