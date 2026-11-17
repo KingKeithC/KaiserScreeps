@@ -159,12 +159,16 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
     if (!this.SourceKeeperFlag) return null;
     if (!this.DirectionToAttack) return null;
     if (this.Rallying) return this.RallyTask(creep);
-    if (creep.pos.roomName === this.SourceKeeperFlag.pos.roomName) return this.AttackRoomTask(creep);
+    if (creep.pos.roomName !== this.SourceKeeperFlag.pos.roomName)
+      return this.ChargeIntoRoom(creep, this.DirectionToAttack);
+    return this.AttackRoomTask(creep);
+  }
 
-    // Return a Move in the attack direction (the exit tile)
-    // This should clamp to the room boundaries, and result in a move to the exit tile
-    // so long as we are 10 tiles away from the exit in the attack direction
-    const exitTile = AddDirectionToPosition(creep.pos, this.DirectionToAttack, 10);
+  // Return a Move in the attack direction (should be towards the exit tile)
+  // This should clamp to the room boundaries, and result in a move to the exit tile
+  // so long as we are 10 tiles away from the exit in the attack direction
+  ChargeIntoRoom(creep: CreepExtra, direction: DirectionConstant, maxDist = 10): CreepTask | null {
+    const exitTile = AddDirectionToPosition(creep.pos, direction, maxDist);
     if (!exitTile) return null;
     return new Move(exitTile, 0);
   }
@@ -211,6 +215,7 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
     this.AttackOrHeal(creep);
 
     if (
+      this.Rallying &&
       creep.currentTask &&
       creep.currentTask instanceof Move &&
       creep.currentTask
@@ -219,5 +224,9 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
         .find(c => c.id !== creep.id) !== undefined
     )
       creep.finishCurrentTask();
+
+    // For siegers, block movement if in the source keeper room and injured
+    if (!this.SourceKeeperFlag || this.BodyTypeOf(creep) !== 'Siegers') return;
+    creep.BlockMovement = creep.pos.roomName === this.SourceKeeperFlag.pos.roomName && creep.hits < creep.hitsMax;
   }
 }

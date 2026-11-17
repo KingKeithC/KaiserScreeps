@@ -428,6 +428,7 @@ export class CreepExtra extends Creep {
     }
   }
 
+  BlockMovement = false;
   private tasksAttempted = 0;
   private DoTask(currentTask: CreepTask | null): CreepTask | null {
     // Select new Task if no current one, or it's complete
@@ -454,7 +455,7 @@ export class CreepExtra extends Creep {
     } else if (task.isCompleteFlag || outcome.result === OK) {
       // Update non-idle flag since we acted successfully
       this.ActedThisTick = true;
-    } else if (outcome.result === ERR_NOT_IN_RANGE) {
+    } else if (outcome.result === ERR_NOT_IN_RANGE && !this.BlockMovement) {
       // We have to move
       const moveResult = this.MoveCreep(outcome.target.pos, { range: outcome.range });
       if (moveResult === OK_MOVE_DONE) task.isCompleteFlag = true;
