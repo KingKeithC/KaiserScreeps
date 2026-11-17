@@ -22,6 +22,7 @@ interface NearbyCache {
   linkReceivers?: StructureLink[];
   linkSenders?: StructureLink[];
   towers?: StructureTower[];
+  myCreeps?: Creep[];
 }
 
 // Per-tick scratch state; game objects are rebuilt each tick, so this never outlives one.
@@ -75,6 +76,7 @@ declare global {
     readonly NearbyLinkReceivers: StructureLink[];
     readonly NearbyLinkSenders: StructureLink[];
     readonly NearbyTowers: StructureTower[];
+    readonly NearbyMyCreeps: Creep[];
     readonly AssignedRoom: Room;
     readonly IsCarrying: boolean;
     readonly HasEnergy: boolean;
@@ -90,6 +92,8 @@ declare global {
     // `store` is the start-of-tick snapshot; these apply the transfers already registered this tick.
     UsedCapacity(resourceType?: ResourceConstant): number;
     FreeCapacity(resourceType?: ResourceConstant): number;
+    NearbyMyCreepsOfRole(roleName: string): Creep[];
+    NearbyMyCreepsOfRoleGroup(groupName: string): Creep[];
     IsAMiningMiner(): boolean;
     IsInAssignedMiningPosition(): boolean;
     StartOfTick(): void;
@@ -191,6 +195,24 @@ Object.defineProperties(Creep.prototype, {
       return (nearbyCache(this).towers ??= this.pos.findInRange(this.AssignedRoom.Towers, 1));
     },
   },
+  NearbyMyCreeps: {
+    configurable: true,
+    get(this: Creep): Creep[] {
+      return (nearbyCache(this).myCreeps ??= this.pos.findInRange(FIND_MY_CREEPS, 1));
+    },
+  },
+  NearbyMyCreepsOfRole: {
+    configurable: true,
+    value(this: Creep, roleName: string): Creep[] {
+      return this.NearbyMyCreeps.filter(creep => creep.role && creep.role.roleName === roleName);
+    },
+  },
+  NearbyMyCreepsOfRoleGroup: {
+    configurable: true,
+    value(this: Creep, groupName: string): Creep[] {
+      return this.NearbyMyCreeps.filter(creep => creep.role && creep.role.groupName === groupName);
+    },
+  },
   AssignedRoom: {
     configurable: true,
     get(this: Creep): Room {
@@ -202,7 +224,13 @@ Object.defineProperties(Creep.prototype, {
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         return null!;
       }
-      const room = this.colony.MyRooms.find(r => r.name === this.memory.room);
+      let room: Room | undefined;
+      for (const candidate of this.colony.MyRooms) {
+        if (candidate.name === this.memory.room) {
+          room = candidate;
+          break;
+        }
+      }
       if (!room) {
         this.log.crit('Assigned room is not in the colony.', { assignedRoom: this.memory.room });
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion

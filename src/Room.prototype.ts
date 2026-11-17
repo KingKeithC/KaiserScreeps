@@ -584,7 +584,7 @@ Object.defineProperties(Room.prototype, {
   AssignedCreeps: {
     configurable: true,
     get(this: Room): Creep[] {
-      return (roomQueryCache(this).assignedCreeps ??= this.colony.MyCreeps.filter(
+      return (roomQueryCache(this).assignedCreeps ??= Array.from(this.colony.MyCreeps).filter(
         Filters.CreepMemoryRoomName(this.name),
       ));
     },

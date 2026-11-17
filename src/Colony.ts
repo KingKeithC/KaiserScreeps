@@ -1,4 +1,3 @@
-import { flatten, unique } from 'lodash';
 import { Attacker } from 'roles/Attacker';
 import { Claimer } from 'roles/Claimer';
 import { Defender } from 'roles/Defender';
@@ -181,27 +180,9 @@ export class Colony {
     return this.WrapWithProfiling(this.WrapWithErrorMapper(this.MainLoop.bind(this)));
   }
 
-  private cachedMyCreeps: Creep[] = [];
-  get MyCreeps(): Creep[] {
-    if (this.cachedMyCreeps.length > 0) return this.cachedMyCreeps;
-    for (const creep of this.Creeps.values()) if (creep.my) this.cachedMyCreeps.push(creep);
-    return this.cachedMyCreeps;
-  }
-
-  private cachedMyRooms: Room[] = [];
-  get MyRooms(): Room[] {
-    if (this.cachedMyRooms.length > 0) return this.cachedMyRooms;
-    for (const room of this.Rooms.values()) if (room.controller && room.controller.my) this.cachedMyRooms.push(room);
-    return this.cachedMyRooms;
-  }
-
-  private cachedOtherRooms: Room[] = [];
-  get OtherRooms(): Room[] {
-    if (this.cachedOtherRooms.length > 0) return this.cachedOtherRooms;
-    for (const room of this.Rooms.values())
-      if (!(room.controller && room.controller.my)) this.cachedOtherRooms.push(room);
-    return this.cachedOtherRooms;
-  }
+  MyRooms: Set<Room> = new Set();
+  OtherRooms: Set<Room> = new Set();
+  MyCreeps: Set<Creep> = new Set();
 
   private lastRefreshCaches = 0;
   private RefreshCaches(): void {
@@ -211,19 +192,25 @@ export class Colony {
 
     this.Rooms.clear();
     this.Creeps.clear();
-    this.cachedMyRooms = [];
-    this.cachedOtherRooms = [];
-    this.cachedMyCreeps = [];
+    this.MyRooms.clear();
+    this.OtherRooms.clear();
+    this.MyCreeps.clear();
     for (const name in Game.creeps) {
       Memory.creeps[name] ??= { room: 'sim', role: name.split(', ')[1] };
       const creep = Game.creeps[name];
-      if (creep.my) this.Creeps.set(name, creep);
+      if (creep.my) {
+        this.Creeps.set(name, creep);
+        this.MyCreeps.add(creep);
+      }
     }
 
     for (const name in Game.rooms) {
       const room = Game.rooms[name];
-      if (room.controller === undefined || room.controller.owner === undefined || room.controller.my)
+      if (room.controller === undefined || room.controller.owner === undefined || room.controller.my) {
         this.Rooms.set(name, room);
+        if (room.controller?.my) this.MyRooms.add(room);
+        else this.OtherRooms.add(room);
+      }
     }
   }
 
@@ -277,7 +264,7 @@ export class Colony {
     for (const role of Object.values(this.Roles)) role.EndOfTick();
 
     // Delete stale cost matrices
-    this.MyRooms.filter(r => r.CostMatrixIsStale).forEach(r => r.ClearStructureDependentData());
+    for (const room of this.MyRooms) if (room.CostMatrixIsStale) room.ClearStructureDependentData();
 
     // Periodically print a report with the state of the colony.
     if (Game.time % this.ColonyStateReportFrequency === 0) this.ColonyStateReport();
@@ -288,7 +275,12 @@ export class Colony {
 
   // Owned rooms plus the claimed rooms they work; their stores are indexed each tick.
   private get LogisticsScope(): string[] {
-    return unique(flatten(this.MyRooms.map(room => room.WorkableAreaRoomNames)));
+    const scope = new Set<string>();
+    for (const room of this.MyRooms) {
+      scope.add(room.name);
+      for (const claimedRoom of room.WorkableClaimedRooms) scope.add(claimedRoom.name);
+    }
+    return Array.from(scope);
   }
 
   FlatMapOverWorkableRooms<T>(mapper: (room: Room) => T[]): T[] {
@@ -337,7 +329,9 @@ export class Colony {
   }
 
   get AllClaimedNearby(): string[] {
-    return unique(flatten(this.MyRooms.map(mr => mr.ClaimedNearby)));
+    const claimedRooms = new Set<string>();
+    for (const room of this.MyRooms) for (const claimedRoom of room.ClaimedNearby) claimedRooms.add(claimedRoom);
+    return Array.from(claimedRooms);
   }
 
   *AssignedTasks<Task extends CreepTask = CreepTask>(
@@ -414,7 +408,7 @@ export class Colony {
   }
 
   ColonyStateReport(): void {
-    let msg = `Tick ${Game.time} ::: COLONY REPORT for ${this.username ?? 'unknown'} ::: ${this.MyRooms.length} Owned Rooms, ${this.MyCreeps.length} Creeps\n`;
+    let msg = `Tick ${Game.time} ::: COLONY REPORT for ${this.username ?? 'unknown'} ::: ${this.MyRooms.size} Owned Rooms, ${this.MyCreeps.size} Creeps\n`;
 
     // Include memory usage info
     if (Game.cpu.getHeapStatistics !== undefined) {

@@ -109,7 +109,9 @@ export abstract class CreepRoleBase {
       this.cachedGlobalCreepsInRoleTime = Game.time;
       this.cachedGlobalCreepsInRole = undefined;
     }
-    return (this.cachedGlobalCreepsInRole ??= this.colony.MyCreeps.filter(Filters.CreepMemoryRoleName(this.roleName)));
+    return (this.cachedGlobalCreepsInRole ??= Array.from(this.colony.MyCreeps).filter(
+      Filters.CreepMemoryRoleName(this.roleName),
+    ));
   }
 
   private cachedRoomCreepsInRole: Record<string, Creep[] | undefined> = {};

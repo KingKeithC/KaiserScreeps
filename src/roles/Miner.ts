@@ -43,10 +43,8 @@ export class Miner extends CreepRoleBase implements CreepRole {
       creep.NearbyTowers.reduce((total, tower) => total + tower.store.getFreeCapacity(RESOURCE_ENERGY), 0);
     if (TryCollectFromAdjacent(creep, creep.NearbyContainers, [RESOURCE_ENERGY], linkAndTowerDemand) === OK) return;
 
-    const nearbyWorkers = creep.pos.findInRange(this.colony.MyCreeps, 1, {
-      filter: c => c.FreeCapacity() > 0 && c.role && c.role.groupName === 'Workers',
-    });
-    if (TryTransferToAdjacent(creep, nearbyWorkers, [RESOURCE_ENERGY]) === OK) return;
+    const nearbyWorkersNeedingEnergy = creep.NearbyMyCreepsOfRoleGroup('Workers').filter(c => c.FreeCapacity() > 0);
+    if (TryTransferToAdjacent(creep, nearbyWorkersNeedingEnergy, [RESOURCE_ENERGY]) === OK) return;
 
     if (TryTransferToAdjacent(creep, creep.NearbyTowers, [RESOURCE_ENERGY]) === OK) return;
     if (TryTransferToAdjacent(creep, creep.NearbyLinkSenders, [RESOURCE_ENERGY]) === OK) return;

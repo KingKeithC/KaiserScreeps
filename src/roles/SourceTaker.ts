@@ -82,7 +82,7 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
     // Generate the list of Rally Points
     if (!this.SourceKeeperFlag) return [];
     const rallyRoomName = FindClosestOfRoom(
-      this.colony.MyRooms.map(r => r.name),
+      Array.from(this.colony.MyRooms, r => r.name),
       this.SourceKeeperFlag.pos.roomName,
     );
     if (!rallyRoomName) return [];
