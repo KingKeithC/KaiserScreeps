@@ -200,7 +200,7 @@ export function GetMiningPositions(room: Room): MiningPosition[] {
 }
 
 export function RefreshRoomSnapshot(ttl: number, room: Room, scoutOrigin?: string): void {
-  if (!(room.LastSeen === undefined || Game.time - room.LastSeen > ttl)) return;
+  if (room.LastSeen && Game.time - room.LastSeen <= ttl) return;
 
   let distFromScoutOrigin: number | undefined;
   if (scoutOrigin) distFromScoutOrigin = Game.map.getRoomLinearDistance(room.name, scoutOrigin);
