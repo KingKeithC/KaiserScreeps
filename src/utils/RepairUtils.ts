@@ -47,14 +47,14 @@ const repairPriorities: RepairPriorityGroup[] = [
   {
     allowedStructures: generalRepairStructureTypes,
     callback: (_room, candidates) => ({
-      repairs: candidates.filter(structure => structure.hits / structure.hitsMax < 0.8),
-      maxWorkers: 2,
+      repairs: candidates.filter(structure => structure.hits / structure.hitsMax < 0.5),
+      maxWorkers: 1,
     }),
   },
   {
     allowedStructures: [STRUCTURE_ROAD],
     callback: (_room, candidates) => ({
-      repairs: candidates.filter(structure => structure.hits / structure.hitsMax < 0.75),
+      repairs: candidates.filter(structure => structure.hits / structure.hitsMax < 0.6),
       maxWorkers: 1,
     }),
   },
