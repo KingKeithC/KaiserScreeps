@@ -16,10 +16,9 @@
       "command": "rm",
       "problemMatcher": [],
       "args": ["-rvf", "dist/", "node_modules/", "server/", ".cache/"],
-      "options": {
-        "cwd": "${workspaceFolder}"
-      }
+      "options": { "cwd": "${workspaceFolder}" }
     },
+    { "type": "npm", "script": "format", "label": "format" },
     {
       "type": "shell",
       "label": "install",

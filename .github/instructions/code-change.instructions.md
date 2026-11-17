@@ -1,6 +1,7 @@
 ---
-description: "Use when planning or executing code changes."
+description: 'Use when planning or executing code changes.'
 ---
+
 # Code Change Instructions
 
 - When a build, or lint check is needed, use the corresponding VS Code workspace task.
