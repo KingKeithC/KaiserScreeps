@@ -65,16 +65,14 @@ export interface DepositInfo {
  * @returns A homogenous list of hostile info.
  */
 export function GetHostileInfo(room: Room): HostileInfo[] {
-  const hostileCreeps = room
-    .find(FIND_HOSTILE_CREEPS)
-    .map(c => ({
-      type: 'creep' as const,
-      id: c.id,
-      ownerUsername: c.owner.username,
-      pos: SerializeRoomPosition(c.pos),
-      bodyCost: BodyCost(c.body.map(p => p.type)),
-      partCounts: PartCounts(c.body),
-    }));
+  const hostileCreeps = room.Hostiles.map(c => ({
+    type: 'creep' as const,
+    id: c.id,
+    ownerUsername: c.owner.username,
+    pos: SerializeRoomPosition(c.pos),
+    bodyCost: BodyCost(c.body.map(p => p.type)),
+    partCounts: PartCounts(c.body),
+  }));
 
   const hostileStructures: HostileInfo[] = room
     .find(FIND_HOSTILE_STRUCTURES)

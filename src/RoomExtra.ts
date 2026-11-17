@@ -165,7 +165,7 @@ export class RoomExtra extends Room {
   }
 
   get HostilesByRoom(): [string | Room | RoomExtra, Creep[]][] {
-    return this.MapWithRoomsInClaimedArea(mr => (mr instanceof Room ? mr.find(FIND_HOSTILE_CREEPS) : []), true);
+    return this.MapWithRoomsInClaimedArea(mr => (mr instanceof Room ? mr.Hostiles : []), true);
   }
 
   // We return the cached matrix from the property if it is defined,
@@ -242,13 +242,14 @@ export class RoomExtra extends Room {
     this.log.info('Updating cost matrix.');
     const matrix = new PathFinder.CostMatrix();
     const terrain = this.getTerrain();
+    const sources = this.find(FIND_SOURCES);
 
     // Set roads to cheapest cost
     for (const s of this.find(FIND_STRUCTURES, { filter: Filters.StructureRoad }))
       matrix.set(s.pos.x, s.pos.y, this.PathfindingParams.RoadCost);
 
     // Blot out pathing around sources, since they tend to crowd
-    this.find(FIND_SOURCES).forEach(source => {
+    sources.forEach(source => {
       /*
         "Ring Search" Algorithm
         -----------------------
@@ -330,7 +331,7 @@ export class RoomExtra extends Room {
     for (const s of this.find(FIND_EXIT)) matrix.set(s.x, s.y, this.PathfindingParams.ExitCost);
 
     // Blot out sources
-    for (const s of this.find(FIND_SOURCES)) matrix.set(s.pos.x, s.pos.y, this.PathfindingParams.Unwalkable);
+    for (const s of sources) matrix.set(s.pos.x, s.pos.y, this.PathfindingParams.Unwalkable);
 
     // Cache
     this.cachedDeserializedStructuresCostMatrix = matrix;
@@ -397,7 +398,7 @@ export class RoomExtra extends Room {
   }
 
   get ConstructionSites(): ConstructionSite[] {
-    const constructionGetter = (r: Room) => r.find(FIND_MY_CONSTRUCTION_SITES);
+    const constructionGetter = (r: Room) => r.MyConstructionSites;
     let ret = [...constructionGetter(this)];
     for (const claimed of this.WorkableClaimedRooms) ret = ret.concat(...constructionGetter(claimed));
     return ret;
@@ -559,11 +560,6 @@ export class RoomExtra extends Room {
     }
 
     for (const role of Object.values(this.colony.Roles)) role.RoomTickEnd(this);
-  }
-
-  private cachedTowers?: StructureTower[];
-  get Towers(): StructureTower[] {
-    return (this.cachedTowers ??= this.find(FIND_MY_STRUCTURES, { filter: Filters.StructureTower }));
   }
 
   RunTowers(): void {

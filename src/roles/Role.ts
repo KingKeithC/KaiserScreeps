@@ -237,12 +237,11 @@ export abstract class CreepRoleBase {
   }
 
   TowerNotNearMinersAndNeedingEnergy(creep: CreepExtra, minFreepCapacity = 100): Transfer | null {
-    const towers = creep.AssignedRoom.find(FIND_MY_STRUCTURES, {
-      filter: (st): st is StructureTower =>
-        Filters.StructureTower(st) &&
+    const towers = creep.AssignedRoom.Towers.filter(
+      st =>
         st.isActive() &&
         !(st.pos.findInRange(creep.AssignedRoom.GetAssignedCreepsOfRoleGroup('Miners') ?? [], 1).length > 0),
-    });
+    );
     const towerSupply = Transfer.supply(
       creep,
       towers.filter(st => st.store.getFreeCapacity(RESOURCE_ENERGY) >= minFreepCapacity),
@@ -302,9 +301,9 @@ export abstract class CreepRoleBase {
         return new Transfer(terminal);
 
       // Or refill lab energy
-      const labs: StructureLab[] = creep.AssignedRoom.find(FIND_MY_STRUCTURES, {
-        filter: s => Filters.StructureLab(s) && s.isActive() && s.store.getFreeCapacity(RESOURCE_ENERGY) > 0,
-      });
+      const labs = creep.AssignedRoom.Labs.filter(
+        lab => lab.isActive() && lab.store.getFreeCapacity(RESOURCE_ENERGY) > 0,
+      );
       for (const lab of labs) return new Transfer(lab);
 
       // Leftover energy or resources can be stored
@@ -325,15 +324,14 @@ export abstract class CreepRoleBase {
   NearestConstruction(creep: CreepExtra): Build | null {
     return Build.nearestPriority(
       creep,
-      creep.colony.FlatMapOverWorkableRooms(room => room.find(FIND_MY_CONSTRUCTION_SITES)),
+      creep.colony.FlatMapOverWorkableRooms(room => room.MyConstructionSites),
     );
   }
 
   NearestRepair(creep: CreepExtra): Repair | null {
     const groups: RepairPrioritySelection[] = [];
     const pendingRooms = creep.colony.FlatMapOverWorkableRooms(room => {
-      if (room.controller?.my && room.find(FIND_MY_STRUCTURES, { filter: Filters.StructureTower }).length > 0)
-        return [];
+      if (room.controller?.my && room.Towers.length > 0) return [];
       return [{ room, pending: CreatePendingRepairs(room) }];
     });
     for (const { room, pending } of pendingRooms) {

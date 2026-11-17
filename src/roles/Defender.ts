@@ -22,7 +22,7 @@ export class Defender extends CreepRoleBase implements CreepRole {
 
   // 1 For each hostile
   override GetMinQuota(room: RoomExtra): number {
-    const allHostiles = flatten(room.WorkableClaimedRooms.map(wcr => wcr.find(FIND_HOSTILE_CREEPS))).length;
+    const allHostiles = flatten(room.WorkableClaimedRooms.map(wcr => wcr.Hostiles)).length;
     if (allHostiles >= room.MinHostilesForResponse) return allHostiles;
     return 0;
   }

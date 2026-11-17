@@ -228,6 +228,24 @@ const ColonyStatsSchema: Schema<ColonyStatsData> = {
 
 export type ColonyStats = StatsFrame<ColonyStatsData>;
 export function GetColonyStats(colony: Colony): ColonyStats {
+  const creepsByRoom = new Map<string, Creep[]>();
+  const structuresByRoom = new Map<string, AnyStructure[]>();
+  const myCreeps = (room: Room): Creep[] => {
+    let creeps = creepsByRoom.get(room.name);
+    if (creeps === undefined) {
+      creeps = room.find(FIND_MY_CREEPS);
+      creepsByRoom.set(room.name, creeps);
+    }
+    return creeps;
+  };
+  const structures = (room: Room): AnyStructure[] => {
+    let found = structuresByRoom.get(room.name);
+    if (found === undefined) {
+      found = room.find(FIND_STRUCTURES);
+      structuresByRoom.set(room.name, found);
+    }
+    return found;
+  };
   const previousStatsData = Memory.stats?.data as
     { program_reset_time_ticks?: number; last_reset_time?: number } | undefined;
 
@@ -274,15 +292,15 @@ export function GetColonyStats(colony: Colony): ColonyStats {
         MapNamed(colony.MyRooms, ro => sum(r.GetRoomCreepsInRole(ro), cir => cir.LifetimeStuck)),
       ),
       role_room_my_creep_count: MapNamed(Object.values(colony.Roles), r =>
-        MapNamed(
-          colony.MyRooms,
-          ro => ro.find(FIND_MY_CREEPS, { filter: Filters.CreepMemoryRoleName(r.roleName) }).length,
-        ),
+        MapNamed(colony.MyRooms, ro => myCreeps(ro).filter(Filters.CreepMemoryRoleName(r.roleName)).length),
       ),
       room_neutral_structure_count: MapNamed(Object.values(Game.rooms), vr =>
-        countBy(vr.find(FIND_STRUCTURES, { filter: s => !('owner' in s) }), s => s.structureType),
+        countBy(
+          structures(vr).filter(s => !('owner' in s)),
+          s => s.structureType,
+        ),
       ),
-      hostile_creep_count: MapNamed(Object.values(Game.rooms), vr => vr.find(FIND_HOSTILE_CREEPS).length),
+      hostile_creep_count: MapNamed(Object.values(Game.rooms), vr => vr.Hostiles.length),
       room_my_structure_count: MapNamed(Object.values(Game.rooms), vr =>
         countBy(vr.find(FIND_MY_STRUCTURES), s => s.structureType),
       ),
@@ -293,7 +311,7 @@ export function GetColonyStats(colony: Colony): ColonyStats {
         sum(vr.find(FIND_DROPPED_RESOURCES), r => (r.resourceType === RESOURCE_ENERGY ? r.amount : 0)),
       ),
       room_my_construction_site_count: MapNamed(Object.values(Game.rooms), vr =>
-        countBy(vr.find(FIND_MY_CONSTRUCTION_SITES), s => s.structureType),
+        countBy(vr.MyConstructionSites, s => s.structureType),
       ),
       storage_capacity: MapNamed(Object.values(Game.rooms), vr => vr.storage?.store.getCapacity() ?? 0),
       storage_energy: MapNamed(
@@ -304,20 +322,14 @@ export function GetColonyStats(colony: Colony): ColonyStats {
       source_energy: MapNamed(Object.values(Game.rooms), vr => sum(vr.find(FIND_SOURCES).map(s => s.energy))),
       spawn_energy_capacity: MapNamed(Object.values(Game.rooms), vr => vr.energyCapacityAvailable),
       container_energy: MapNamed(Object.values(Game.rooms), vr =>
-        sum(
-          vr
-            .find(FIND_STRUCTURES)
-            .map(s => (Filters.StructureContainer(s) ? s.store.getUsedCapacity(RESOURCE_ENERGY) : 0)),
-        ),
+        sum(structures(vr).map(s => (Filters.StructureContainer(s) ? s.store.getUsedCapacity(RESOURCE_ENERGY) : 0))),
       ),
       creep_energy: MapNamed(Object.values(Game.rooms), vr =>
-        sum(vr.find(FIND_MY_CREEPS).map(s => s.store.getUsedCapacity(RESOURCE_ENERGY))),
+        sum(myCreeps(vr).map(s => s.store.getUsedCapacity(RESOURCE_ENERGY))),
       ),
       link_energy: MapNamed(Object.values(Game.rooms), vr =>
         sum(
-          vr
-            .find(FIND_STRUCTURES)
-            .map(s => (s.structureType === STRUCTURE_LINK ? s.store.getUsedCapacity(RESOURCE_ENERGY) : 0)),
+          structures(vr).map(s => (s.structureType === STRUCTURE_LINK ? s.store.getUsedCapacity(RESOURCE_ENERGY) : 0)),
         ),
       ),
       spawns_in_progress: MapNamed(

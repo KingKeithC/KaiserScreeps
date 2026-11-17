@@ -3,11 +3,32 @@ import { Filters } from 'utils/Collections';
 import { GetHostileInfo, GetMiningPositions, HostileInfo, MiningPosition } from 'utils/RoomUtils';
 import { Logger } from 'utils/Logger';
 
+const roomQueryCacheKey = Symbol('roomQueryCache');
+
+interface RoomQueryCache {
+  tick: number;
+  hostiles?: Creep[];
+  myConstructionSites?: ConstructionSite[];
+  damagedStructures?: AnyStructure[];
+  towers?: StructureTower[];
+  labs?: StructureLab[];
+}
+
+function roomQueryCache(room: Room): RoomQueryCache {
+  const cachedRoom = room as Room & { [roomQueryCacheKey]?: RoomQueryCache };
+  if (cachedRoom[roomQueryCacheKey]?.tick !== Game.time) cachedRoom[roomQueryCacheKey] = { tick: Game.time };
+  return cachedRoom[roomQueryCacheKey];
+}
+
 declare global {
   interface Room {
     ClaimedNearby: string[];
     readonly EnableVisuals: boolean;
     readonly Hostiles: Creep[];
+    readonly MyConstructionSites: ConstructionSite[];
+    readonly DamagedStructures: AnyStructure[];
+    readonly Towers: StructureTower[];
+    readonly Labs: StructureLab[];
     readonly HostileStructuresByOwner: Record<Owner['username'], AnyOwnedStructure[]>;
     readonly HostileInfo: HostileInfo[];
     readonly Ramparts: StructureRampart[];
@@ -66,7 +87,31 @@ Object.defineProperties(Room.prototype, {
   Hostiles: {
     configurable: true,
     get(this: Room): Creep[] {
-      return this.find(FIND_HOSTILE_CREEPS);
+      return (roomQueryCache(this).hostiles ??= this.find(FIND_HOSTILE_CREEPS));
+    },
+  },
+  MyConstructionSites: {
+    configurable: true,
+    get(this: Room): ConstructionSite[] {
+      return (roomQueryCache(this).myConstructionSites ??= this.find(FIND_MY_CONSTRUCTION_SITES));
+    },
+  },
+  DamagedStructures: {
+    configurable: true,
+    get(this: Room): AnyStructure[] {
+      return (roomQueryCache(this).damagedStructures ??= this.find(FIND_STRUCTURES, { filter: Filters.Damaged }));
+    },
+  },
+  Towers: {
+    configurable: true,
+    get(this: Room): StructureTower[] {
+      return (roomQueryCache(this).towers ??= this.find(FIND_MY_STRUCTURES, { filter: Filters.StructureTower }));
+    },
+  },
+  Labs: {
+    configurable: true,
+    get(this: Room): StructureLab[] {
+      return (roomQueryCache(this).labs ??= this.find(FIND_MY_STRUCTURES, { filter: Filters.StructureLab }));
     },
   },
   HostileStructuresByOwner: {

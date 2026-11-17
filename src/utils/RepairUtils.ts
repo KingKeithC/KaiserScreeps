@@ -94,7 +94,7 @@ const repairPriorities: RepairPriorityGroup[] = [
 ];
 
 export function CreatePendingRepairs(room: Room): PendingRepairs {
-  return { candidates: room.find(FIND_STRUCTURES, { filter: Filters.Damaged }), priorities: repairPriorities };
+  return { candidates: [...room.DamagedStructures], priorities: repairPriorities };
 }
 
 export function FindHighestPriorityRepairGroup(

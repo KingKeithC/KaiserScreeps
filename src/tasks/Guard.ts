@@ -22,7 +22,7 @@ export class GuardTask extends TargetTask<StructureRampart> {
 
   public isCreepAbleToContinue(creep: CreepExtra): boolean {
     // We can continue guarding so long as the room is free of hostiles
-    return creep.AssignedRoom.find(FIND_HOSTILE_CREEPS).length === 0;
+    return creep.AssignedRoom.Hostiles.length === 0;
   }
 
   public extraToString(target: StructureRampart): string {
