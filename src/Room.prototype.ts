@@ -1,38 +1,37 @@
-import type { Dictionary } from 'lodash';
 import { GetHostileInfo, GetMiningPositions, MiningPosition } from 'utils/RoomUtils';
 import { Logger } from 'utils/Logger';
 
 declare global {
   interface Room {
-    Mines: MiningPosition[];
+    Mines: NonNullable<RoomMemory['mines']>;
     LastSeen: RoomMemory['lastSeen'];
-    HasController: RoomMemory['hasController'];
-    NumberOfSources: RoomMemory['numberOfSources'];
-    Status: RoomMemory['status'];
+    HasController: NonNullable<RoomMemory['hasController']>;
+    NumberOfSources: NonNullable<RoomMemory['numberOfSources']>;
+    Status: NonNullable<RoomMemory['status']>;
     DescribeExits: RoomMemory['describeExits'];
     Owner: RoomMemory['owner'];
     Reservation: RoomMemory['reservation'];
     Mineral: RoomMemory['mineral'];
     Deposit: RoomMemory['deposit'];
-    ScoutedHostiles: RoomMemory['hostiles'];
+    ScoutedHostiles: NonNullable<RoomMemory['hostiles']>;
     ScoutedFromOutpost: RoomMemory['scoutedFromOutpost'];
     DistFromOutpost: RoomMemory['distFromOutpost'];
-    MinHostilesForResponse: number;
-    StoreOverUpgrade: boolean;
-    EnableRepairOverlay: boolean;
-    AttackHostiles: boolean;
-    DisableWarriors: boolean;
-    DisableTowers: boolean;
-    DisableTowerAttacks: boolean;
-    TowerAttackRange: number;
-    TowerCriticalSupplyRatio: number;
-    HostileNotificationThreshold: number;
-    StorageWartimeEnergyBuffer: number;
-    LinkGroups: { [key: string]: Id<StructureLink>[] };
-    EnableCostMatrixOverlay: boolean;
-    ForeverRepairs: boolean;
-    EventCounts: Dictionary<number>;
-    EventAmounts: Dictionary<number>;
+    MinHostilesForResponse: NonNullable<RoomMemory['minHostilesForResponse']>;
+    StoreOverUpgrade: NonNullable<RoomMemory['storeOverUpgrade']>;
+    EnableRepairOverlay: NonNullable<RoomMemory['enableRepairOverlay']>;
+    AttackHostiles: NonNullable<RoomMemory['attackHostiles']>;
+    DisableWarriors: NonNullable<RoomMemory['disableWarriors']>;
+    DisableTowers: NonNullable<RoomMemory['disableTowers']>;
+    DisableTowerAttacks: NonNullable<RoomMemory['disableTowerAttacks']>;
+    TowerAttackRange: NonNullable<RoomMemory['towerAttackRange']>;
+    TowerCriticalSupplyRatio: NonNullable<RoomMemory['towerCriticalSupplyRatio']>;
+    HostileNotificationThreshold: NonNullable<RoomMemory['hostileNotificationThreshold']>;
+    StorageWartimeEnergyBuffer: NonNullable<RoomMemory['storageWartimeEnergyBuffer']>;
+    LinkGroups: NonNullable<RoomMemory['linkGroups']>;
+    EnableCostMatrixOverlay: NonNullable<RoomMemory['enableCostMatrixOverlay']>;
+    ForeverRepairs: NonNullable<RoomMemory['foreverRepair']>;
+    EventCounts: NonNullable<RoomMemory['eventCounts']>;
+    EventAmounts: NonNullable<RoomMemory['eventAmounts']>;
   }
 }
 
@@ -300,19 +299,19 @@ Object.defineProperties(Room.prototype, {
   },
   EventCounts: {
     configurable: true,
-    get(this: Room): Dictionary<number> {
+    get(this: Room): { [key: string]: number } {
       return (this.memory.eventCounts ??= {});
     },
-    set(this: Room, value: Dictionary<number>) {
+    set(this: Room, value: { [key: string]: number }) {
       this.memory.eventCounts = value;
     },
   },
   EventAmounts: {
     configurable: true,
-    get(this: Room): Dictionary<number> {
+    get(this: Room): { [key: string]: number } {
       return (this.memory.eventAmounts ??= {});
     },
-    set(this: Room, value: Dictionary<number>) {
+    set(this: Room, value: { [key: string]: number }) {
       this.memory.eventAmounts = value;
     },
   },

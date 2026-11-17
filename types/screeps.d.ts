@@ -1,4 +1,3 @@
-import type { Dictionary } from 'lodash';
 import type { CreepTask } from '../src/tasks/types';
 import type { ColonyStats } from '../src/Stats';
 import type { RoomPositionString } from '../src/utils/Collections';
@@ -77,14 +76,14 @@ declare global {
     disableTowerAttacks?: boolean;
     towerAttackRange?: number;
     towerAttackRangeTiles?: number;
-    eventCounts?: Dictionary<number>;
-    eventAmounts?: Dictionary<number>;
+    eventCounts?: { [key: string]: number };
+    eventAmounts?: { [key: string]: number };
     towerCriticalSupplyRatio?: number;
     hostileNotificationThreshold?: number;
     claimedNearby?: string[];
     mines?: MiningPosition[];
     storageWartimeEnergyBuffer?: number;
-    linkGroups?: Dictionary<Id<StructureLink>[]>;
+    linkGroups?: { [key: string]: Id<StructureLink>[] };
     enableCostMatrixOverlay?: boolean;
     pathfindingCostMatrixDate?: number;
     pathfindingCostMatrix?: number[];
