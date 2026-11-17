@@ -148,7 +148,6 @@ export abstract class TargetTask<Target extends Targetable> extends TaskBase imp
     if (targetPos.roomName !== creep.pos.roomName)
       if (!(targetPos.roomName in Game.rooms)) {
         this.isCompleteFlag = this.completeWhenTargetInNonVisibleRoom;
-        // TODO: Invoke move logic early before bothering to act?
         return;
       }
 

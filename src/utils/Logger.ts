@@ -177,8 +177,6 @@ export class Logger<T extends Loggable> {
     let finalLine = this._fmt;
     for (const [key, value] of format.entries()) finalLine = finalLine.replace(key, String(value));
 
-    // TODO - Replace ${...} placeholders in the msg as well with values from `format`
-
     // Handle padding specifiers
     const paddingMatch = '%(';
     const maxAttempts = 5;
