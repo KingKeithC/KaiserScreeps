@@ -126,6 +126,9 @@ export class Colony {
   get ColonyStateReportFrequency(): number {
     return (Memory.colonyStateReportFrequency ??= 1000);
   }
+  get ScoutInterval(): number {
+    return (Memory.scoutInterval ??= CREEP_LIFE_TIME * 2);
+  }
 
   get IsSimulation(): boolean {
     return 'sim' in Game.rooms;
@@ -356,7 +359,8 @@ export class Colony {
   }
 
   TickOtherVisibleRoom(room: Room): void {
-    if (room.LastSeen === undefined || Game.time - room.LastSeen > Scout.ScoutReportTTL) RefreshRoomSnapshot(room);
+    if (room.LastSeen === undefined || Game.time - room.LastSeen > this.ScoutInterval)
+      RefreshRoomSnapshot(this.ScoutInterval, room);
   }
 
   StakeClaimOnRoom(claimer: CreepExtra, newRoom: string): void {

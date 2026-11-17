@@ -199,7 +199,20 @@ export function GetMiningPositions(room: Room): MiningPosition[] {
   return miningPositions;
 }
 
-export function RefreshRoomSnapshot(room: Room, scoutedFromOutpost?: string, distFromOutpost?: number): void {
+export function RefreshRoomSnapshot(ttl: number, room: Room, scoutOrigin?: string): void {
+  if (!(room.LastSeen === undefined || Game.time - room.LastSeen > ttl)) return;
+
+  let distFromScoutOrigin: number | undefined;
+  if (scoutOrigin) distFromScoutOrigin = Game.map.getRoomLinearDistance(room.name, scoutOrigin);
+  if (room.LastSeen)
+    Logger.info('Updating scouting report.', {
+      scoutedRoom: room.name,
+      distFromScoutOrigin,
+      lastSeen: room.LastSeen,
+      ticksSinceLastSeen: Game.time - room.LastSeen,
+    });
+  else Logger.info('Creating scouting report.', { scoutedRoom: room.name, distFromScoutOrigin });
+
   delete room.memory.lastSeen;
   delete room.memory.hasController;
   delete room.memory.numberOfSources;
@@ -224,8 +237,8 @@ export function RefreshRoomSnapshot(room: Room, scoutedFromOutpost?: string, dis
     room.Deposit,
     room.ScoutedHostiles,
   ];
-  room.ScoutedFromOutpost = scoutedFromOutpost;
-  room.DistFromOutpost = distFromOutpost;
+  room.ScoutedFromOutpost = scoutOrigin;
+  room.DistFromOutpost = distFromScoutOrigin;
   room.LastSeen = Game.time;
 }
 
@@ -298,7 +311,7 @@ export function GetMinesForRoom(room: Room | string, myUsername: string): Mining
     return roomMemory.mines;
 
   if (roomMemory.lastSeen === undefined) {
-    RefreshRoomSnapshot(room);
+    RefreshRoomSnapshot(CREEP_LIFE_TIME * 2, room);
     return room.Mines;
   } else {
     const mines = GetMiningPositions(room);

@@ -6,8 +6,6 @@ import { CreepRole } from 'roles/Role';
 import { DeserializeRoomPosition, Filters, OK_MOVE_DONE, SerializeRoomPosition, Sorts } from 'utils/Collections';
 import { CreepTask, DeserializeTask } from 'tasks/types';
 import { FromEdgeIntoRoom as DirectionIntoRoomFromEdge, EdgeStoodOn } from 'utils/CreepUtils';
-import { Scout } from 'roles/Scout';
-import { RefreshRoomSnapshot } from 'utils/RoomUtils';
 import { Mine, Transfer } from 'tasks';
 import { Miner } from 'roles/Miner';
 
@@ -259,24 +257,6 @@ export class CreepExtra extends Creep {
   private cachedNearbyTowers?: StructureTower[];
   get NearbyTowers(): StructureTower[] {
     return (this.cachedNearbyTowers ??= this.pos.findInRange(this.AssignedRoom.Towers, 1));
-  }
-
-  NewScoutingReport(): void {
-    const dist = Game.map.getRoomLinearDistance(this.room.name, this.AssignedRoom.name);
-    if (this.room.LastSeen !== undefined)
-      this.log.info('Updating scouting report.', {
-        reportRoomName: this.room.name,
-        distanceFromAssignedRoom: dist,
-        ticksSinceLastSeen: Game.time - this.room.LastSeen,
-      });
-    else this.log.info('Creating scouting report.', { reportRoomName: this.room.name, distanceFromAssignedRoom: dist });
-
-    RefreshRoomSnapshot(this.room, this.memory.room, dist);
-  }
-
-  UpdateScoutingReportForStoodInRoom(force = false): void {
-    const lastSeen = this.room.LastSeen;
-    if (lastSeen === undefined || force || Game.time - lastSeen > Scout.ScoutReportTTL) this.NewScoutingReport();
   }
 
   ActedThisTick = false;

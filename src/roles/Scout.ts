@@ -2,6 +2,7 @@ import { CreepExtra } from 'CreepExtra';
 import { Move } from 'tasks';
 import { CreepTask } from 'tasks/types';
 import { Filters, MakeBody } from 'utils/Collections';
+import { RefreshRoomSnapshot } from 'utils/RoomUtils';
 import { CreepRoleBase, CreepRole } from './Role';
 
 export class Scout extends CreepRoleBase implements CreepRole {
@@ -16,8 +17,6 @@ export class Scout extends CreepRoleBase implements CreepRole {
   GetNewCreepBody(): BodyPartConstant[] {
     return MakeBody([MOVE, 1]);
   }
-
-  static ScoutReportTTL = 2000;
 
   GetMinQuota(): number {
     return 0;
@@ -39,7 +38,8 @@ export class Scout extends CreepRoleBase implements CreepRole {
         hitsMax: creep.hitsMax,
         healthPercent: Number(((creep.hits / creep.hitsMax) * 100).toPrecision(4)),
       });
-    creep.UpdateScoutingReportForStoodInRoom();
+
+    RefreshRoomSnapshot(this.colony.ScoutInterval, creep.room, creep.memory.room);
   }
 
   SelectNextTask(creep: CreepExtra): CreepTask | null {
@@ -69,12 +69,12 @@ export class Scout extends CreepRoleBase implements CreepRole {
       // Check recency
       const roomMemory = Memory.rooms[targetRoomName];
       const lastSeen = roomMemory?.lastSeen;
-      if (lastSeen && Game.time - lastSeen < (Memory.scoutInterval ?? Scout.ScoutReportTTL)) {
+      if (lastSeen && Game.time - lastSeen < this.colony.ScoutInterval) {
         this.log.info('Random target was visited too recently.', {
           '<creep>': creep,
           targetRoomName,
           ticksSinceLastSeen: Game.time - lastSeen,
-          reportTTL: Scout.ScoutReportTTL,
+          reportTTL: this.colony.ScoutInterval,
         });
         continue;
       }
