@@ -355,7 +355,7 @@ export class Colony {
   }
 
   TickOtherVisibleRoom(room: Room): void {
-    if (room.LastSeen === undefined || Game.time - room.LastSeen > this.ScoutInterval)
+    if (room.LastVisited === undefined || Game.time - room.LastVisited > this.ScoutInterval)
       RefreshRoomSnapshot(this.ScoutInterval, room);
   }
 

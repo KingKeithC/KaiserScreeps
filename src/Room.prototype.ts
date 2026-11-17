@@ -171,7 +171,7 @@ declare global {
     LastSpawnTick(roleName: string): number;
     SetLastSpawnTick(roleName: string, value: number): void;
     Mines: NonNullable<RoomMemory['mines']>;
-    LastSeen: RoomMemory['lastSeen'];
+    LastVisited: RoomMemory['lastVisited'];
     HasController: NonNullable<RoomMemory['hasController']>;
     NumberOfSources: NonNullable<RoomMemory['numberOfSources']>;
     Status: NonNullable<RoomMemory['status']>;
@@ -290,13 +290,13 @@ Object.defineProperties(Room.prototype, {
       (this.memory.lastSpawnTick ??= {})[roleName] = value;
     },
   },
-  LastSeen: {
+  LastVisited: {
     configurable: true,
-    get(this: Room): RoomMemory['lastSeen'] {
-      return this.memory.lastSeen;
+    get(this: Room): RoomMemory['lastVisited'] {
+      return this.memory.lastVisited;
     },
-    set(this: Room, value: RoomMemory['lastSeen']) {
-      this.memory.lastSeen = value;
+    set(this: Room, value: RoomMemory['lastVisited']) {
+      this.memory.lastVisited = value;
     },
   },
   HasController: {

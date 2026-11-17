@@ -67,7 +67,7 @@ export class Scout extends CreepRoleBase implements CreepRole {
 
       // Check recency
       const roomMemory = Memory.rooms[targetRoomName];
-      const lastSeen = roomMemory?.lastSeen;
+      const lastSeen = roomMemory?.lastVisited;
       if (lastSeen && Game.time - lastSeen < this.colony.ScoutInterval) {
         this.log.info('Random target was visited too recently.', {
           '<creep>': creep,

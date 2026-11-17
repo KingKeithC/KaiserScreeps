@@ -53,7 +53,7 @@ declare global {
   }
 
   interface RoomMemory {
-    lastSeen?: number;
+    lastVisited?: number;
     hasController?: boolean;
     numberOfSources?: number;
     status?: RoomStatus;
