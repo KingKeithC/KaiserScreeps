@@ -1,5 +1,3 @@
-import { CreepExtra } from 'CreepExtra';
-import { RoomExtra } from 'RoomExtra';
 import { CreepTask } from 'tasks/types';
 import { Filters, MakeBody } from 'utils/Collections';
 import { TryTransferToAdjacent } from 'utils/CreepUtils';
@@ -20,7 +18,7 @@ export class Hauler extends CreepRoleBase implements CreepRole {
     MakeBody([MOVE, 9], [CARRY, 17]), // 1300, RCL4
   ];
 
-  GetNewCreepBody(room: RoomExtra): BodyPartConstant[] {
+  GetNewCreepBody(room: Room): BodyPartConstant[] {
     return this.GetFirstAvailableBodyWithZygote(
       this.PossibleBodies,
       room,
@@ -28,15 +26,15 @@ export class Hauler extends CreepRoleBase implements CreepRole {
     );
   }
 
-  IsSpawnNeeded(room: RoomExtra): boolean {
+  IsSpawnNeeded(room: Room): boolean {
     return (room.controller?.level ?? 0) > 3 && room.storage !== undefined;
   }
 
-  SelectNextTask(creep: CreepExtra): CreepTask | null {
+  SelectNextTask(creep: Creep): CreepTask | null {
     return this.SelectHaulerTask(creep);
   }
 
-  TickCreep(creep: CreepExtra): void {
+  TickCreep(creep: Creep): void {
     if (this.AmbientWorkerTransfers(creep)) return;
     if (
       TryTransferToAdjacent(

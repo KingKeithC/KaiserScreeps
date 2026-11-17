@@ -1,6 +1,4 @@
-import { CreepExtra } from 'CreepExtra';
 import { sum } from 'lodash';
-import { RoomExtra } from 'RoomExtra';
 import { GetValueByName } from 'utils/Collections';
 import { DynamicQuotaRole } from './DynamicQuotaRole';
 
@@ -19,11 +17,11 @@ export abstract class EnergyBasedQuotaRole extends DynamicQuotaRole {
     return 1;
   }
 
-  override GetMaxQuota(room: RoomExtra): number {
+  override GetMaxQuota(room: Room): number {
     return room.WorkableClaimedSources.length * 2;
   }
 
-  protected ReduceQuotaForIdleCreep(creep: CreepExtra): void {
+  protected ReduceQuotaForIdleCreep(creep: Creep): void {
     const room = creep.AssignedRoom;
     if (
       Game.time - GetValueByName(this.deathLockoutTimes, room, () => 0) > this.DeathLockoutDuration &&
@@ -34,7 +32,7 @@ export abstract class EnergyBasedQuotaRole extends DynamicQuotaRole {
     }
   }
 
-  override RoomTickStart(room: RoomExtra): void {
+  override RoomTickStart(room: Room): void {
     const sourceEnergy = sum(
       room.colony.Logistics.Sources(room.WorkableAreaRoomNames, RESOURCE_ENERGY).map(source => source[1]),
     );
@@ -48,7 +46,7 @@ export abstract class EnergyBasedQuotaRole extends DynamicQuotaRole {
     this.energySamplesByRoom[room.name] = sampleCount;
   }
 
-  override GetQuotaChange(room: RoomExtra): number {
+  override GetQuotaChange(room: Room): number {
     const energyInSources = GetValueByName(this.rollingAvgEnergyInSources, room, () => 0);
     this.log.info('Rolling Average Energy In Sources', {
       room: room.name,

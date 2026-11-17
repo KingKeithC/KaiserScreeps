@@ -1,6 +1,4 @@
-import { CreepExtra } from 'CreepExtra';
 import { sum } from 'lodash';
-import { RoomExtra } from 'RoomExtra';
 import { Mine } from 'tasks';
 import { CreepTask } from 'tasks/types';
 import { Filters, Sorts, MakeBody } from 'utils/Collections';
@@ -13,7 +11,7 @@ export class Miner extends CreepRoleBase implements CreepRole {
   readonly priority = 5;
 
   // Don't spawn miners unless there are workers or haulers available.
-  IsSpawnNeeded(room: RoomExtra): boolean {
+  IsSpawnNeeded(room: Room): boolean {
     if (room.GetAssignedCreepsOfRole('Worker').length > 0) return true;
     if (room.GetAssignedCreepsOfRole('Hauler').length > 0) return true;
     return false;
@@ -25,19 +23,19 @@ export class Miner extends CreepRoleBase implements CreepRole {
     MakeBody([CARRY, 1], [WORK, 6], [MOVE, 3]), // 800, RCL3
   ];
 
-  GetNewCreepBody(room: RoomExtra): BodyPartConstant[] {
+  GetNewCreepBody(room: Room): BodyPartConstant[] {
     return this.GetFirstAvailableBodyWithZygote(this.PotentialBodies, room, MakeBody([CARRY, 2], [WORK, 1], [MOVE, 2]));
   }
 
-  override GetMinQuota(room: RoomExtra) {
+  override GetMinQuota(room: Room) {
     return room.WorkableClaimedSources.length;
   }
 
-  SelectNextTask(creep: CreepExtra): CreepTask | null {
+  SelectNextTask(creep: Creep): CreepTask | null {
     return Mine.forMiner(creep.AssignedRoom, creep);
   }
 
-  TickCreep(creep: CreepExtra): void {
+  TickCreep(creep: Creep): void {
     if (!creep.IsInAssignedMiningPosition()) return; // Don't make us tired
 
     const linkAndTowerDemand =

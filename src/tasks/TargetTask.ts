@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
-import { CreepExtra } from 'CreepExtra';
 import { CreepTask, Targetable, TaskActionResult, TaskBase } from 'tasks/types';
 import { DeserializeRoomPosition, RoomPositionString, SerializeRoomPosition } from 'utils/Collections';
 import { Logger } from 'utils/Logger';
@@ -83,23 +82,23 @@ export abstract class TargetTask<Target extends Targetable> extends TaskBase imp
     return Game.getObjectById(this.targetId);
   }
 
-  protected isInActionRange(creep: CreepExtra, target: Targetable): boolean {
+  protected isInActionRange(creep: Creep, target: Targetable): boolean {
     const range = (this.constructor as typeof TargetTask).minRangeToAct;
     return creep.pos.roomName === target.pos.roomName && creep.pos.inRangeTo(target.pos, range);
   }
 
   // Engine call for this task; reached only when in range and not blocked.
-  protected abstract registerIntent(creep: CreepExtra, target: NonNullable<Target>): number;
+  protected abstract registerIntent(creep: Creep, target: NonNullable<Target>): number;
 
-  actWhenTargetInvalid(_creep: CreepExtra, _targetRoom: Room): TaskActionResult | null {
+  actWhenTargetInvalid(_creep: Creep, _targetRoom: Room): TaskActionResult | null {
     return null;
   }
 
-  actWhenTargetInNonVisibleRoom(_creep: CreepExtra, targetPos: RoomPosition): TaskActionResult | null {
+  actWhenTargetInNonVisibleRoom(_creep: Creep, targetPos: RoomPosition): TaskActionResult | null {
     return this.movementResult(ERR_NOT_IN_RANGE, undefined, 23, targetPos);
   }
 
-  public act(creep: CreepExtra): TaskActionResult | null {
+  public act(creep: Creep): TaskActionResult | null {
     const targetPos = DeserializeRoomPosition(this.targetPos);
     const target = this.target;
     if (target === null || target === undefined)
@@ -120,24 +119,24 @@ export abstract class TargetTask<Target extends Targetable> extends TaskBase imp
     return false;
   }
 
-  abstract isCreepAbleToContinue(creep: CreepExtra): boolean;
-  abstract isCompleteWhenTargetValid(creep: CreepExtra, target: NonNullable<Target>): boolean;
+  abstract isCreepAbleToContinue(creep: Creep): boolean;
+  abstract isCompleteWhenTargetValid(creep: Creep, target: NonNullable<Target>): boolean;
   // Flags when this tick's intent is known to fail; the task then waits without registering it.
-  protected abstract isIntentBlocked(creep: CreepExtra, target: NonNullable<Target>): boolean;
+  protected abstract isIntentBlocked(creep: Creep, target: NonNullable<Target>): boolean;
 
-  public handleOutcome(creep: CreepExtra, result: TaskActionResult | null): TaskActionResult | null {
+  public handleOutcome(creep: Creep, result: TaskActionResult | null): TaskActionResult | null {
     this.handleTargetCompletion(creep);
     return this.handleOutcomeExtra(creep, result);
   }
 
   // Body parts never return once lost, so a missing required part ends the task.
-  private canContinue(creep: CreepExtra): boolean {
+  private canContinue(creep: Creep): boolean {
     const requiredPart = (this.constructor as typeof TargetTask).requiredBodyPart;
     if (requiredPart !== undefined && creep.getActiveBodyparts(requiredPart) === 0) return false;
     return this.isCreepAbleToContinue(creep);
   }
 
-  private handleTargetCompletion(creep: CreepExtra): void {
+  private handleTargetCompletion(creep: Creep): void {
     // If creep can't continue, then we're done
     if (!this.canContinue(creep)) {
       this.isCompleteFlag = true;
@@ -170,7 +169,7 @@ export abstract class TargetTask<Target extends Targetable> extends TaskBase imp
   }
 
   // Override for task-specific result handling; the shared completion logic always runs first.
-  protected handleOutcomeExtra(creep: CreepExtra, result: TaskActionResult | null): TaskActionResult | null {
+  protected handleOutcomeExtra(creep: Creep, result: TaskActionResult | null): TaskActionResult | null {
     return result;
   }
 

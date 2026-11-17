@@ -1,4 +1,3 @@
-import { CreepExtra } from 'CreepExtra';
 import { flatten, unique } from 'lodash';
 import { Attacker } from 'roles/Attacker';
 import { Claimer } from 'roles/Claimer';
@@ -9,7 +8,6 @@ import { Scout } from 'roles/Scout';
 import { Worker } from 'roles/Worker';
 import { SourceTaker } from 'roles/SourceTaker';
 import { Hauler } from 'roles/Hauler';
-import { RoomExtra } from 'RoomExtra';
 import profiler from 'screeps-profiler';
 import { GetColonyStats, ColonyStats } from 'Stats';
 import { TargetTask, TaskPrototypes, Transfer } from 'tasks';
@@ -45,8 +43,8 @@ export class Colony {
     return role;
   }
 
-  readonly Creeps: Map<string, CreepExtra> = new Map();
-  readonly Rooms: Map<string, RoomExtra> = new Map();
+  readonly Creeps: Map<string, Creep> = new Map();
+  readonly Rooms: Map<string, Room> = new Map();
   readonly Logistics = new LogisticsSystem();
 
   private readonly log = new Logger(this);
@@ -70,8 +68,6 @@ export class Colony {
 
     // Register Profiler only if enabled.
     profiler.registerClass(ErrorMapper, 'ErrorMapper');
-    profiler.registerClass(CreepExtra, 'CreepExtra');
-    profiler.registerClass(RoomExtra, 'RoomExtra');
     profiler.registerClass(CreepRoleBase, 'CreepRoleBase');
     profiler.registerClass(TargetTask, 'TargetTask');
     for (const [name, roleType] of Object.entries(this.Roles)) profiler.registerClass(roleType.constructor, name);
@@ -185,22 +181,22 @@ export class Colony {
     return this.WrapWithProfiling(this.WrapWithErrorMapper(this.MainLoop.bind(this)));
   }
 
-  private cachedMyCreeps: CreepExtra[] = [];
-  get MyCreeps(): CreepExtra[] {
+  private cachedMyCreeps: Creep[] = [];
+  get MyCreeps(): Creep[] {
     if (this.cachedMyCreeps.length > 0) return this.cachedMyCreeps;
     for (const creep of this.Creeps.values()) if (creep.my) this.cachedMyCreeps.push(creep);
     return this.cachedMyCreeps;
   }
 
-  private cachedMyRooms: RoomExtra[] = [];
-  get MyRooms(): RoomExtra[] {
+  private cachedMyRooms: Room[] = [];
+  get MyRooms(): Room[] {
     if (this.cachedMyRooms.length > 0) return this.cachedMyRooms;
     for (const room of this.Rooms.values()) if (room.controller && room.controller.my) this.cachedMyRooms.push(room);
     return this.cachedMyRooms;
   }
 
-  private cachedOtherRooms: RoomExtra[] = [];
-  get OtherRooms(): RoomExtra[] {
+  private cachedOtherRooms: Room[] = [];
+  get OtherRooms(): Room[] {
     if (this.cachedOtherRooms.length > 0) return this.cachedOtherRooms;
     for (const room of this.Rooms.values())
       if (!(room.controller && room.controller.my)) this.cachedOtherRooms.push(room);
@@ -221,13 +217,13 @@ export class Colony {
     for (const name in Game.creeps) {
       Memory.creeps[name] ??= { room: 'sim', role: name.split(', ')[1] };
       const creep = Game.creeps[name];
-      if (creep.my) this.Creeps.set(name, new CreepExtra(creep.id, this));
+      if (creep.my) this.Creeps.set(name, creep);
     }
 
     for (const name in Game.rooms) {
       const room = Game.rooms[name];
       if (room.controller === undefined || room.controller.owner === undefined || room.controller.my)
-        this.Rooms.set(name, new RoomExtra(room, this));
+        this.Rooms.set(name, room);
     }
   }
 
@@ -346,16 +342,16 @@ export class Colony {
 
   *AssignedTasks<Task extends CreepTask = CreepTask>(
     taskClass?: TaskClass<Task>,
-    excluding?: CreepExtra,
+    excluding?: Creep,
   ): IterableIterator<Task> {
-    yield* TasksOfEntities<CreepExtra, CreepTask, Task>(this.MyCreeps, taskClass, excluding);
+    yield* TasksOfEntities<Creep, CreepTask, Task>(this.MyCreeps, taskClass, excluding);
   }
 
   *AssignedTasksWithCreep<Task extends CreepTask = CreepTask>(
     taskClass?: TaskClass<Task>,
-    excluding?: CreepExtra,
-  ): IterableIterator<[CreepExtra, Task]> {
-    yield* AssignedTasksWithEntity<CreepExtra, CreepTask, Task>(this.MyCreeps, taskClass, excluding);
+    excluding?: Creep,
+  ): IterableIterator<[Creep, Task]> {
+    yield* AssignedTasksWithEntity<Creep, CreepTask, Task>(this.MyCreeps, taskClass, excluding);
   }
 
   TickOtherVisibleRoom(room: Room): void {
@@ -363,7 +359,7 @@ export class Colony {
       RefreshRoomSnapshot(this.ScoutInterval, room);
   }
 
-  StakeClaimOnRoom(claimer: CreepExtra, newRoom: string): void {
+  StakeClaimOnRoom(claimer: Creep, newRoom: string): void {
     if (claimer.AssignedRoom.ClaimedNearby.includes(newRoom)) return;
 
     if (this.AllClaimedNearby.includes(newRoom)) {

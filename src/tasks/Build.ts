@@ -1,4 +1,3 @@
-import type { CreepExtra } from 'CreepExtra';
 import { RegisterTask } from 'tasks/types';
 import { Filters, Sorts } from 'utils/Collections';
 import { PickByLocation } from 'utils/CreepUtils';
@@ -22,7 +21,7 @@ export class Build extends TargetTask<ConstructionSite<BuildableStructureConstan
 
   /** The site to build next for `creep`, or null when there are no candidates. */
   public static nearestPriority(
-    creep: CreepExtra,
+    creep: Creep,
     candidates: ConstructionSite[] = creep.AssignedRoom.ConstructionSites,
   ): Build | null {
     for (const p of Build.ConstructionPriorities) {
@@ -46,7 +45,7 @@ export class Build extends TargetTask<ConstructionSite<BuildableStructureConstan
     return `%${progress.toExponential(2)}`;
   }
 
-  protected registerIntent(creep: CreepExtra, target: ConstructionSite<BuildableStructureConstant>): ScreepsReturnCode {
+  protected registerIntent(creep: Creep, target: ConstructionSite<BuildableStructureConstant>): ScreepsReturnCode {
     return creep.build(target);
   }
 
@@ -54,11 +53,11 @@ export class Build extends TargetTask<ConstructionSite<BuildableStructureConstan
     return false;
   }
 
-  public isCreepAbleToContinue(creep: CreepExtra): boolean {
+  public isCreepAbleToContinue(creep: Creep): boolean {
     return creep.HasEnergy;
   }
 
-  public isCompleteWhenTargetValid(creep: CreepExtra, target: ConstructionSite<BuildableStructureConstant>): boolean {
+  public isCompleteWhenTargetValid(creep: Creep, target: ConstructionSite<BuildableStructureConstant>): boolean {
     return target.progress >= target.progressTotal;
   }
 }

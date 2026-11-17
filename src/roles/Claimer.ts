@@ -1,6 +1,4 @@
-import { CreepExtra } from 'CreepExtra';
 import { unique } from 'lodash';
-import type { RoomExtra } from 'RoomExtra';
 import { Claim, Move } from 'tasks';
 import { CreepTask } from 'tasks/types';
 import { GetValueByName, MakeBody } from 'utils/Collections';
@@ -17,15 +15,15 @@ export class Claimer extends CreepRoleBase implements CreepRole {
     MakeBody([MOVE, 1], [CLAIM, 1]), // 650
   ];
 
-  GetNewCreepBody(room: RoomExtra): BodyPartConstant[] {
+  GetNewCreepBody(room: Room): BodyPartConstant[] {
     return (
       FirstBodyByEnergyCapacity(room, ...this.PossibleBodies) ?? this.PossibleBodies[this.PossibleBodies.length - 1]
     );
   }
 
-  private dontSpawnBefore: { [roomName: RoomExtra['name']]: number } = {};
+  private dontSpawnBefore: { [roomName: Room['name']]: number } = {};
 
-  IsSpawnNeeded(room: RoomExtra): boolean {
+  IsSpawnNeeded(room: Room): boolean {
     const dontSpawnHereBefore = GetValueByName(this.dontSpawnBefore, room, () => Game.time);
     if (dontSpawnHereBefore > Game.time) return false;
     return this.UnworkedClaims(room).length > 0;
@@ -35,7 +33,7 @@ export class Claimer extends CreepRoleBase implements CreepRole {
     return 1;
   }
 
-  WorkedClaims(excluding?: CreepExtra): string[] {
+  WorkedClaims(excluding?: Creep): string[] {
     return unique([...this.colony.AssignedTasks(Claim, excluding)].map(p => p.targetId));
   }
 
@@ -47,7 +45,7 @@ export class Claimer extends CreepRoleBase implements CreepRole {
     return unique(this.colony.AllClaimedNearby.concat(this.ClaimFlags.map(f => f.pos.roomName)));
   }
 
-  UnworkedClaims(room: RoomExtra, excluding?: CreepExtra): string[] {
+  UnworkedClaims(room: Room, excluding?: Creep): string[] {
     const worked = this.WorkedClaims(excluding).filter(c => room.ClaimedNearby.includes(c));
     const username = this.colony.username;
     const ret = [];
@@ -72,7 +70,7 @@ export class Claimer extends CreepRoleBase implements CreepRole {
     return ret;
   }
 
-  override SelectNextTask(creep: CreepExtra): CreepTask | null {
+  override SelectNextTask(creep: Creep): CreepTask | null {
     for (const c of this.UnworkedClaims(creep.AssignedRoom, creep))
       if (c in Game.rooms) {
         const controller = Game.rooms[c].controller;
@@ -103,7 +101,7 @@ export class Claimer extends CreepRoleBase implements CreepRole {
     return null;
   }
 
-  TickCreep(creep: CreepExtra): void {
+  TickCreep(creep: Creep): void {
     // If we are in a room claimed by a claim flag, and no others, than
     if (
       creep.pos.roomName !== creep.AssignedRoom.name &&

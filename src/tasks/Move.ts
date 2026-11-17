@@ -1,4 +1,3 @@
-import { CreepExtra } from 'CreepExtra';
 import { CreepTask, RegisterTask, TaskActionResult, TaskBase } from 'tasks/types';
 import { DeserializeRoomPosition, RoomPositionString, SerializeRoomPosition } from 'utils/Collections';
 
@@ -40,7 +39,7 @@ export class Move extends TaskBase implements CreepTask {
     return { range: this.minDistance, result: ERR_NOT_IN_RANGE, target: { pos: this.toRoomPosition() } };
   }
 
-  public handleOutcome(creep: CreepExtra, outcome: TaskActionResult | null): TaskActionResult | null {
+  public handleOutcome(creep: Creep, outcome: TaskActionResult | null): TaskActionResult | null {
     // Not done, so don't update isCompleteFlag
     if (creep.room.name !== this.toRoomPosition().roomName) return outcome;
 

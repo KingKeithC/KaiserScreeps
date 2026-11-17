@@ -1,6 +1,4 @@
-import { CreepExtra } from 'CreepExtra';
 import { flatten, groupBy } from 'lodash';
-import type { RoomExtra } from 'RoomExtra';
 import { Dismantle, GuardTask } from 'tasks';
 import { Attack } from 'tasks/Attack';
 import { CreepTask } from 'tasks/types';
@@ -16,18 +14,18 @@ export class Defender extends CreepRoleBase implements CreepRole {
     return MakeBody([TOUGH, 2], [ATTACK, 2], [MOVE, 3], [HEAL, 1]);
   }
 
-  IsSpawnNeeded(room: RoomExtra): boolean {
+  IsSpawnNeeded(room: Room): boolean {
     return this.IsRoleUnderRoomQuota(room);
   }
 
   // 1 For each hostile
-  override GetMinQuota(room: RoomExtra): number {
+  override GetMinQuota(room: Room): number {
     const allHostiles = flatten(room.WorkableClaimedRooms.map(wcr => wcr.Hostiles)).length;
     if (allHostiles >= room.MinHostilesForResponse) return allHostiles;
     return 0;
   }
 
-  public SelectNextTask(creep: CreepExtra): CreepTask | null {
+  public SelectNextTask(creep: Creep): CreepTask | null {
     const hostile = this.FindNearestHostile(creep);
     if (hostile) return new Attack(hostile);
 
@@ -40,22 +38,22 @@ export class Defender extends CreepRoleBase implements CreepRole {
     return null;
   }
 
-  public OnSpawn(creep: CreepExtra): void {
+  public OnSpawn(creep: Creep): void {
     creep.notifyWhenAttacked(false);
   }
 
-  TickCreep(creep: CreepExtra): void {
+  TickCreep(creep: Creep): void {
     this.AttackOrHeal(creep);
   }
 
-  FindLeastTargetedHostile(room: RoomExtra): Creep | null {
+  FindLeastTargetedHostile(room: Room): Creep | null {
     const attacksByTarget = groupBy([...room.AssignedTasks(Attack)], a => a.target);
     for (const [_, creeps] of room.HostilesByRoom)
       for (const c of creeps) if ((attacksByTarget[c.id] ?? []).length === 0) return c;
     return null;
   }
 
-  FindNearestHostile(creep: CreepExtra): Creep | null {
+  FindNearestHostile(creep: Creep): Creep | null {
     // Find Hostiles in the current room
     for (const [room, creeps] of creep.AssignedRoom.HostilesByRoom) {
       const roomName = room instanceof Room ? room.name : room;
@@ -69,7 +67,7 @@ export class Defender extends CreepRoleBase implements CreepRole {
     return null;
   }
 
-  FindSameRoomHostileStructure(creep: CreepExtra): AnyOwnedStructure | null {
+  FindSameRoomHostileStructure(creep: Creep): AnyOwnedStructure | null {
     const structures = flatten(Object.values(creep.AssignedRoom.HostileStructuresByOwner));
     const closest = creep.pos.findClosestByPath(structures, {
       costCallback: (rn: string, cm: CostMatrix) => creep.colony.CostCallback(rn, cm, false),

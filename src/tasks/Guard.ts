@@ -1,4 +1,3 @@
-import { CreepExtra } from 'CreepExtra';
 import { RegisterTask } from 'tasks/types';
 import { TargetTask } from './TargetTask';
 
@@ -20,7 +19,7 @@ export class GuardTask extends TargetTask<StructureRampart> {
     return false; // State of the Rampart we are guarding is irrelevant
   }
 
-  public isCreepAbleToContinue(creep: CreepExtra): boolean {
+  public isCreepAbleToContinue(creep: Creep): boolean {
     // We can continue guarding so long as the room is free of hostiles
     return creep.AssignedRoom.Hostiles.length === 0;
   }
@@ -29,7 +28,7 @@ export class GuardTask extends TargetTask<StructureRampart> {
     return `%${((target.hits / target.hitsMax) * 100).toFixed(2)}`;
   }
 
-  protected isIntentBlocked(creep: CreepExtra, post: StructureRampart): boolean {
+  protected isIntentBlocked(creep: Creep, post: StructureRampart): boolean {
     return creep.pos.isEqualTo(post.pos); // Already on the post, so there is nothing to do.
   }
 

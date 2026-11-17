@@ -1,4 +1,3 @@
-import { CreepExtra } from 'CreepExtra';
 import { Logger } from 'utils/Logger';
 import { RegisterTask, TaskActionResult } from 'tasks/types';
 import { TargetTask } from './TargetTask';
@@ -15,7 +14,7 @@ export class UpgradeController extends TargetTask<StructureController> {
   protected static override readonly requiredBodyPart = WORK;
 
   /** Upgrade the assigned room's controller. */
-  public static upgrade(creep: CreepExtra): UpgradeController | null {
+  public static upgrade(creep: Creep): UpgradeController | null {
     const controller = creep.AssignedRoom.controller;
     if (controller) return new UpgradeController(controller, 'upgrade');
     Logger.crit('Assigned room has no controller.', { '<creep>': creep, assignedRoom: creep.AssignedRoom.name });
@@ -23,7 +22,7 @@ export class UpgradeController extends TargetTask<StructureController> {
   }
 
   /** Maintenance upgrade once the controller is close to downgrading; null otherwise. */
-  public static maintain(creep: CreepExtra): UpgradeController | null {
+  public static maintain(creep: Creep): UpgradeController | null {
     const controller = creep.AssignedRoom.controller;
     if (!controller) {
       Logger.crit('Assigned room has no controller.', { '<creep>': creep, assignedRoom: creep.AssignedRoom.name });
@@ -51,7 +50,7 @@ export class UpgradeController extends TargetTask<StructureController> {
     return `${this.mode} ${target.level} %${((target.progress / target.progressTotal) * 100).toExponential(2)}`;
   }
 
-  protected registerIntent(creep: CreepExtra, target: StructureController): number {
+  protected registerIntent(creep: Creep, target: StructureController): number {
     return creep.upgradeController(target);
   }
 
@@ -59,16 +58,16 @@ export class UpgradeController extends TargetTask<StructureController> {
     return false;
   }
 
-  isCreepAbleToContinue(creep: CreepExtra): boolean {
+  isCreepAbleToContinue(creep: Creep): boolean {
     if (!creep.HasEnergy) return false;
     return true;
   }
 
-  isCompleteWhenTargetValid(creep: CreepExtra, target: StructureController): boolean {
+  isCompleteWhenTargetValid(creep: Creep, target: StructureController): boolean {
     return this.mode === 'maintain' && target.progress >= this.ExpectedFinalProgress(target);
   }
 
-  protected override handleOutcomeExtra(creep: CreepExtra, results: TaskActionResult | null): TaskActionResult | null {
+  protected override handleOutcomeExtra(creep: Creep, results: TaskActionResult | null): TaskActionResult | null {
     if (results?.result === ERR_NOT_ENOUGH_RESOURCES) this.isCompleteFlag = true;
     if (results?.result === ERR_NOT_OWNER) this.isCompleteFlag = true;
     if (results?.result === ERR_INVALID_TARGET) this.isCompleteFlag = true;

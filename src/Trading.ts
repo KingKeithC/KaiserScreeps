@@ -1,5 +1,4 @@
 import { Colony } from 'Colony';
-import { RoomExtra } from 'RoomExtra';
 import { Sorts } from 'utils/Collections';
 import { Logger } from 'utils/Logger';
 
@@ -126,7 +125,7 @@ export class TradingSystem {
   }
 
   private tradeLockout: { [terminalId: string]: number } = {};
-  ExecuteBestDeal(room: RoomExtra, terminal: StructureTerminal): void {
+  ExecuteBestDeal(room: Room, terminal: StructureTerminal): void {
     if (terminal.cooldown) return;
     if (this.tradeLockout[terminal.id] && Game.time < this.tradeLockout[terminal.id]) return;
 
@@ -154,7 +153,7 @@ export class TradingSystem {
     }
   }
 
-  OncePerRoom(room: RoomExtra) {
+  OncePerRoom(room: Room) {
     if (room.terminal === undefined) return;
     Memory.terminals[room.terminal.id] ??= this.InitializeTerminal(room.terminal);
     this.RefreshWatchedOrders(room.terminal);

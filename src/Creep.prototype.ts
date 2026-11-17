@@ -1,6 +1,17 @@
-import { Filters } from 'utils/Collections';
+import type { Colony } from 'Colony';
+import { Colours } from 'Data';
+import { Miner } from 'roles/Miner';
+import type { CreepRole } from 'roles/Role';
+import { Mine, Transfer } from 'tasks';
+import { CreepTask, DeserializeTask } from 'tasks/types';
+import { DeserializeRoomPosition, Filters, OK_MOVE_DONE, SerializeRoomPosition, Sorts } from 'utils/Collections';
+import { FromEdgeIntoRoom as DirectionIntoRoomFromEdge, EdgeStoodOn } from 'utils/CreepUtils';
+import { Logger } from 'utils/Logger';
+
+declare const global: { Colony: Colony };
 
 const nearbyCacheKey = Symbol('nearbyCache');
+const creepStateKey = Symbol('creepState');
 
 interface NearbyCache {
   tick: number;
@@ -8,6 +19,25 @@ interface NearbyCache {
   droppedResources?: Resource[];
   tombstones?: Tombstone[];
   spawnsOrExtensions?: (StructureSpawn | StructureExtension)[];
+  linkReceivers?: StructureLink[];
+  linkSenders?: StructureLink[];
+  towers?: StructureTower[];
+}
+
+// Per-tick scratch state; game objects are rebuilt each tick, so this never outlives one.
+interface CreepState {
+  tick: number;
+  log?: Logger<Creep>;
+  currentTask?: CreepTask | null;
+  assignedRoom?: Room;
+  movedBetweenTicks: boolean;
+  movedBetweenRooms: boolean;
+  actedThisTick: boolean;
+  jobsAvailable: boolean;
+  blockMovement: boolean;
+  tasksAttempted: number;
+  // Tasks that finished this tick; reselecting one would repeat the same attempt.
+  completedTasks: string[];
 }
 
 function nearbyCache(creep: Creep): NearbyCache {
@@ -16,19 +46,105 @@ function nearbyCache(creep: Creep): NearbyCache {
   return cachedCreep[nearbyCacheKey];
 }
 
+function creepState(creep: Creep): CreepState {
+  const cachedCreep = creep as Creep & { [creepStateKey]?: CreepState };
+  if (cachedCreep[creepStateKey]?.tick !== Game.time)
+    cachedCreep[creepStateKey] = {
+      tick: Game.time,
+      movedBetweenTicks: false,
+      movedBetweenRooms: false,
+      actedThisTick: false,
+      jobsAvailable: true,
+      blockMovement: false,
+      tasksAttempted: 0,
+      completedTasks: [],
+    };
+  return cachedCreep[creepStateKey];
+}
+
 declare global {
   interface Creep {
+    readonly colony: Colony;
+    readonly log: Logger<Creep>;
+    readonly role: CreepRole;
+    currentTask: CreepTask | null;
     readonly NearbyContainers: StructureContainer[];
     readonly NearbyDroppedResources: Resource[];
     readonly NearbyTombstones: Tombstone[];
     readonly NearbySpawnsOrExtensions: (StructureSpawn | StructureExtension)[];
+    readonly NearbyLinkReceivers: StructureLink[];
+    readonly NearbyLinkSenders: StructureLink[];
+    readonly NearbyTowers: StructureTower[];
+    readonly AssignedRoom: Room;
+    readonly IsCarrying: boolean;
+    readonly HasEnergy: boolean;
+    readonly HasNonEnergy: boolean;
+    readonly IsEmpty: boolean;
+    readonly IsFull: boolean;
     LifetimeIdle: number;
     LifetimeStuck: number;
     IntendedToMove: boolean;
+    BlockMovement: boolean;
+    LastPos: RoomPosition;
+    finishCurrentTask(): void;
+    // `store` is the start-of-tick snapshot; these apply the transfers already registered this tick.
+    UsedCapacity(resourceType?: ResourceConstant): number;
+    FreeCapacity(resourceType?: ResourceConstant): number;
+    IsAMiningMiner(): boolean;
+    IsInAssignedMiningPosition(): boolean;
+    StartOfTick(): void;
+    EndOfTick(): void;
+    OnLastTickOfLife(): void;
+    // Returns OK_MOVE_DONE when in range; otherwise returns the moveTo result.
+    MoveCreep(target: RoomPosition | { pos: RoomPosition }, opts?: MoveToOpts): ScreepsReturnCode | typeof OK_MOVE_DONE;
+    DoTasks(maxAttempts?: number): void;
+    MoveIntoRoomIfOnEdge(): void;
   }
 }
 
+const MAX_STUCK_TICKS = 2;
+const MAX_AVOID_TICKS = 4;
+
 Object.defineProperties(Creep.prototype, {
+  colony: {
+    configurable: true,
+    get(): Colony {
+      return global.Colony;
+    },
+  },
+  log: {
+    configurable: true,
+    get(this: Creep): Logger<Creep> {
+      const state = creepState(this);
+      return (state.log ??= new Logger(this, { formatArgs: { '<creep>': this } }));
+    },
+  },
+  role: {
+    configurable: true,
+    get(this: Creep): CreepRole {
+      // It's a game breaking error to have no role
+      if (!this.memory.role) throw new Error(`Creep ${this.name} has no role: ${this.memory.role}`);
+      return this.colony.GetRole(this.memory.role);
+    },
+  },
+  currentTask: {
+    configurable: true,
+    get(this: Creep): CreepTask | null {
+      const state = creepState(this);
+      if (state.currentTask) return state.currentTask;
+      try {
+        return (state.currentTask = DeserializeTask(this.memory.currentTask));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        this.log.crit('Failed to deserialize task; clearing it.', { errorMessage: message });
+        delete this.memory.currentTask;
+        return (state.currentTask = null);
+      }
+    },
+    set(this: Creep, value: CreepTask | null) {
+      this.memory.currentTask = creepState(this).currentTask = value;
+    },
+  },
   NearbyContainers: {
     configurable: true,
     get(this: Creep): StructureContainer[] {
@@ -57,6 +173,74 @@ Object.defineProperties(Creep.prototype, {
       }));
     },
   },
+  NearbyLinkReceivers: {
+    configurable: true,
+    get(this: Creep): StructureLink[] {
+      return (nearbyCache(this).linkReceivers ??= this.pos.findInRange(this.AssignedRoom.LinkReceivers, 1));
+    },
+  },
+  NearbyLinkSenders: {
+    configurable: true,
+    get(this: Creep): StructureLink[] {
+      return (nearbyCache(this).linkSenders ??= this.pos.findInRange(this.AssignedRoom.LinkSenders, 1));
+    },
+  },
+  NearbyTowers: {
+    configurable: true,
+    get(this: Creep): StructureTower[] {
+      return (nearbyCache(this).towers ??= this.pos.findInRange(this.AssignedRoom.Towers, 1));
+    },
+  },
+  AssignedRoom: {
+    configurable: true,
+    get(this: Creep): Room {
+      const state = creepState(this);
+      if (state.assignedRoom) return state.assignedRoom;
+
+      if (!this.memory.room) {
+        this.log.crit('Creep has no assigned room.');
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+        return null!;
+      }
+      const room = this.colony.MyRooms.find(r => r.name === this.memory.room);
+      if (!room) {
+        this.log.crit('Assigned room is not in the colony.', { assignedRoom: this.memory.room });
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+        return null!;
+      }
+      return (state.assignedRoom = room);
+    },
+  },
+  IsCarrying: {
+    configurable: true,
+    get(this: Creep): boolean {
+      return this.UsedCapacity() > 0;
+    },
+  },
+  HasEnergy: {
+    configurable: true,
+    get(this: Creep): boolean {
+      return this.UsedCapacity(RESOURCE_ENERGY) > 0;
+    },
+  },
+  HasNonEnergy: {
+    configurable: true,
+    get(this: Creep): boolean {
+      return this.UsedCapacity() > this.UsedCapacity(RESOURCE_ENERGY);
+    },
+  },
+  IsEmpty: {
+    configurable: true,
+    get(this: Creep): boolean {
+      return this.UsedCapacity() === 0;
+    },
+  },
+  IsFull: {
+    configurable: true,
+    get(this: Creep): boolean {
+      return this.FreeCapacity() === 0;
+    },
+  },
   LifetimeIdle: {
     configurable: true,
     get(this: Creep): number {
@@ -82,6 +266,306 @@ Object.defineProperties(Creep.prototype, {
       this.memory.intendedToMove = value;
     },
   },
+  BlockMovement: {
+    configurable: true,
+    get(this: Creep): boolean {
+      return creepState(this).blockMovement;
+    },
+    set(this: Creep, value: boolean) {
+      creepState(this).blockMovement = value;
+    },
+  },
+  LastPos: {
+    configurable: true,
+    get(this: Creep): RoomPosition {
+      if (this.memory.lastPos === undefined) {
+        this.memory.lastPos = SerializeRoomPosition(this.pos);
+        return this.pos;
+      }
+      return DeserializeRoomPosition(this.memory.lastPos);
+    },
+    set(this: Creep, value: RoomPosition) {
+      this.memory.lastPos = SerializeRoomPosition(value);
+    },
+  },
 });
+
+Creep.prototype.finishCurrentTask = function (this: Creep): void {
+  const task = this.currentTask;
+  if (!task) return;
+  task.isCompleteFlag = true;
+  this.currentTask = task;
+};
+
+Creep.prototype.UsedCapacity = function (this: Creep, resourceType?: ResourceConstant): number {
+  const ledger = this.colony.Logistics.ledger;
+  const room = this.pos.roomName;
+  const used = this.store.getUsedCapacity(resourceType) ?? 0;
+  return Math.max(0, used + ledger.Inflow(room, this.id, resourceType) - ledger.Outflow(room, this.id, resourceType));
+};
+
+Creep.prototype.FreeCapacity = function (this: Creep, resourceType?: ResourceConstant): number {
+  const ledger = this.colony.Logistics.ledger;
+  const room = this.pos.roomName;
+  const free = this.store.getFreeCapacity(resourceType) ?? 0;
+  return Math.max(0, free - ledger.Inflow(room, this.id) + ledger.Outflow(room, this.id));
+};
+
+Creep.prototype.IsAMiningMiner = function (this: Creep): boolean {
+  if (!(this.role instanceof Miner)) return false;
+  if (this.currentTask?.action !== Mine.action) return false;
+  return true;
+};
+
+Creep.prototype.IsInAssignedMiningPosition = function (this: Creep): boolean {
+  if (!this.IsAMiningMiner()) return false;
+
+  const miningTask = this.currentTask as Mine;
+  return miningTask.movementRange === 0 && SerializeRoomPosition(this.pos) === miningTask.miningPosition.pos;
+};
+
+Creep.prototype.OnLastTickOfLife = function (this: Creep): void {
+  this.log.info('Creep reached its final tick.', {
+    lifetimeIdle: this.LifetimeIdle,
+    lifetimeStuck: this.LifetimeStuck,
+  });
+  this.say('☠️☠️☠️', true);
+};
+
+Creep.prototype.StartOfTick = function (this: Creep): void {
+  if (this.spawning) return; // Ignore spawning creeps.
+  const state = creepState(this);
+
+  // Invoke callback if we just finished spawning
+  if (this.memory.spawning ?? false) {
+    this.memory.spawning = false;
+    this.log.info('Ready for service.');
+    if (this.role) this.role.OnSpawn(this);
+  } else if (this.ticksToLive === 1) this.OnLastTickOfLife();
+
+  // Update state based on last tick's expectations.
+  state.movedBetweenTicks = !this.LastPos.isEqualTo(this.pos);
+  if (state.movedBetweenTicks && this.room.name !== this.LastPos.roomName) state.movedBetweenRooms = true;
+  if (this.IntendedToMove && !state.movedBetweenTicks) this.memory.lifetimeStuck = this.LifetimeStuck + 1;
+
+  // Reset after using its value:
+  this.IntendedToMove = false;
+};
+
+function moveLong(creep: Creep, pos: RoomPosition, opts?: MoveToOpts): ScreepsReturnCode {
+  const accountForCreeps = false;
+  return creep.moveTo(pos, {
+    ...opts,
+    costCallback: (rn: string, cm: CostMatrix) => creep.colony.CostCallback(rn, cm, accountForCreeps),
+    visualizePathStyle: Memory.globalEnablePathVisuals ? { stroke: Colours.PATH_LONG, lineStyle: 'solid' } : undefined,
+    reusePath: 50,
+    plainCost: creep.AssignedRoom.PathfindingParams.WalkableCost,
+    swampCost: creep.AssignedRoom.PathfindingParams.SwampCost,
+    ignoreCreeps: !accountForCreeps,
+  });
+}
+
+function moveAvoidCreeps(creep: Creep, pos: RoomPosition, opts?: MoveToOpts): ScreepsReturnCode {
+  const accountForCreeps = true;
+  return creep.moveTo(pos, {
+    ...opts,
+    costCallback: (rn: string, cm: CostMatrix) => creep.colony.CostCallback(rn, cm, accountForCreeps),
+    visualizePathStyle: Memory.globalEnablePathVisuals
+      ? { stroke: Colours.PATH_STUCK, lineStyle: 'dotted' }
+      : undefined,
+    reusePath: 5,
+    plainCost: creep.AssignedRoom.PathfindingParams.WalkableCost,
+    swampCost: creep.AssignedRoom.PathfindingParams.SwampCost,
+    ignoreCreeps: !accountForCreeps,
+  });
+}
+
+Creep.prototype.MoveCreep = function (
+  this: Creep,
+  target: RoomPosition | { pos: RoomPosition },
+  opts?: MoveToOpts,
+): ScreepsReturnCode | typeof OK_MOVE_DONE {
+  const { movedBetweenTicks } = creepState(this);
+
+  // Init move trackers
+  this.memory.moveMode ??= 'long';
+  this.memory.stuckTicks ??= 0;
+  this.memory.successfulAvoidMoves ??= 0;
+
+  const targetPos = target instanceof RoomPosition ? target : target.pos;
+
+  // Target room may not be visible, so don't inspect anything more than what is in position object.
+
+  if (this.pos.roomName === targetPos.roomName && this.pos.getRangeTo(targetPos) <= (opts?.range ?? 1)) {
+    this.log.debug('MoveCreep: arrived.');
+    // Arrived / Base case
+    // Reset to clean, long move mode
+    this.memory.stuckTicks = 0;
+    this.memory.successfulAvoidMoves = 0;
+    this.memory.moveMode = 'long';
+    return OK_MOVE_DONE;
+  }
+
+  // Increment counters
+  if (this.memory.moveMode === 'avoidCreeps' && movedBetweenTicks) {
+    this.memory.successfulAvoidMoves = (this.memory.successfulAvoidMoves ?? 0) + 1;
+  } else if (this.memory.moveMode === 'long' && !movedBetweenTicks && this.fatigue === 0) {
+    this.memory.stuckTicks = (this.memory.stuckTicks ?? 0) + 1;
+  } else if (this.memory.stuckTicks && this.memory.moveMode === 'long' && movedBetweenTicks) {
+    this.memory.stuckTicks = 0;
+  }
+
+  // Switch move mode
+  if (this.memory.moveMode === 'long' && (this.memory.stuckTicks ?? 0) > MAX_STUCK_TICKS) {
+    this.memory.moveMode = 'avoidCreeps';
+    this.memory.stuckTicks = 0;
+    this.memory.successfulAvoidMoves = 0;
+  } else if (this.memory.moveMode === 'avoidCreeps' && (this.memory.successfulAvoidMoves ?? 0) >= MAX_AVOID_TICKS) {
+    this.memory.moveMode = 'long';
+    this.memory.stuckTicks = 0;
+    this.memory.successfulAvoidMoves = 0;
+  }
+
+  return this.memory.moveMode === 'long' ? moveLong(this, targetPos, opts) : moveAvoidCreeps(this, targetPos, opts);
+};
+
+Creep.prototype.EndOfTick = function (this: Creep): void {
+  const state = creepState(this);
+  this.LastPos = this.pos;
+
+  // If we have the ability to heal and are injured or have injured allies nearby, do healing.
+  if (this.getActiveBodyparts(HEAL) > 0) {
+    // Heal nearby injured allies within a range of 3.
+    const nearby = this.pos.findInRange(FIND_MY_CREEPS, 3, { filter: Filters.Damaged });
+    if (nearby.length > 0) {
+      const mostDamaged = nearby.sort(Sorts.StructureHitsRatioDesc).pop();
+      if (mostDamaged) if (this.heal(mostDamaged) === OK) state.actedThisTick = true;
+    }
+
+    // If allies are ok and we haven't acted yet and are injured, heal ourselves.
+    if (!state.actedThisTick && this.hits < this.hitsMax) {
+      if (this.heal(this) === OK) state.actedThisTick = true;
+    }
+  }
+
+  // If we didn't move and didn't act, and aren't tired, increment the idle counter
+  if (!(this.fatigue > 0 || this.spawning || state.movedBetweenRooms || state.movedBetweenTicks || state.actedThisTick))
+    this.memory.lifetimeIdle = this.LifetimeIdle + 1;
+};
+
+function changeTask(creep: Creep, newTask = creep.role.SelectNextTask(creep)): CreepTask | null {
+  const state = creepState(creep);
+  if (newTask !== null && state.completedTasks.includes(newTask.toString())) {
+    state.jobsAvailable = false;
+    return null;
+  }
+
+  const oldTask = creep.currentTask;
+  creep.currentTask = newTask;
+
+  // Log the transition as long as it's not None -> None.
+  if (!newTask && oldTask) creep.log.info('Task unassigned.', { oldTask });
+  else if (newTask && !oldTask) creep.log.info('Task assigned.', { newTask });
+  else if (oldTask?.action === Transfer.action && newTask?.action === Transfer.action) {
+    // If both old and new tasks are Transfer actions, ignore logging the transition
+  } else if (oldTask && newTask) creep.log.info('Task reassigned.', { oldTask, newTask });
+
+  if (newTask)
+    // If the transition ended with a new task, speak its action
+    creep.say(newTask.action);
+  else
+    // If the transition was to nothing, set no jobs available
+    // flag to prevent further task selecting
+    state.jobsAvailable = false;
+
+  return newTask;
+}
+
+function canStillAct(creep: Creep, maxAttempts: number): boolean {
+  const state = creepState(creep);
+
+  // Don't act if we know we won't find a new job
+  if (!state.jobsAvailable) return false;
+
+  // Don't act if we already enqueued a move
+  if (creep.IntendedToMove) return false;
+
+  // Don't act if we are running low on CPU,
+  // So long as we've acted at least once
+  if (state.tasksAttempted > 0) {
+    if (Game.cpu.getUsed() > Game.cpu.tickLimit * creep.colony.CpuSkipRatio) {
+      creep.log.warn('CPU Used too high, skipping further actions.', {
+        bucket: Game.cpu.bucket,
+        used: Game.cpu.getUsed(),
+        tickLimit: Game.cpu.tickLimit,
+        tasksAttempted: state.tasksAttempted,
+      });
+      return false;
+    }
+  }
+
+  // If we have done less than the limit of tasks, then we're ok to keep trying
+  return state.tasksAttempted <= maxAttempts;
+}
+
+function doTask(creep: Creep, currentTask: CreepTask | null): CreepTask | null {
+  const state = creepState(creep);
+
+  // Select new Task if no current one, or it's complete
+  const task = currentTask === null || currentTask.isCompleteFlag ? changeTask(creep) : currentTask;
+
+  // Early return for no task found
+  if (task === null) {
+    creep.say('🤷');
+    return null;
+  }
+
+  const outcome = task.handleOutcome(creep, task.act(creep));
+  state.tasksAttempted++;
+
+  // Handle error / movement
+
+  if (
+    outcome === null ||
+    outcome === undefined ||
+    outcome.result === ERR_NOT_ENOUGH_ENERGY ||
+    outcome.result === ERR_NOT_ENOUGH_RESOURCES
+  ) {
+    // Noop
+  } else if (task.isCompleteFlag || outcome.result === OK) {
+    // Update non-idle flag since we acted successfully
+    state.actedThisTick = true;
+  } else if (outcome.result === ERR_NOT_IN_RANGE && !state.blockMovement) {
+    // We have to move
+    const moveResult = creep.MoveCreep(outcome.target.pos, { range: outcome.range });
+    if (moveResult === OK_MOVE_DONE) task.isCompleteFlag = true;
+    else if (moveResult === OK) creep.IntendedToMove = true;
+    else if (moveResult === ERR_NO_PATH)
+      // If pathfinding failed, cancel the task
+      task.isCompleteFlag = true;
+    else if (moveResult !== ERR_TIRED)
+      // Log unhandled move result
+      creep.log.debug('DoTask follow-up move unhandled.', { moveResult, task, outcome, thisPos: creep.pos });
+  } else {
+    creep.log.debug('DoTask result was not ok and not a move.', { task, thisPos: creep.pos, outcome });
+    task.isCompleteFlag = true;
+  }
+
+  if (task.isCompleteFlag) state.completedTasks.push(task.toString());
+  return task;
+}
+
+Creep.prototype.DoTasks = function (this: Creep, maxAttempts = 5): void {
+  for (let i = 0; i < maxAttempts; i++) {
+    if (!canStillAct(this, maxAttempts)) return;
+    this.currentTask = doTask(this, this.currentTask);
+  }
+};
+
+Creep.prototype.MoveIntoRoomIfOnEdge = function (this: Creep): void {
+  const awayFromEdge = DirectionIntoRoomFromEdge(EdgeStoodOn(this.pos));
+  if (!awayFromEdge) return;
+  if (this.move(awayFromEdge) === OK) this.IntendedToMove = true;
+};
 
 export {};

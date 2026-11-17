@@ -1,5 +1,3 @@
-import { CreepExtra } from 'CreepExtra';
-import type { RoomExtra } from 'RoomExtra';
 import { RegisterTask } from 'tasks/types';
 import { ResourceContainerUsedRatio, RoomPositionString, Sorts } from 'utils/Collections';
 import { PickByLocation } from 'utils/CreepUtils';
@@ -61,7 +59,7 @@ function makeLeg(target: ResourceContainer, [resourceType, quantity]: TransferEn
 }
 
 // Units this leg can still move this tick; 0 when it is finished or blocked by intents already registered.
-function plannedAmount(leg: TransferLeg, creep: CreepExtra, target: ResourceContainer, ledger: Ledger): number {
+function plannedAmount(leg: TransferLeg, creep: Creep, target: ResourceContainer, ledger: Ledger): number {
   const remaining = Math.abs(leg.quantity) - leg.moved;
   if (remaining <= 0) return 0;
 
@@ -80,16 +78,11 @@ function plannedAmount(leg: TransferLeg, creep: CreepExtra, target: ResourceCont
 }
 
 // Taking from a creep spends that creep's transfer slot, not ours.
-function actorIdOf(creep: CreepExtra, target: ResourceContainer, leg: TransferLeg): StoreId {
+function actorIdOf(creep: Creep, target: ResourceContainer, leg: TransferLeg): StoreId {
   return (leg.quantity < 0 && target instanceof Creep ? target : creep).id;
 }
 
-function performIntent(
-  creep: CreepExtra,
-  target: ResourceContainer,
-  leg: TransferLeg,
-  amount: number,
-): ScreepsReturnCode {
+function performIntent(creep: Creep, target: ResourceContainer, leg: TransferLeg, amount: number): ScreepsReturnCode {
   if (leg.quantity > 0) return creep.transfer(target as Structure | Creep, leg.resourceType, amount);
   if (target instanceof Creep) return target.transfer(creep, leg.resourceType, amount);
   if (target instanceof Resource) return creep.pickup(target);
@@ -130,7 +123,7 @@ export class Transfer extends TargetTask<ResourceContainer> {
 
   /** Withdraw energy from storage, but only while it holds more than the room's wartime buffer. */
   public static fromStorage(
-    roomOrCreep: RoomExtra | CreepExtra,
+    roomOrCreep: Room | Creep,
     minBuffer: number,
     resourceType: ResourceConstant = RESOURCE_ENERGY,
   ): Transfer | null {
@@ -148,7 +141,7 @@ export class Transfer extends TargetTask<ResourceContainer> {
   }
 
   /** Deposit one carried resource type into storage. */
-  public static stash(creep: CreepExtra, storage?: StructureStorage): Transfer | null {
+  public static stash(creep: Creep, storage?: StructureStorage): Transfer | null {
     if (!storage) storage = creep.AssignedRoom.storage;
     if (!storage || storage.store.getFreeCapacity() === 0) return null;
     for (const resourceType in creep.store)
@@ -159,7 +152,7 @@ export class Transfer extends TargetTask<ResourceContainer> {
 
   /** Collect requested resource types from a specific source. */
   public static collect(
-    creep: CreepExtra,
+    creep: Creep,
     source: ResourceContainer,
     resources: ResourceConstant[] = RESOURCES_ALL,
   ): Transfer | null {
@@ -189,7 +182,7 @@ export class Transfer extends TargetTask<ResourceContainer> {
    * Both pick by location: current room, assigned room, its claims, then anywhere else.
    */
   public static supply(
-    creep: CreepExtra,
+    creep: Creep,
     candidatesOrRequest: (Creep | AnyStoreStructure)[] | CollectRequest,
   ): Transfer | null {
     if (!Array.isArray(candidatesOrRequest)) {
@@ -246,7 +239,7 @@ export class Transfer extends TargetTask<ResourceContainer> {
 
   // `direction` is 1 to deposit into the chosen target and -1 to take from it; takes reserve the creep's room.
   private static pick<T extends ResourceContainer>(
-    creep: CreepExtra,
+    creep: Creep,
     resourceType: ResourceConstant,
     direction: 1 | -1,
     candidates: T[],
@@ -263,7 +256,7 @@ export class Transfer extends TargetTask<ResourceContainer> {
     return this.legs.some(leg => leg.quantity < 0);
   }
 
-  private nextMove(creep: CreepExtra, target: ResourceContainer): { leg: TransferLeg; amount: number } | undefined {
+  private nextMove(creep: Creep, target: ResourceContainer): { leg: TransferLeg; amount: number } | undefined {
     const ledger = creep.colony.Logistics.ledger;
     for (const leg of this.legs) {
       const amount = plannedAmount(leg, creep, target, ledger);
@@ -272,13 +265,13 @@ export class Transfer extends TargetTask<ResourceContainer> {
     return undefined;
   }
 
-  protected isIntentBlocked(creep: CreepExtra, target: ResourceContainer): boolean {
+  protected isIntentBlocked(creep: Creep, target: ResourceContainer): boolean {
     const next = this.nextMove(creep, target);
     if (!next) return true;
     return creep.colony.Logistics.ledger.HasActed(creep.pos.roomName, actorIdOf(creep, target, next.leg));
   }
 
-  protected registerIntent(creep: CreepExtra, target: ResourceContainer): ScreepsReturnCode {
+  protected registerIntent(creep: Creep, target: ResourceContainer): ScreepsReturnCode {
     const next = this.nextMove(creep, target);
     if (!next) return ERR_NOT_ENOUGH_RESOURCES; // Only reachable if the plan changed since isIntentBlocked.
 
@@ -309,7 +302,7 @@ export class Transfer extends TargetTask<ResourceContainer> {
     return this.legs.some(leg => Math.abs(leg.quantity) > leg.moved);
   }
 
-  public isCompleteWhenTargetValid(creep: CreepExtra, target: ResourceContainer): boolean {
+  public isCompleteWhenTargetValid(creep: Creep, target: ResourceContainer): boolean {
     return this.nextMove(creep, target) === undefined;
   }
 

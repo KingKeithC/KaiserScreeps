@@ -1,19 +1,18 @@
-import { RoomExtra } from 'RoomExtra';
 import { GetValueByName } from 'utils/Collections';
 import { CreepRoleBase } from './Role';
 
 export abstract class DynamicQuotaRole extends CreepRoleBase {
-  private currentRoomQuotas: { [roomName: RoomExtra['name']]: number } = {};
-  private roomQuotaChangeCheckTimes: { [roomName: RoomExtra['name']]: number } = {};
+  private currentRoomQuotas: { [roomName: Room['name']]: number } = {};
+  private roomQuotaChangeCheckTimes: { [roomName: Room['name']]: number } = {};
   protected RoleQuotaChangeFrequency = 500;
 
-  abstract GetQuotaChange(room: RoomExtra): number;
+  abstract GetQuotaChange(room: Room): number;
 
-  GetMaxQuota(room: RoomExtra): number {
+  GetMaxQuota(room: Room): number {
     return this.GetMinQuota(room);
   }
 
-  private CurrentQuota(room: RoomExtra): number {
+  private CurrentQuota(room: Room): number {
     const current = GetValueByName(this.currentRoomQuotas, room, () => this.GetRoomCreepsInRole(room).length);
     return (
       this.QuotaOverride(room, current) ?? Math.min(this.GetMaxQuota(room), Math.max(this.GetMinQuota(room), current))
@@ -21,7 +20,7 @@ export abstract class DynamicQuotaRole extends CreepRoleBase {
   }
 
   protected ChangeQuota(
-    room: RoomExtra,
+    room: Room,
     quotaDelta: number | ((curr: number) => number),
     updateCheckTime = true,
     current = this.CurrentQuota(room),
@@ -61,11 +60,11 @@ export abstract class DynamicQuotaRole extends CreepRoleBase {
     return (this.currentRoomQuotas[room.name] = newQuota);
   }
 
-  protected TimeSinceQuotaUpdate(room: RoomExtra): number {
+  protected TimeSinceQuotaUpdate(room: Room): number {
     return Game.time - GetValueByName(this.roomQuotaChangeCheckTimes, room, () => Game.time);
   }
 
-  override GetRoomQuota(room: RoomExtra, current = this.CurrentQuota(room)): number {
+  override GetRoomQuota(room: Room, current = this.CurrentQuota(room)): number {
     if (this.TimeSinceQuotaUpdate(room) > this.RoleQuotaChangeFrequency)
       return this.ChangeQuota(room, this.GetQuotaChange(room), true, current);
     return current;

@@ -1,5 +1,3 @@
-import { CreepExtra } from 'CreepExtra';
-import type { RoomExtra } from 'RoomExtra';
 import { RegisterTask } from 'tasks/types';
 import { DeserializeRoomPosition, RoomPositionString, Sorts } from 'utils/Collections';
 import { Logger } from 'utils/Logger';
@@ -17,7 +15,7 @@ export class Mine extends PreferredPositionTask<Source | StructureExtractor> {
   protected static override readonly requiredBodyPart = WORK;
 
   /** A mining spot for an idle miner: an unassigned source first, otherwise any unfilled position. */
-  public static forMiner(room: RoomExtra, excluding?: CreepExtra): Mine | null {
+  public static forMiner(room: Room, excluding?: Creep): Mine | null {
     const available = room.AvailableMiningSources(excluding).sort(Sorts.MiningPositionPriorityAsc);
     if (available.length > 0) {
       const pos = available[0];
@@ -34,7 +32,7 @@ export class Mine extends PreferredPositionTask<Source | StructureExtractor> {
   }
 
   /** Any unfilled mining position, for creeps with spare capacity. */
-  public static anyUnfilled(room: RoomExtra, candidates = room.UnfilledMiningPositions()): Mine | null {
+  public static anyUnfilled(room: Room, candidates = room.UnfilledMiningPositions()): Mine | null {
     return Mine.firstResolved([...candidates].sort(Sorts.MiningPositionPriorityAsc));
   }
 
@@ -70,12 +68,12 @@ export class Mine extends PreferredPositionTask<Source | StructureExtractor> {
   }
 
   // Miners harvest only from their assigned tile, so they must be on it, not just in range.
-  protected override isInActionRange(creep: CreepExtra, source: Source | StructureExtractor): boolean {
+  protected override isInActionRange(creep: Creep, source: Source | StructureExtractor): boolean {
     if (creep.role?.groupName === 'Miners' && !creep.IsInAssignedMiningPosition()) return false;
     return super.isInActionRange(creep, source);
   }
 
-  protected isIntentBlocked(creep: CreepExtra, source: Source | StructureExtractor): boolean {
+  protected isIntentBlocked(creep: Creep, source: Source | StructureExtractor): boolean {
     // For energy sources, block if the creep is full or the source is empty,
     // unless the creep is a Miner.
     if (creep.role?.groupName !== 'Miners') {
@@ -93,7 +91,7 @@ export class Mine extends PreferredPositionTask<Source | StructureExtractor> {
     return false;
   }
 
-  protected registerIntent(creep: CreepExtra, source: Source | StructureExtractor): ScreepsReturnCode {
+  protected registerIntent(creep: Creep, source: Source | StructureExtractor): ScreepsReturnCode {
     const harvestable = source instanceof Source ? source : Mine.mineralAt(source);
     if (harvestable === undefined) return ERR_INVALID_TARGET;
     const result = creep.harvest(harvestable);
@@ -104,13 +102,13 @@ export class Mine extends PreferredPositionTask<Source | StructureExtractor> {
     return extractor.pos.lookFor(LOOK_MINERALS)[0];
   }
 
-  public isCreepAbleToContinue(creep: CreepExtra): boolean {
+  public isCreepAbleToContinue(creep: Creep): boolean {
     return creep.AssignedRoom.WorkableClaimedMiningPositions.some(amp =>
       amp[1].some(mp => isEqualTo(mp, this.miningPosition)),
     );
   }
 
-  public isCompleteWhenTargetValid(creep: CreepExtra, source: Source | StructureExtractor): boolean {
+  public isCompleteWhenTargetValid(creep: Creep, source: Source | StructureExtractor): boolean {
     const mineral: Mineral | undefined = source.pos.lookFor(LOOK_MINERALS)[0];
     if (!mineral && source instanceof StructureExtractor) {
       this.isCompleteFlag = true;

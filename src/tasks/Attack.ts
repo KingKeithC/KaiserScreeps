@@ -1,4 +1,3 @@
-import type { CreepExtra } from 'CreepExtra';
 import { CreepTask, RegisterTask } from 'tasks/types';
 import { TargetTask } from './TargetTask';
 
@@ -16,7 +15,7 @@ export class Attack extends TargetTask<Creep> implements CreepTask {
     super(creep, 1);
   }
 
-  protected registerIntent(creep: CreepExtra, target: NonNullable<Creep>): ScreepsReturnCode {
+  protected registerIntent(creep: Creep, target: NonNullable<Creep>): ScreepsReturnCode {
     return creep.attack(target);
   }
 

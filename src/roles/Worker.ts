@@ -1,7 +1,5 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
-import { CreepExtra } from 'CreepExtra';
 import { some } from 'lodash';
-import { RoomExtra } from 'RoomExtra';
 import { Build, Mine, Repair, Transfer, UpgradeController } from 'tasks';
 import { CreepTask } from 'tasks/types';
 import { MakeBody } from 'utils/Collections';
@@ -19,7 +17,7 @@ export class Worker extends CreepRoleBase implements CreepRole {
     MakeBody([WORK, 2], [CARRY, 4], [MOVE, 3]), // 550, RCL 3
   ];
 
-  GetNewCreepBody(room: RoomExtra): BodyPartConstant[] {
+  GetNewCreepBody(room: Room): BodyPartConstant[] {
     return this.GetFirstAvailableBodyWithZygote(
       this.PossibleBodies,
       room,
@@ -28,21 +26,21 @@ export class Worker extends CreepRoleBase implements CreepRole {
     );
   }
 
-  TickCreep(creep: CreepExtra): void {
+  TickCreep(creep: Creep): void {
     this.AmbientWorkerTransfers(creep);
   }
 
-  GetMinQuota(room: RoomExtra) {
+  GetMinQuota(room: Room) {
     return room.WorkableClaimedSources.length;
   }
 
-  IsSpawnNeeded(room: RoomExtra) {
+  IsSpawnNeeded(room: Room) {
     return true;
   }
 
   override RetireEnabled = true;
 
-  SelectNextTask(creep: CreepExtra): CreepTask | null {
+  SelectNextTask(creep: Creep): CreepTask | null {
     const haulerCount = creep.AssignedRoom.GetAssignedCreepsOfRole('Hauler').length;
 
     const store = this.SelectStorageTask(creep);

@@ -1,4 +1,3 @@
-import { CreepExtra } from 'CreepExtra';
 import { Move } from 'tasks';
 import { CreepTask } from 'tasks/types';
 import { Filters, MakeBody } from 'utils/Collections';
@@ -26,11 +25,11 @@ export class Scout extends CreepRoleBase implements CreepRole {
     return false;
   }
 
-  OnSpawn(creep: CreepExtra): void {
+  OnSpawn(creep: Creep): void {
     creep.notifyWhenAttacked(false);
   }
 
-  TickCreep(creep: CreepExtra): void {
+  TickCreep(creep: Creep): void {
     if (Filters.Damaged(creep))
       this.log.warn("I'm being attacked.", {
         '<creep>': creep,
@@ -42,13 +41,13 @@ export class Scout extends CreepRoleBase implements CreepRole {
     RefreshRoomSnapshot(this.colony.ScoutInterval, creep.room, creep.memory.room);
   }
 
-  SelectNextTask(creep: CreepExtra): CreepTask | null {
+  SelectNextTask(creep: Creep): CreepTask | null {
     const newRoom = this.FindNearbyRandomRoom(creep);
     if (newRoom) return new Move(new RoomPosition(25, 25, newRoom), 40);
     return null;
   }
 
-  FindNearbyRandomRoom(creep: CreepExtra): string | null {
+  FindNearbyRandomRoom(creep: Creep): string | null {
     for (let attempts = 0; attempts < this.MaxSearchAttempts; attempts++) {
       const roomIsNorth = creep.room.name.includes('N');
       const [hRange, roomMapYStr] = creep.room.name.split(roomIsNorth ? 'N' : 'S');

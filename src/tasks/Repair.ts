@@ -1,4 +1,3 @@
-import { CreepExtra } from 'CreepExtra';
 import { RegisterTask } from 'tasks/types';
 import { Sorts } from 'utils/Collections';
 import { PickByLocation } from 'utils/CreepUtils';
@@ -16,7 +15,7 @@ export class Repair extends TargetTask<AnyStructure> {
    * The closest structure in `group` that has fewer than `maxWorkers` repairers already assigned.
    */
   public static nearestInGroup(
-    creep: CreepExtra,
+    creep: Creep,
     group: RepairPrioritySelection,
     inProgress: Repair[] = [...creep.AssignedRoom.AssignedTasks(Repair, creep)],
   ): Repair | null {
@@ -40,7 +39,7 @@ export class Repair extends TargetTask<AnyStructure> {
     return `%${((target.hits / target.hitsMax) * 100).toFixed(2)}`;
   }
 
-  protected registerIntent(creep: CreepExtra, target: NonNullable<AnyStructure>): ScreepsReturnCode {
+  protected registerIntent(creep: Creep, target: NonNullable<AnyStructure>): ScreepsReturnCode {
     return creep.repair(target);
   }
 
@@ -48,11 +47,11 @@ export class Repair extends TargetTask<AnyStructure> {
     return false;
   }
 
-  public isCreepAbleToContinue(creep: CreepExtra): boolean {
+  public isCreepAbleToContinue(creep: Creep): boolean {
     return creep.HasEnergy;
   }
 
-  public isCompleteWhenTargetValid(creep: CreepExtra, target: NonNullable<AnyStructure>): boolean {
+  public isCompleteWhenTargetValid(creep: Creep, target: NonNullable<AnyStructure>): boolean {
     return target.hits >= target.hitsMax;
   }
 }

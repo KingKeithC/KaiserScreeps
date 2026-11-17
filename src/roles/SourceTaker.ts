@@ -1,9 +1,7 @@
 /* eslint-disable max-classes-per-file */
 import { Colony } from 'Colony';
-import { CreepExtra } from 'CreepExtra';
 // eslint-disable-next-line id-blacklist
 import { any, some, sum } from 'lodash';
-import { RoomExtra } from 'RoomExtra';
 import { Dismantle, Move, Transfer } from 'tasks';
 import { CreepTask } from 'tasks/types';
 import {
@@ -44,11 +42,11 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
     return this.SourceKeeperFlag !== undefined;
   }
 
-  BodyTypeOf(creep: CreepExtra): keyof typeof this.BodyQuotas {
+  BodyTypeOf(creep: Creep): keyof typeof this.BodyQuotas {
     return creep.getActiveBodyparts(HEAL) > 0 ? 'Tanks' : 'Siegers';
   }
 
-  GetNewCreepBody(room: RoomExtra): BodyPartConstant[] {
+  GetNewCreepBody(room: Room): BodyPartConstant[] {
     const aliveBodies: { [key: string]: number } = {};
     for (const c of this.GetGlobalCreepsInRole()) {
       const bodyType = this.BodyTypeOf(c);
@@ -70,7 +68,7 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
     return this.BodyQuotas.Tanks.Body;
   }
 
-  override OnSpawn(creep: CreepExtra): void {
+  override OnSpawn(creep: Creep): void {
     creep.notifyWhenAttacked(false);
   }
 
@@ -119,7 +117,7 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
     }
   }
 
-  override RoomTickEnd(room: RoomExtra): void {
+  override RoomTickEnd(room: Room): void {
     if (!room.EnableVisuals) return;
     if (!this.RallyPoints) return;
     for (const [idx, rallyPoint] of this.RallyPoints.entries()) {
@@ -155,7 +153,7 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
   }
 
   Rallying = true;
-  SelectNextTask(creep: CreepExtra): CreepTask | null {
+  SelectNextTask(creep: Creep): CreepTask | null {
     if (!this.SourceKeeperFlag) return null;
     if (!this.DirectionToAttack) return null;
     if (this.Rallying) return this.RallyTask(creep);
@@ -167,13 +165,13 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
   // Return a Move in the attack direction (should be towards the exit tile)
   // This should clamp to the room boundaries, and result in a move to the exit tile
   // so long as we are 10 tiles away from the exit in the attack direction
-  ChargeIntoRoom(creep: CreepExtra, direction: DirectionConstant, maxDist = 10): CreepTask | null {
+  ChargeIntoRoom(creep: Creep, direction: DirectionConstant, maxDist = 10): CreepTask | null {
     const exitTile = AddDirectionToPosition(creep.pos, direction, maxDist);
     if (!exitTile) return null;
     return new Move(exitTile, 0);
   }
 
-  AttackRoomTask(creep: CreepExtra): CreepTask | null {
+  AttackRoomTask(creep: Creep): CreepTask | null {
     if (!this.SourceKeeperFlag) return null;
 
     const bodyType = this.BodyTypeOf(creep);
@@ -190,7 +188,7 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
     return new Move(this.SourceKeeperFlag.pos, 2);
   }
 
-  RallyTask(creep: CreepExtra): CreepTask | null {
+  RallyTask(creep: Creep): CreepTask | null {
     if (!this.RallyPoints || this.RallyPoints.length === 0) return null;
     const otherCreepPositions = new Set(
       this.GetGlobalCreepsInRole()
@@ -211,7 +209,7 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
     return new Move(rallyPoint, 0);
   }
 
-  TickCreep(creep: CreepExtra): void {
+  TickCreep(creep: Creep): void {
     this.AttackOrHeal(creep);
 
     if (

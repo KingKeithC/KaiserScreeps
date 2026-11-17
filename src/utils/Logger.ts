@@ -1,5 +1,4 @@
 /* eslint-disable no-underscore-dangle */
-import { CreepExtra } from 'CreepExtra';
 import { CreepRole } from 'roles/Role';
 
 declare global {
@@ -20,7 +19,7 @@ export enum LogLevel {
 
 type FormatProperty =
   '<time>' | '<wrapped>' | '<level>' | '<msg>' | '<room>' | '<role>' | '<creep>' | '<creep>' | '<rate>' | string;
-type Loggable = string | object | number | boolean | CreepExtra | Room | null | CreepRole | { toString(): string };
+type Loggable = string | object | number | boolean | Creep | Room | null | CreepRole | { toString(): string };
 type LogArg = Partial<Record<FormatProperty, Loggable>>;
 
 export interface LoggerOptions {
@@ -119,11 +118,11 @@ export class Logger<T extends Loggable> {
 
     // If we have a creep but not a room, get the room from the creep
     if (typeof formatArgs.get('<creep>') === 'object' && formatArgs.get('<room>') === '')
-      formatArgs.set('<room>', (formatArgs.get('<creep>') as CreepExtra).AssignedRoom);
+      formatArgs.set('<room>', (formatArgs.get('<creep>') as Creep).AssignedRoom);
 
     // If we have a creep but not a role, get the role from the creep
     if (typeof formatArgs.get('<creep>') === 'object' && formatArgs.get('<role>') === '')
-      formatArgs.set('<role>', (formatArgs.get('<creep>') as CreepExtra).role);
+      formatArgs.set('<role>', (formatArgs.get('<creep>') as Creep).role);
 
     const rate = formatArgs.get('<rate>') === '' ? 1 : (formatArgs.get('<rate>') as number);
     if (rate === 1 || Game.time % rate === 0)
@@ -137,13 +136,13 @@ export class Logger<T extends Loggable> {
       if (format.get(k) === '' || format.get(k) === undefined || format.get(k) === null) format.delete(k);
 
     // Replace objects with their string identifiers
-    if (typeof format.get('<creep>') === 'object') format.set('<creep>', (format.get('<creep>') as CreepExtra).name);
+    if (typeof format.get('<creep>') === 'object') format.set('<creep>', (format.get('<creep>') as Creep).name);
     if (typeof format.get('<role>') === 'object') format.set('<role>', (format.get('<role>') as CreepRole).roleName);
     if (typeof format.get('<room>') === 'object') format.set('<room>', (format.get('<room>') as Room).name);
 
     // !! Important - After this point, values inside formatArgs must be
     // primitive objects capable of being JSON.strinigified.
-    // Custom objects like CreepExtra and CreepRole will cause loops in the JSON serializer.
+    // Custom objects like Creep and CreepRole will cause loops in the JSON serializer.
 
     const cleanedFormatArgs: { [key: string]: Loggable } = {};
     for (const [k, v] of format.entries()) {

@@ -1,16 +1,15 @@
 import { countBy, Dictionary } from 'lodash';
-import type { CreepExtra } from 'CreepExtra';
 import { DeserializeRoomPosition, RoomPositionString } from './Collections';
 
 /** Closest target by path, ignoring creeps as obstacles so the search doesn't stall on traffic. */
-export function ClosestByPath<T extends _HasRoomPosition>(creep: CreepExtra, targets: T[]): T | null {
+export function ClosestByPath<T extends _HasRoomPosition>(creep: Creep, targets: T[]): T | null {
   return creep.pos.findClosestByPath(targets, {
     costCallback: (roomName: string, matrix: CostMatrix) => creep.colony.CostCallback(roomName, matrix, false),
   });
 }
 
 export function PickByLocation<T extends _HasRoomPosition>(
-  creep: CreepExtra,
+  creep: Creep,
   items: T[],
   rankRemote: (tier: T[]) => T | undefined,
 ): T | null {

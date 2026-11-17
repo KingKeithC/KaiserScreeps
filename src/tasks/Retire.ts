@@ -1,4 +1,3 @@
-import { CreepExtra } from 'CreepExtra';
 import { RegisterTask, TaskActionResult } from 'tasks/types';
 import { TargetTask } from './TargetTask';
 
@@ -19,7 +18,7 @@ export class Retire extends TargetTask<StructureSpawn> {
     return '';
   }
 
-  protected registerIntent(creep: CreepExtra, target: NonNullable<StructureSpawn>): ScreepsReturnCode {
+  protected registerIntent(creep: Creep, target: NonNullable<StructureSpawn>): ScreepsReturnCode {
     return target.recycleCreep(creep);
   }
 
@@ -35,7 +34,7 @@ export class Retire extends TargetTask<StructureSpawn> {
     return false;
   }
 
-  protected override handleOutcomeExtra(creep: CreepExtra, result: TaskActionResult | null): TaskActionResult | null {
+  protected override handleOutcomeExtra(creep: Creep, result: TaskActionResult | null): TaskActionResult | null {
     if (result?.result === OK) {
       // Gonna die at the end of this tick
       creep.OnLastTickOfLife();

@@ -1,4 +1,3 @@
-import { CreepExtra } from 'CreepExtra';
 import { RegisterTask } from 'tasks/types';
 import { TargetTask } from './TargetTask';
 
@@ -27,11 +26,11 @@ export class Claim extends TargetTask<StructureController> {
     return `%${((target.progress / target.progressTotal) * 100).toFixed(2)}`;
   }
 
-  public isCompleteWhenTargetValid(creep: CreepExtra, target: StructureController): boolean {
+  public isCompleteWhenTargetValid(creep: Creep, target: StructureController): boolean {
     return target.owner?.username === creep.owner.username;
   }
 
-  protected registerIntent(creep: CreepExtra, target: StructureController): number {
+  protected registerIntent(creep: Creep, target: StructureController): number {
     if (target.owner?.username !== undefined && target.owner?.username !== creep.owner.username)
       return creep.attackController(target);
     if (this.claim) return creep.claimController(target);

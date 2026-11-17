@@ -1,4 +1,3 @@
-import type { CreepExtra } from 'CreepExtra';
 export interface TaskClass<Task extends CreepTask = CreepTask> {
   readonly action: Task['action'];
   readonly prototype: Task;
@@ -35,8 +34,8 @@ export interface CreepTask {
   readonly action: string;
   isCompleteFlag: boolean;
   toString(): string;
-  act(creep: CreepExtra): TaskActionResult | null;
-  handleOutcome(creep: CreepExtra, outcome: TaskActionResult | null): TaskActionResult | null;
+  act(creep: Creep): TaskActionResult | null;
+  handleOutcome(creep: Creep, outcome: TaskActionResult | null): TaskActionResult | null;
 }
 
 export abstract class TaskBase {
