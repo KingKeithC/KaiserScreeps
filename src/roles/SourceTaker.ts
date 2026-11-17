@@ -2,7 +2,7 @@
 import { Colony } from 'Colony';
 import { CreepExtra } from 'CreepExtra';
 // eslint-disable-next-line id-blacklist
-import { any, sum } from 'lodash';
+import { any, some, sum } from 'lodash';
 import { RoomExtra } from 'RoomExtra';
 import { Dismantle, Move, Transfer } from 'tasks';
 import { CreepTask } from 'tasks/types';
@@ -100,7 +100,7 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
     // Line the creeps up along the exits inside our rally room
     // If there are more creeps than exit points, we will create
     // multiple rows of creeps along the exits
-    return Array.of(...this.MakeRallyPoints(rallyRoom, possibleExits, directionToInside));
+    return this.MakeRallyPoints(rallyRoom, possibleExits, directionToInside);
   }
 
   AttackDuration = 100;
@@ -129,23 +129,29 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
     }
   }
 
-  *MakeRallyPoints(
+  MakeRallyPoints(
     rallyRoom: Room,
     possibleExits: RoomPosition[],
     directionToInside: DirectionConstant,
-  ): IterableIterator<RoomPositionString> {
-    const rows = Math.ceil(this.GetGlobalQuota() / possibleExits.length);
-    let lastSlot: RoomPosition | undefined;
-    for (const yoff of Array.from({ length: rows }, (_, i) => i))
-      for (const exit of possibleExits) {
-        const potentialSlot = AddDirectionToPosition(exit, directionToInside, 1 + yoff);
-        if (!potentialSlot) continue;
-        if (!IsWalkable(potentialSlot.x, potentialSlot.y, rallyRoom)) continue;
-        if (lastSlot && !PositionsAreAdjacent(lastSlot, potentialSlot)) continue;
-        const slot = potentialSlot;
-        yield SerializeRoomPosition(slot);
-        lastSlot = slot;
+  ): RoomPositionString[] {
+    const ret = [];
+
+    while (ret.length < this.GetGlobalQuota()) {
+      const exit = possibleExits.shift();
+      if (!exit) {
+        possibleExits = ret.map(p => DeserializeRoomPosition(p));
+        continue;
       }
+      const potentialSlot = AddDirectionToPosition(exit, directionToInside, 1);
+      if (!potentialSlot) continue;
+      if (!IsWalkable(potentialSlot.x, potentialSlot.y, rallyRoom)) continue;
+      if (ret.length > 0 && !some(ret, point => PositionsAreAdjacent(DeserializeRoomPosition(point), potentialSlot))) {
+        continue;
+      }
+      ret.push(SerializeRoomPosition(potentialSlot));
+    }
+
+    return ret;
   }
 
   Rallying = true;
