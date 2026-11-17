@@ -2,7 +2,7 @@ import type { Dictionary } from 'lodash';
 import type { CreepTask } from '../src/tasks/types';
 import type { ColonyStats } from '../src/Stats';
 import type { RoomPositionString } from '../src/utils/Collections';
-import type { MiningPosition, RoomReport } from '../src/utils/RoomUtils';
+import type { DepositInfo, HostileInfo, MineralInfo, MiningPosition } from '../src/utils/RoomUtils';
 
 declare global {
   interface CreepMemory {
@@ -36,7 +36,6 @@ declare global {
     globalEnableProfiling?: boolean;
     globalEnableErrorMapper?: boolean;
     globalEnablePathVisuals?: boolean;
-    scoutingReports?: Dictionary<RoomReport>;
     scoutInterval?: number;
     username?: string;
     colonyStateReportFrequency?: number;
@@ -55,6 +54,18 @@ declare global {
   }
 
   interface RoomMemory {
+    lastSeen?: number;
+    hasController?: boolean;
+    numberOfSources?: number;
+    status?: RoomStatus;
+    describeExits?: Partial<Record<ExitKey, string>> | null;
+    owner?: string;
+    reservation?: ReservationDefinition;
+    mineral?: MineralInfo;
+    deposit?: DepositInfo;
+    hostiles?: HostileInfo[];
+    scoutedFromOutpost?: string;
+    distFromOutpost?: number;
     lastSpawnTick?: Record<string, number>;
     roleLimits?: Record<string, number>;
     enableVisuals?: boolean;

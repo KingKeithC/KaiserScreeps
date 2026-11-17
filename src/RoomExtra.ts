@@ -1,13 +1,6 @@
 import { flatten, range, unique } from 'lodash';
 import { Mine, UpgradeController } from 'tasks';
-import {
-  FormatHostileInfos,
-  GetHostileInfo,
-  GetMinesForRoom,
-  GetMiningPositions,
-  HostileInfo,
-  MiningPosition,
-} from 'utils/RoomUtils';
+import { FormatHostileInfos, GetHostileInfo, GetMinesForRoom, HostileInfo, MiningPosition } from 'utils/RoomUtils';
 import { Colony } from 'Colony';
 import { CreepExtra } from 'CreepExtra';
 import {
@@ -89,12 +82,6 @@ export class RoomExtra extends Room {
     yield* AssignedTasksWithEntity<CreepExtra, CreepTask, Task>(this.AssignedCreeps, taskClass, excluding);
   }
 
-  set Mines(value: MiningPosition[]) {
-    this.memory.mines = value;
-  }
-  get Mines(): MiningPosition[] {
-    return (this.memory.mines ??= GetMiningPositions(this));
-  }
   set ClaimedNearby(value: string[]) {
     this.memory.claimedNearby = unique(value);
   }
@@ -104,11 +91,10 @@ export class RoomExtra extends Room {
   private cachedWorkableClaimedRooms: Room[] = [];
   get WorkableClaimedRooms(): Room[] {
     if (this.cachedWorkableClaimedRooms.length > 0) return this.cachedWorkableClaimedRooms;
-    Memory.scoutingReports ??= {};
     const username = this.colony.username;
 
     for (const name of this.ClaimedNearby) {
-      const scoutingReport = Memory.scoutingReports[name];
+      const roomMemory = Memory.rooms[name];
 
       if (name in Game.rooms) {
         const room = Game.rooms[name];
@@ -140,16 +126,16 @@ export class RoomExtra extends Room {
           continue;
         }
       } else if (
-        scoutingReport !== undefined &&
+        roomMemory !== undefined &&
         username !== undefined &&
-        scoutingReport.owner !== undefined &&
-        scoutingReport.owner !== username
+        roomMemory.owner !== undefined &&
+        roomMemory.owner !== username
       ) {
         // Hostile Room
         this.log.crit('Claimed room is not invisible, but reports say hostile; removing claim.', {
           '<rate>': 10,
           claimedRoomName: name,
-          scoutingReportOwner: scoutingReport.owner,
+          scoutingReportOwner: roomMemory.owner,
         });
         this.ClaimedNearby = this.ClaimedNearby.filter(cr => cr !== name);
         this.OnClaimBecomesHostile(name);

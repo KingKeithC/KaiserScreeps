@@ -19,7 +19,7 @@ import { TradingSystem } from 'Trading';
 import { AssignedTasksWithEntity, FmtRatios, TasksOfEntities } from 'utils/Collections';
 import { ErrorMapper } from 'utils/ErrorMapper';
 import { Logger } from 'utils/Logger';
-import { MakeRoomReport } from 'utils/RoomUtils';
+import { RefreshRoomSnapshot } from 'utils/RoomUtils';
 
 declare const global: { Colony: Colony };
 
@@ -154,7 +154,6 @@ export class Colony {
     Memory.rooms ??= {};
     Memory.flags ??= {};
     Memory.terminals ??= {};
-    Memory.scoutingReports ??= {};
     Memory.scoutInterval ??= CREEP_LIFE_TIME * 2;
 
     this.RefreshCaches();
@@ -357,16 +356,7 @@ export class Colony {
   }
 
   TickOtherVisibleRoom(room: Room): void {
-    // Update the room reports for unowned rooms
-    Memory.scoutingReports ??= {};
-    const existing = Memory.scoutingReports[room.name];
-    if (!existing) {
-      // If the room has never been scouted, create a scouting report for the room
-      Memory.scoutingReports[room.name] = MakeRoomReport(room);
-    } else if (Game.time - (existing.lastSeen ?? 0) > Scout.ScoutReportTTL) {
-      // Report getting stale, update it
-      Memory.scoutingReports[room.name] = MakeRoomReport(room);
-    }
+    if (room.LastSeen === undefined || Game.time - room.LastSeen > Scout.ScoutReportTTL) RefreshRoomSnapshot(room);
   }
 
   StakeClaimOnRoom(claimer: CreepExtra, newRoom: string): void {

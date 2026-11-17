@@ -2,13 +2,7 @@ import { CreepExtra } from 'CreepExtra';
 import { Move } from 'tasks';
 import { CreepTask } from 'tasks/types';
 import { Filters, MakeBody } from 'utils/Collections';
-import { RoomReport } from 'utils/RoomUtils';
 import { CreepRoleBase, CreepRole } from './Role';
-
-export interface ScoutingReport extends RoomReport {
-  scoutedFromOutpost?: string;
-  distFromOutpost?: number;
-}
 
 export class Scout extends CreepRoleBase implements CreepRole {
   readonly groupName = 'Scouts';
@@ -55,7 +49,6 @@ export class Scout extends CreepRoleBase implements CreepRole {
   }
 
   FindNearbyRandomRoom(creep: CreepExtra): string | null {
-    Memory.scoutingReports ??= {};
     for (let attempts = 0; attempts < this.MaxSearchAttempts; attempts++) {
       const roomIsNorth = creep.room.name.includes('N');
       const [hRange, roomMapYStr] = creep.room.name.split(roomIsNorth ? 'N' : 'S');
@@ -74,37 +67,34 @@ export class Scout extends CreepRoleBase implements CreepRole {
       if (dist > this.RandomMoveRadius) continue;
 
       // Check recency
-      const existingReport = Memory.scoutingReports[targetRoomName];
-      const lastVisitedTooRecently =
-        existingReport &&
-        existingReport.lastSeen &&
-        Game.time - existingReport.lastSeen < (Memory.scoutInterval ?? Scout.ScoutReportTTL);
-      if (lastVisitedTooRecently) {
+      const roomMemory = Memory.rooms[targetRoomName];
+      const lastSeen = roomMemory?.lastSeen;
+      if (lastSeen && Game.time - lastSeen < (Memory.scoutInterval ?? Scout.ScoutReportTTL)) {
         this.log.info('Random target was visited too recently.', {
           '<creep>': creep,
           targetRoomName,
-          ticksSinceLastSeen: Game.time - existingReport.lastSeen,
+          ticksSinceLastSeen: Game.time - lastSeen,
           reportTTL: Scout.ScoutReportTTL,
         });
         continue;
       }
 
       // Skip rooms owned by allies / rivals
-      if (existingReport && existingReport.owner) {
-        if (this.colony.Allies.includes(existingReport.owner)) {
+      if (roomMemory && roomMemory.owner) {
+        if (this.colony.Allies.includes(roomMemory.owner)) {
           this.log.info('Random target is owned by an ally.', {
             '<creep>': creep,
             targetRoomName,
-            owner: existingReport.owner,
+            owner: roomMemory.owner,
           });
           continue;
         }
 
-        if (this.colony.Rivals.includes(existingReport.owner)) {
+        if (this.colony.Rivals.includes(roomMemory.owner)) {
           this.log.info('Random target is owned by a rival.', {
             '<creep>': creep,
             targetRoomName,
-            owner: existingReport.owner,
+            owner: roomMemory.owner,
           });
           continue;
         }

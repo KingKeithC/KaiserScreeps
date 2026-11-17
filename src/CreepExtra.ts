@@ -6,8 +6,8 @@ import { CreepRole } from 'roles/Role';
 import { DeserializeRoomPosition, Filters, OK_MOVE_DONE, SerializeRoomPosition, Sorts } from 'utils/Collections';
 import { CreepTask, DeserializeTask } from 'tasks/types';
 import { FromEdgeIntoRoom as DirectionIntoRoomFromEdge, EdgeStoodOn } from 'utils/CreepUtils';
-import { Scout, ScoutingReport } from 'roles/Scout';
-import { MakeRoomReport } from 'utils/RoomUtils';
+import { Scout } from 'roles/Scout';
+import { RefreshRoomSnapshot } from 'utils/RoomUtils';
 import { Mine, Transfer } from 'tasks';
 import { Miner } from 'roles/Miner';
 
@@ -285,48 +285,22 @@ export class CreepExtra extends Creep {
     }));
   }
 
-  NewScoutingReport(): ScoutingReport {
+  NewScoutingReport(): void {
     const dist = Game.map.getRoomLinearDistance(this.room.name, this.AssignedRoom.name);
-    if (
-      Memory.scoutingReports &&
-      this.room.name in Memory.scoutingReports &&
-      'lastSeen' in Memory.scoutingReports[this.room.name]
-    )
+    if (this.room.LastSeen !== undefined)
       this.log.info('Updating scouting report.', {
         reportRoomName: this.room.name,
         distanceFromAssignedRoom: dist,
-        ticksSinceLastSeen: Game.time - Memory.scoutingReports[this.room.name].lastSeen,
+        ticksSinceLastSeen: Game.time - this.room.LastSeen,
       });
     else this.log.info('Creating scouting report.', { reportRoomName: this.room.name, distanceFromAssignedRoom: dist });
 
-    return { ...MakeRoomReport(this.room), scoutedFromOutpost: this.memory.room, distFromOutpost: dist };
+    RefreshRoomSnapshot(this.room, this.memory.room, dist);
   }
 
   UpdateScoutingReportForStoodInRoom(force = false): void {
-    // Update the room reports for unowned rooms
-    Memory.scoutingReports ??= {};
-    let updated = false;
-    const existing = Memory.scoutingReports[this.room.name];
-    if (!existing || force) {
-      // If the room has never been scouted, create a scouting report for the room
-      Memory.scoutingReports[this.room.name] = this.NewScoutingReport();
-      updated = true;
-      return;
-    } else if (Game.time - (existing.lastSeen ?? 0) > Scout.ScoutReportTTL) {
-      // Report getting stale, update it
-      Memory.scoutingReports[this.room.name] = this.NewScoutingReport();
-      updated = true;
-      return;
-    }
-
-    if (updated) {
-      this.log.info('Scouting report updated.', { reportRoomName: this.room.name });
-
-      // If the latest report has hostiles, print a message.
-      const latest = Memory.scoutingReports[this.room.name];
-      if (latest && latest.hostiles && latest.hostiles.length > 0)
-        this.log.warn('Hostiles found while updating scouting report.', { '<rate>': 10, hostiles: latest.hostiles });
-    }
+    const lastSeen = this.room.LastSeen;
+    if (lastSeen === undefined || force || Game.time - lastSeen > Scout.ScoutReportTTL) this.NewScoutingReport();
   }
 
   ActedThisTick = false;

@@ -1,7 +1,21 @@
 import type { Dictionary } from 'lodash';
+import { GetMiningPositions, MiningPosition } from 'utils/RoomUtils';
 
 declare global {
   interface Room {
+    Mines: MiningPosition[];
+    LastSeen: RoomMemory['lastSeen'];
+    HasController: RoomMemory['hasController'];
+    NumberOfSources: RoomMemory['numberOfSources'];
+    Status: RoomMemory['status'];
+    DescribeExits: RoomMemory['describeExits'];
+    Owner: RoomMemory['owner'];
+    Reservation: RoomMemory['reservation'];
+    Mineral: RoomMemory['mineral'];
+    Deposit: RoomMemory['deposit'];
+    ScoutedHostiles: RoomMemory['hostiles'];
+    ScoutedFromOutpost: RoomMemory['scoutedFromOutpost'];
+    DistFromOutpost: RoomMemory['distFromOutpost'];
     MinHostilesForResponse: number;
     StoreOverUpgrade: boolean;
     EnableRepairOverlay: boolean;
@@ -22,6 +36,123 @@ declare global {
 }
 
 Object.defineProperties(Room.prototype, {
+  LastSeen: {
+    configurable: true,
+    get(this: Room): RoomMemory['lastSeen'] {
+      return this.memory.lastSeen;
+    },
+    set(this: Room, value: RoomMemory['lastSeen']) {
+      this.memory.lastSeen = value;
+    },
+  },
+  HasController: {
+    configurable: true,
+    get(this: Room): RoomMemory['hasController'] {
+      return this.memory.hasController;
+    },
+    set(this: Room, value: RoomMemory['hasController']) {
+      this.memory.hasController = value;
+    },
+  },
+  NumberOfSources: {
+    configurable: true,
+    get(this: Room): RoomMemory['numberOfSources'] {
+      return this.memory.numberOfSources;
+    },
+    set(this: Room, value: RoomMemory['numberOfSources']) {
+      this.memory.numberOfSources = value;
+    },
+  },
+  Status: {
+    configurable: true,
+    get(this: Room): RoomMemory['status'] {
+      return this.memory.status;
+    },
+    set(this: Room, value: RoomMemory['status']) {
+      this.memory.status = value;
+    },
+  },
+  DescribeExits: {
+    configurable: true,
+    get(this: Room): RoomMemory['describeExits'] {
+      return this.memory.describeExits;
+    },
+    set(this: Room, value: RoomMemory['describeExits']) {
+      this.memory.describeExits = value;
+    },
+  },
+  Owner: {
+    configurable: true,
+    get(this: Room): RoomMemory['owner'] {
+      return this.memory.owner;
+    },
+    set(this: Room, value: RoomMemory['owner']) {
+      this.memory.owner = value;
+    },
+  },
+  Reservation: {
+    configurable: true,
+    get(this: Room): RoomMemory['reservation'] {
+      return this.memory.reservation;
+    },
+    set(this: Room, value: RoomMemory['reservation']) {
+      this.memory.reservation = value;
+    },
+  },
+  Mineral: {
+    configurable: true,
+    get(this: Room): RoomMemory['mineral'] {
+      return this.memory.mineral;
+    },
+    set(this: Room, value: RoomMemory['mineral']) {
+      this.memory.mineral = value;
+    },
+  },
+  Deposit: {
+    configurable: true,
+    get(this: Room): RoomMemory['deposit'] {
+      return this.memory.deposit;
+    },
+    set(this: Room, value: RoomMemory['deposit']) {
+      this.memory.deposit = value;
+    },
+  },
+  ScoutedHostiles: {
+    configurable: true,
+    get(this: Room): RoomMemory['hostiles'] {
+      return this.memory.hostiles;
+    },
+    set(this: Room, value: RoomMemory['hostiles']) {
+      this.memory.hostiles = value;
+    },
+  },
+  ScoutedFromOutpost: {
+    configurable: true,
+    get(this: Room): RoomMemory['scoutedFromOutpost'] {
+      return this.memory.scoutedFromOutpost;
+    },
+    set(this: Room, value: RoomMemory['scoutedFromOutpost']) {
+      this.memory.scoutedFromOutpost = value;
+    },
+  },
+  DistFromOutpost: {
+    configurable: true,
+    get(this: Room): RoomMemory['distFromOutpost'] {
+      return this.memory.distFromOutpost;
+    },
+    set(this: Room, value: RoomMemory['distFromOutpost']) {
+      this.memory.distFromOutpost = value;
+    },
+  },
+  Mines: {
+    configurable: true,
+    get(this: Room): MiningPosition[] {
+      return (this.memory.mines ??= GetMiningPositions(this));
+    },
+    set(this: Room, value: MiningPosition[]) {
+      this.memory.mines = value;
+    },
+  },
   MinHostilesForResponse: {
     configurable: true,
     get(this: Room): number {
