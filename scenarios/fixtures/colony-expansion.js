@@ -36,13 +36,17 @@ function colonyExpansion() {
       },
       {
         name: CLAIMABLE1,
-        controller: spec.controller({ level: 0, x: 30, y: 32 }),
+        controller: spec.controller({ level: 0, x: 30, y: 32, userId: null }),
         sources: [spec.source(14, 4), spec.source(4, 29)],
       },
-      { name: CLAIMABLE2, controller: spec.controller({ level: 0, x: 30, y: 32 }), sources: [spec.source(8, 40)] },
+      {
+        name: CLAIMABLE2,
+        controller: spec.controller({ level: 0, x: 30, y: 32, userId: null }),
+        sources: [spec.source(8, 40)],
+      },
       {
         name: CLAIMABLE3,
-        controller: spec.controller({ level: 0, x: 30, y: 32 }),
+        controller: spec.controller({ level: 0, x: 30, y: 32, userId: null }),
         sources: [spec.source(41, 10), spec.source(16, 25)],
       },
     ],
