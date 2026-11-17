@@ -1,5 +1,6 @@
 import type { Dictionary } from 'lodash';
-import { GetMiningPositions, MiningPosition } from 'utils/RoomUtils';
+import { GetHostileInfo, GetMiningPositions, MiningPosition } from 'utils/RoomUtils';
+import { Logger } from 'utils/Logger';
 
 declare global {
   interface Room {
@@ -48,7 +49,7 @@ Object.defineProperties(Room.prototype, {
   HasController: {
     configurable: true,
     get(this: Room): RoomMemory['hasController'] {
-      return this.memory.hasController;
+      return (this.memory.hasController ??= this.controller !== undefined);
     },
     set(this: Room, value: RoomMemory['hasController']) {
       this.memory.hasController = value;
@@ -57,7 +58,7 @@ Object.defineProperties(Room.prototype, {
   NumberOfSources: {
     configurable: true,
     get(this: Room): RoomMemory['numberOfSources'] {
-      return this.memory.numberOfSources;
+      return (this.memory.numberOfSources ??= this.find(FIND_SOURCES).length);
     },
     set(this: Room, value: RoomMemory['numberOfSources']) {
       this.memory.numberOfSources = value;
@@ -66,7 +67,7 @@ Object.defineProperties(Room.prototype, {
   Status: {
     configurable: true,
     get(this: Room): RoomMemory['status'] {
-      return this.memory.status;
+      return (this.memory.status ??= Game.map.getRoomStatus(this.name));
     },
     set(this: Room, value: RoomMemory['status']) {
       this.memory.status = value;
@@ -75,6 +76,7 @@ Object.defineProperties(Room.prototype, {
   DescribeExits: {
     configurable: true,
     get(this: Room): RoomMemory['describeExits'] {
+      if (this.memory.describeExits === undefined) this.memory.describeExits = Game.map.describeExits(this.name);
       return this.memory.describeExits;
     },
     set(this: Room, value: RoomMemory['describeExits']) {
@@ -84,7 +86,7 @@ Object.defineProperties(Room.prototype, {
   Owner: {
     configurable: true,
     get(this: Room): RoomMemory['owner'] {
-      return this.memory.owner;
+      return (this.memory.owner ??= this.controller?.owner?.username);
     },
     set(this: Room, value: RoomMemory['owner']) {
       this.memory.owner = value;
@@ -93,7 +95,7 @@ Object.defineProperties(Room.prototype, {
   Reservation: {
     configurable: true,
     get(this: Room): RoomMemory['reservation'] {
-      return this.memory.reservation;
+      return (this.memory.reservation ??= this.controller?.reservation);
     },
     set(this: Room, value: RoomMemory['reservation']) {
       this.memory.reservation = value;
@@ -102,7 +104,20 @@ Object.defineProperties(Room.prototype, {
   Mineral: {
     configurable: true,
     get(this: Room): RoomMemory['mineral'] {
-      return this.memory.mineral;
+      if (this.memory.mineral !== undefined) return this.memory.mineral;
+      const minerals = this.find(FIND_MINERALS);
+      if (minerals.length > 1)
+        Logger.crit('Room has more than one mineral to harvest.', { '<room>': this, mineralCount: minerals.length });
+      const mineral = minerals.pop();
+      return (this.memory.mineral = mineral
+        ? {
+            id: mineral.id,
+            density: mineral.density,
+            mineralAmount: mineral.mineralAmount,
+            mineralType: mineral.mineralType,
+            ticksToRegeneration: mineral.ticksToRegeneration,
+          }
+        : undefined);
     },
     set(this: Room, value: RoomMemory['mineral']) {
       this.memory.mineral = value;
@@ -111,7 +126,20 @@ Object.defineProperties(Room.prototype, {
   Deposit: {
     configurable: true,
     get(this: Room): RoomMemory['deposit'] {
-      return this.memory.deposit;
+      if (this.memory.deposit !== undefined) return this.memory.deposit;
+      const deposits = this.find(FIND_DEPOSITS);
+      if (deposits.length > 1)
+        Logger.crit('Room has more than one commodity deposit.', { '<room>': this, depositCount: deposits.length });
+      const deposit = deposits.pop();
+      return (this.memory.deposit = deposit
+        ? {
+            id: deposit.id,
+            cooldown: deposit.cooldown,
+            depositType: deposit.depositType,
+            lastCooldown: deposit.lastCooldown,
+            ticksToDecay: deposit.ticksToDecay,
+          }
+        : undefined);
     },
     set(this: Room, value: RoomMemory['deposit']) {
       this.memory.deposit = value;
@@ -120,7 +148,7 @@ Object.defineProperties(Room.prototype, {
   ScoutedHostiles: {
     configurable: true,
     get(this: Room): RoomMemory['hostiles'] {
-      return this.memory.hostiles;
+      return (this.memory.hostiles ??= GetHostileInfo(this));
     },
     set(this: Room, value: RoomMemory['hostiles']) {
       this.memory.hostiles = value;

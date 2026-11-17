@@ -202,56 +202,30 @@ export function GetMiningPositions(room: Room): MiningPosition[] {
 }
 
 export function RefreshRoomSnapshot(room: Room, scoutedFromOutpost?: string, distFromOutpost?: number): void {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const minerals = room.find(FIND_MINERALS);
-  if (minerals.length > 1)
-    Logger.crit('Room has more than one mineral to harvest.', { '<room>': room, mineralCount: minerals.length });
-  const mineral = minerals.pop();
+  delete room.memory.lastSeen;
+  delete room.memory.hasController;
+  delete room.memory.numberOfSources;
+  delete room.memory.mines;
+  delete room.memory.status;
+  delete room.memory.describeExits;
+  delete room.memory.owner;
+  delete room.memory.reservation;
+  delete room.memory.mineral;
+  delete room.memory.deposit;
+  delete room.memory.hostiles;
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const deposits = room.find(FIND_DEPOSITS);
-  if (deposits.length > 1)
-    Logger.crit('Room has more than one commodity deposit.', { '<room>': room, depositCount: deposits.length });
-  const deposit = deposits.pop();
-
-  const snapshot = {
-    hasController: room.controller !== undefined,
-    numberOfSources: room.find(FIND_SOURCES).length,
-    mines: GetMiningPositions(room),
-    status: Game.map.getRoomStatus(room.name),
-    describeExits: Game.map.describeExits(room.name),
-    owner: room.controller?.owner?.username,
-    reservation: room.controller?.reservation,
-    mineral: mineral
-      ? {
-          id: mineral.id,
-          density: mineral.density,
-          mineralAmount: mineral.mineralAmount,
-          mineralType: mineral.mineralType,
-          ticksToRegeneration: mineral.ticksToRegeneration,
-        }
-      : undefined,
-    deposit: deposit
-      ? {
-          id: deposit.id,
-          cooldown: deposit.cooldown,
-          depositType: deposit.depositType,
-          lastCooldown: deposit.lastCooldown,
-          ticksToDecay: deposit.ticksToDecay,
-        }
-      : undefined,
-    hostiles: GetHostileInfo(room),
-  };
-  room.HasController = snapshot.hasController;
-  room.NumberOfSources = snapshot.numberOfSources;
-  room.Mines = snapshot.mines;
-  room.Status = snapshot.status;
-  room.DescribeExits = snapshot.describeExits;
-  room.Owner = snapshot.owner;
-  room.Reservation = snapshot.reservation;
-  room.Mineral = snapshot.mineral;
-  room.Deposit = snapshot.deposit;
-  room.ScoutedHostiles = snapshot.hostiles;
+  void [
+    room.HasController,
+    room.NumberOfSources,
+    room.Mines,
+    room.Status,
+    room.DescribeExits,
+    room.Owner,
+    room.Reservation,
+    room.Mineral,
+    room.Deposit,
+    room.ScoutedHostiles,
+  ];
   room.ScoutedFromOutpost = scoutedFromOutpost;
   room.DistFromOutpost = distFromOutpost;
   room.LastSeen = Game.time;
