@@ -1,6 +1,7 @@
 'use strict';
 
 const { spec } = require('screeps-integration-tests');
+const { CARRY, MOVE, WORK } = require('screeps-integration-tests/constants');
 
 const USERNAME = 'bot';
 const ORIGIN = 'W0N1';
@@ -12,9 +13,22 @@ const CLAIMABLE2_FLAG = 'Claimed:W1N1';
 const CLAIMABLE3 = 'W1N2';
 const CLAIMABLE3_FLAG = 'Claimed:W1N2';
 const EXTENSIONS_ORIGIN = { x: 23, y: 15 };
+const WORKER_NAME = 'Worker 1';
+const MINER_NAMES = ['Miner 1', 'Miner 2'];
+
+function makeBody(...parts) {
+  return parts.flatMap(([part, count]) => Array(count).fill(part));
+}
 
 function colonyExpansion() {
   return {
+    memory: {
+      creeps: {
+        [WORKER_NAME]: { role: 'Worker', room: ORIGIN },
+        [MINER_NAMES[0]]: { role: 'Miner', room: ORIGIN },
+        [MINER_NAMES[1]]: { role: 'Miner', room: ORIGIN },
+      },
+    },
     rooms: [
       {
         name: ORIGIN,
@@ -33,6 +47,23 @@ function colonyExpansion() {
             ),
           ).flat(),
         ],
+        creeps: [
+          spec.creep(21, 20, {
+            roomName: ORIGIN,
+            name: WORKER_NAME,
+            body: makeBody([WORK, 10], [CARRY, 7], [MOVE, 9]),
+          }),
+          spec.creep(14, 33, {
+            roomName: ORIGIN,
+            name: MINER_NAMES[0],
+            body: makeBody([CARRY, 1], [WORK, 10], [MOVE, 5]),
+          }),
+          spec.creep(32, 31, {
+            roomName: ORIGIN,
+            name: MINER_NAMES[1],
+            body: makeBody([CARRY, 1], [WORK, 10], [MOVE, 5]),
+          }),
+        ],
       },
       {
         name: CLAIMABLE1,
@@ -50,7 +81,7 @@ function colonyExpansion() {
         sources: [spec.source(41, 10), spec.source(16, 25)],
       },
     ],
-    bots: [{ username: USERNAME, rooms: [ORIGIN] }],
+    bots: [{ username: USERNAME, rooms: [ORIGIN], gcl: { level: 4 } }],
     onTick: async (world, tick) => {
       if (tick === 0) {
         const flags = world.server.common.storage.db['rooms.flags'];

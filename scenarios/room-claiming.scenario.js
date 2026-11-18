@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const { createWorld } = require('screeps-integration-tests');
-const { assertNoErrors } = require('screeps-integration-tests/assertions');
+const { assertBotWorked } = require('screeps-integration-tests/assertions');
 const {
   colonyExpansion,
   ORIGIN,
@@ -22,10 +22,11 @@ async function run(opts = {}) {
   const world = await createWorld({
     ...colonyExpansion(),
     ...opts,
+    ticks: MAX_TICKS,
     until: {
       maxTicks: MAX_TICKS,
-      predicate: async state => {
-        const memory = await state.readMemory(USERNAME);
+      predicate: state => {
+        const memory = state.report.finalMemory[USERNAME];
         const claimedNearby = memory.rooms?.[ORIGIN]?.claimedNearby ?? [];
         return [CLAIMABLE1, CLAIMABLE2, CLAIMABLE3].every(room => claimedNearby.includes(room));
       },
@@ -33,34 +34,55 @@ async function run(opts = {}) {
   });
 
   try {
+    // Must tick once to setup initial state
     await world.tick(1);
+
+    // Fetch the inital state of the world from our bot's POV
     const initialState = world.evalInBot(
-      'JSON.stringify({ rooms: Object.keys(Game.rooms), flags: Object.keys(Game.flags) })',
+      `JSON.stringify({ rooms: Object.keys(Game.rooms), flags: Object.keys(Game.flags), unworkedClaims: Colony.Roles.Claimer.UnworkedClaims(Colony.Rooms.get('${ORIGIN}')) })`,
       USERNAME,
     );
     await world.tick(1);
-    assertNoErrors(world.report);
+    assertBotWorked(world.report);
+    const { rooms, flags, unworkedClaims } = await initialState;
 
-    const { rooms, flags } = await initialState;
-    assert.deepEqual(rooms, [ORIGIN], 'only the origin room should be visible at the start of the scenario');
+    // Ensure we can see each flag
     for (const flag of [ORIGIN_FLAG, CLAIMABLE1_FLAG, CLAIMABLE2_FLAG, CLAIMABLE3_FLAG]) {
       assert.ok(flags.includes(flag), `${flag} should be in Game.flags`);
     }
 
-    // Run until we should have spawned a scout
-    await world.tick(275);
-    const scoutSpawned = world.evalInBot('Colony.Roles.Scout.GetGlobalCreepsInRole().length === 1', USERNAME);
+    // Ensure the flagged rooms are in the list of unworked claims
+    assert.deepEqual(
+      [...unworkedClaims].sort(),
+      [CLAIMABLE1, CLAIMABLE2, CLAIMABLE3].sort(),
+      'the colony should have one unworked claim for each claim flag',
+    );
+
+    // Ensure we only have visibility on the origin room
+    assert.deepEqual(rooms, [ORIGIN], 'only the origin room should be visible at the start of the scenario');
+
+    // Tick until we should have spawned a claimer
+    await world.tick(270);
+    const middleState = world.evalInBot(
+      `JSON.stringify({ claimers: Colony.Roles.Claimer.GetGlobalCreepsInRole() })`,
+      USERNAME,
+    );
     await world.tick(1);
-    assertNoErrors(world.report);
-    assert.ok(await scoutSpawned, 'a scout should have been spawned by now');
+    assertBotWorked(world.report);
+    const { claimers } = await middleState;
+    assert.equal(claimers.length, 3, 'there should be a claimer for each claimable room by now');
+    for (const claimer of claimers)
+      assert.ok([CLAIMABLE1, CLAIMABLE2, CLAIMABLE3].some(room => claimer.memory.currentTask.targetPos.includes(room)));
 
     // Run to completion
     await world.run();
-    assertNoErrors(world.report);
+    assertBotWorked(world.report);
     const memory = await world.readMemory(USERNAME);
-    const claimedNearby = memory.rooms?.[ORIGIN]?.claimedNearby ?? [];
+
+    // Make sure the origin room has a claim on each of the claimable rooms
+    const originClaimedRooms = memory.rooms?.[ORIGIN]?.claimedNearby ?? [];
     for (const room of [CLAIMABLE1, CLAIMABLE2, CLAIMABLE3]) {
-      assert.ok(claimedNearby.includes(room), `${room} should be claimed nearby`);
+      assert.ok(originClaimedRooms.includes(room), `${room} should be in ${ORIGIN}'s claimedNearby`);
     }
     return world.report;
   } finally {

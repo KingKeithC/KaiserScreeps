@@ -5,6 +5,11 @@ import { GetValueByName, MakeBody } from 'utils/Collections';
 import { FirstBodyByEnergyCapacity } from 'utils/RoomUtils';
 import { CreepRoleBase, CreepRole } from './Role';
 
+interface ClaimedRoomInfo {
+  roomName: string;
+  tryToClaim: boolean;
+}
+
 export class Claimer extends CreepRoleBase implements CreepRole {
   readonly groupName = 'Warriors';
   readonly roleName = 'Claimer';
@@ -33,56 +38,57 @@ export class Claimer extends CreepRoleBase implements CreepRole {
     return 1;
   }
 
-  WorkedClaims(excluding?: Creep): string[] {
-    return unique([...this.colony.AssignedTasks(Claim, excluding)].map(p => p.targetId));
-  }
-
   get ClaimFlags(): Flag[] {
     return Object.values(Game.flags).filter(f => f.name.startsWith('Claim'));
   }
 
-  PotentialClaims(): string[] {
-    return unique(this.colony.AllClaimedNearby.concat(this.ClaimFlags.map(f => f.pos.roomName)));
-  }
+  UnworkedClaims(room: Room, excluding?: Creep): ClaimedRoomInfo[] {
+    const claimsBeingWorked = unique(
+      [...this.colony.AssignedTasks(Claim, excluding)].map(p => p.targetRoomPosition.roomName),
+    );
+    const claimsByThisRoomBeingWorked = claimsBeingWorked.filter(c => room.ClaimedNearby.includes(c));
+    const unworked = [];
+    for (const nearbyClaim of unique(this.colony.AllClaimedNearby)) {
+      if (room.ClaimedByOtherRoomsInThisColony.includes(nearbyClaim)) continue;
 
-  UnworkedClaims(room: Room, excluding?: Creep): string[] {
-    const worked = this.WorkedClaims(excluding).filter(c => room.ClaimedNearby.includes(c));
-    const username = this.colony.username;
-    const ret = [];
-    for (const claim of this.PotentialClaims()) {
-      if (room.ClaimedByOtherRoomsInThisColony.includes(claim)) continue;
-
-      const claimedRoom = Game.rooms[claim];
-      if (worked.includes(claim)) continue;
+      const claimedRoom = Game.rooms[nearbyClaim];
+      if (claimsByThisRoomBeingWorked.includes(nearbyClaim)) continue;
       else if (
         GetValueByName(this.dontSpawnBefore, room, () => Game.time) <= Game.time &&
-        username !== undefined &&
+        this.colony.username !== undefined &&
         claimedRoom &&
         claimedRoom.controller?.owner !== undefined &&
-        claimedRoom.controller.owner.username !== username &&
+        claimedRoom.controller.owner.username !== this.colony.username &&
         claimedRoom.controller.safeMode !== undefined
       ) {
         this.log.warn('Claimed room in safe mode, delaying spawn.');
         this.dontSpawnBefore[room.name] = Game.time + claimedRoom.controller.safeMode;
         continue;
-      } else ret.push(claim);
+      } else unworked.push({ roomName: nearbyClaim, tryToClaim: false });
     }
-    return ret;
+
+    for (const flag of this.ClaimFlags) {
+      if (room.ClaimedByOtherRoomsInThisColony.includes(flag.pos.roomName)) continue;
+      if (claimsByThisRoomBeingWorked.includes(flag.pos.roomName)) continue;
+      unworked.push({ roomName: flag.pos.roomName, tryToClaim: flag.name.endsWith('!!!') });
+    }
+
+    return unworked;
   }
 
   override SelectNextTask(creep: Creep): CreepTask | null {
     for (const c of this.UnworkedClaims(creep.AssignedRoom, creep))
-      if (c in Game.rooms) {
-        const controller = Game.rooms[c].controller;
-        if (controller !== undefined) return new Claim(controller, false);
+      if (c.roomName in Game.rooms) {
+        const controller = Game.rooms[c.roomName].controller;
+        if (controller !== undefined) return new Claim(controller, c.tryToClaim);
       } else {
-        const exit = creep.room.findExitTo(c);
+        const exit = creep.room.findExitTo(c.roomName);
         if (exit === ERR_NO_PATH || exit === ERR_INVALID_ARGS) return null;
         const expitPos = creep.pos.findClosestByPath(exit);
         if (!expitPos) return null;
 
         // Set the entry pos to be 2 linear tiles toward the exit dir
-        const entryPos = new RoomPosition(expitPos.x, expitPos.y, c);
+        const entryPos = new RoomPosition(expitPos.x, expitPos.y, c.roomName);
         if (expitPos.y === 0)
           // MOVE UP
           entryPos.y = 48;
@@ -109,6 +115,6 @@ export class Claimer extends CreepRoleBase implements CreepRole {
       !creep.AssignedRoom.ClaimedNearby.includes(creep.pos.roomName) &&
       !creep.AssignedRoom.ClaimedByOtherRoomsInThisColony.includes(creep.pos.roomName)
     )
-      creep.colony.StakeClaimOnRoom(creep, creep.pos.roomName);
+      creep.colony.StakeClaimOnRoom(creep);
   }
 }

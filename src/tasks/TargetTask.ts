@@ -57,19 +57,23 @@ export abstract class TargetTask<Target extends Targetable> extends TaskBase imp
     result: number,
     target?: Targetable,
     range = this.range,
-    movementPosition?: RoomPosition,
+    pos: RoomPosition = this.targetRoomPosition,
   ): TaskActionResult {
-    const pos = movementPosition ?? (target && range > 0 ? target.pos : DeserializeRoomPosition(this.targetPos));
     return { target: { pos }, range, result };
+  }
+
+  get targetRoomPosition(): RoomPosition {
+    const target = this.target;
+    const range = (this.constructor as typeof TargetTask).minRangeToAct;
+    return target && range > 0 ? target.pos : DeserializeRoomPosition(this.targetPos);
   }
 
   protected stationaryResult(
     result: number,
     target?: Targetable,
     range = this.range,
-    movementPosition?: RoomPosition,
+    pos: RoomPosition = this.targetRoomPosition,
   ): TaskActionResult {
-    const pos = movementPosition ?? (target && range > 0 ? target.pos : DeserializeRoomPosition(this.targetPos));
     if (result === ERR_NOT_IN_RANGE) {
       Logger.debug('Stationary result: not in range.', { target: target?.id, pos, range });
       result = OK;

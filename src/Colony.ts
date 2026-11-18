@@ -353,21 +353,26 @@ export class Colony {
       RefreshRoomSnapshot(this.ScoutInterval, room);
   }
 
-  StakeClaimOnRoom(claimer: Creep, newRoom: string): void {
-    if (claimer.AssignedRoom.ClaimedNearby.includes(newRoom)) return;
+  StakeClaimOnRoom(claimer: Creep): void {
+    if (claimer.AssignedRoom.ClaimedNearby.includes(claimer.room.name)) return;
 
-    if (this.AllClaimedNearby.includes(newRoom)) {
-      this.log.info('Room is already claimed elsewhere.', { '<creep>': claimer, targetRoom: newRoom });
+    if (this.AllClaimedNearby.includes(claimer.room.name)) {
+      this.log.info('Room is already claimed elsewhere.', { '<creep>': claimer, targetRoom: claimer.room.name });
       return;
     }
 
-    const room = Game.rooms[newRoom];
-    if (!room) throw new Error(`${claimer} Tried claiming room ${newRoom} we cannot see!`);
+    if (!claimer.room.controller) {
+      this.log.warn('Room has no controller, skipping claim.', { '<creep>': claimer, targetRoom: claimer.room.name });
+      return;
+    }
 
-    const username = this.username;
-    if (username === undefined || room.controller?.owner?.username !== username) return;
+    if (claimer.room.controller?.safeMode !== undefined) {
+      this.log.warn('Room in safe mode, skipping claim.', { '<creep>': claimer, targetRoom: claimer.room.name });
+      return;
+    }
 
-    claimer.AssignedRoom.ClaimedNearby.push(newRoom);
+    this.log.info('Staking claim on room.', { '<creep>': claimer, targetRoom: claimer.room.name });
+    claimer.AssignedRoom.ClaimedNearby.push(claimer.room.name);
   }
 
   TryGeneratingPixel(): void {
