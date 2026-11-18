@@ -13,9 +13,9 @@
   "scripts": {
     "lint": "eslint \"src/**/*.ts\" \"scenarios/**/*.js\" \"types/**/*.d.ts\"",
     "format": "prettier . -w",
-    "test": "yarn run test-integration",
-    "test-integration": "node --dns-result-order=ipv4first ./node_modules/screeps-integration-tests/bin/screeps-integration-tests.js --build",
-    "test:viewer": "node --dns-result-order=ipv4first ./node_modules/screeps-integration-tests/bin/screeps-integration-tests.js --viewer --build",
+    "test": "node --dns-result-order=ipv4first ./node_modules/screeps-integration-tests/bin/screeps-integration-tests.js --build",
+    "build:viewer": "cd ./node_modules/screeps-integration-tests && $npm_execpath run viewer:build",
+    "test:viewer": "$npm_execpath build:viewer && node --dns-result-order=ipv4first ./node_modules/screeps-integration-tests/bin/screeps-integration-tests.js --viewer --build",
     "build": "rollup -c --environment SCREEPS_BUILDONLY=1",
     "push": "rollup -c --environment DEST:bleeding",
     "push-sim": "rollup -c --environment DEST:sim",
