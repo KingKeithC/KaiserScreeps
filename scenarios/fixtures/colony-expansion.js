@@ -1,7 +1,8 @@
+/* eslint-disable camelcase */
 'use strict';
 
 const { spec } = require('screeps-integration-tests');
-const { CARRY, MOVE, WORK } = require('screeps-integration-tests/constants');
+const { WORK, MOVE, CARRY } = require('screeps-integration-tests/constants');
 
 const USERNAME = 'bot';
 const ORIGIN = 'W0N1';
@@ -17,16 +18,16 @@ const WORKER_NAME = 'Worker 1';
 const MINER_NAMES = ['Miner 1', 'Miner 2'];
 
 function makeBody(...parts) {
-  return parts.flatMap(([part, count]) => Array(count).fill(part));
+  return parts.flatMap(([part, count]) => Array(count).fill({ type: part, hits: 100 }));
 }
 
 function colonyExpansion() {
   return {
-    memory: {
+    memoryOverrides: {
       creeps: {
-        [WORKER_NAME]: { role: 'Worker', room: ORIGIN },
-        [MINER_NAMES[0]]: { role: 'Miner', room: ORIGIN },
-        [MINER_NAMES[1]]: { role: 'Miner', room: ORIGIN },
+        [WORKER_NAME]: { role: 'Worker', room: ORIGIN, spawning: false },
+        [MINER_NAMES[0]]: { role: 'Miner', room: ORIGIN, spawning: false },
+        [MINER_NAMES[1]]: { role: 'Miner', room: ORIGIN, spawning: false },
       },
     },
     rooms: [
@@ -49,18 +50,18 @@ function colonyExpansion() {
         ],
         creeps: [
           spec.creep(21, 20, {
-            roomName: ORIGIN,
             name: WORKER_NAME,
+            roomName: ORIGIN,
             body: makeBody([WORK, 10], [CARRY, 7], [MOVE, 9]),
           }),
-          spec.creep(14, 33, {
-            roomName: ORIGIN,
+          spec.creep(15, 33, {
             name: MINER_NAMES[0],
+            roomName: ORIGIN,
             body: makeBody([CARRY, 1], [WORK, 10], [MOVE, 5]),
           }),
-          spec.creep(32, 31, {
-            roomName: ORIGIN,
+          spec.creep(31, 32, {
             name: MINER_NAMES[1],
+            roomName: ORIGIN,
             body: makeBody([CARRY, 1], [WORK, 10], [MOVE, 5]),
           }),
         ],

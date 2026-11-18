@@ -19,19 +19,7 @@ const {
 const MAX_TICKS = 1000;
 
 async function run(opts = {}) {
-  const world = await createWorld({
-    ...colonyExpansion(),
-    ...opts,
-    ticks: MAX_TICKS,
-    until: {
-      maxTicks: MAX_TICKS,
-      predicate: state => {
-        const memory = state.report.finalMemory[USERNAME];
-        const claimedNearby = memory.rooms?.[ORIGIN]?.claimedNearby ?? [];
-        return [CLAIMABLE1, CLAIMABLE2, CLAIMABLE3].every(room => claimedNearby.includes(room));
-      },
-    },
-  });
+  const world = await createWorld({ ...colonyExpansion(), ...opts, ticks: MAX_TICKS });
 
   try {
     // Must tick once to setup initial state
@@ -53,7 +41,7 @@ async function run(opts = {}) {
 
     // Ensure the flagged rooms are in the list of unworked claims
     assert.deepEqual(
-      [...unworkedClaims].sort(),
+      unworkedClaims.map(claim => claim.roomName).sort(),
       [CLAIMABLE1, CLAIMABLE2, CLAIMABLE3].sort(),
       'the colony should have one unworked claim for each claim flag',
     );
@@ -61,27 +49,35 @@ async function run(opts = {}) {
     // Ensure we only have visibility on the origin room
     assert.deepEqual(rooms, [ORIGIN], 'only the origin room should be visible at the start of the scenario');
 
-    // Tick until we should have spawned a claimer
-    await world.tick(270);
-    const middleState = world.evalInBot(
-      `JSON.stringify({ claimers: Colony.Roles.Claimer.GetGlobalCreepsInRole() })`,
-      USERNAME,
-    );
-    await world.tick(1);
-    assertBotWorked(world.report);
-    const { claimers } = await middleState;
-    assert.equal(claimers.length, 3, 'there should be a claimer for each claimable room by now');
-    for (const claimer of claimers)
-      assert.ok([CLAIMABLE1, CLAIMABLE2, CLAIMABLE3].some(room => claimer.memory.currentTask.targetPos.includes(room)));
-
     // Run to completion
     await world.run();
     assertBotWorked(world.report);
+
+    // Gather results for Assertions
     const memory = await world.readMemory(USERNAME);
+    const claimableRooms = [CLAIMABLE1, CLAIMABLE2, CLAIMABLE3];
+    const creeps = await world.find({ type: 'creep', userId: world.botId(USERNAME) });
+    const claimers = creeps.filter(creep => memory.creeps?.[creep.name]?.role === 'Claimer');
+
+    // Assert
+    assert.equal(claimers.length, claimableRooms.length, 'there should be a claimer for each claimable room');
+    assert.deepEqual(
+      claimers.map(creep => memory.creeps[creep.name].currentTask?.targetPos?.split(':')[0]).sort(),
+      [...claimableRooms].sort(),
+      'each claimable room should have its own claimer',
+    );
+
+    const env = world.server.common.storage.env;
+    const gameTime = Number(await env.get(env.keys.GAMETIME));
+    for (const room of claimableRooms) {
+      const controller = await world.findOne({ room, type: 'controller' });
+      assert.equal(controller?.reservation?.user, world.botId(USERNAME), `${room} should be reserved by ${USERNAME}`);
+      assert.ok(controller.reservation.endTime - gameTime > 50, `${room} should have more than 50 reservation ticks`);
+    }
 
     // Make sure the origin room has a claim on each of the claimable rooms
     const originClaimedRooms = memory.rooms?.[ORIGIN]?.claimedNearby ?? [];
-    for (const room of [CLAIMABLE1, CLAIMABLE2, CLAIMABLE3]) {
+    for (const room of claimableRooms) {
       assert.ok(originClaimedRooms.includes(room), `${room} should be in ${ORIGIN}'s claimedNearby`);
     }
     return world.report;
