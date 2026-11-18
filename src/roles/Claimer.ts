@@ -34,8 +34,8 @@ export class Claimer extends CreepRoleBase implements CreepRole {
     return this.UnworkedClaims(room).length > 0;
   }
 
-  override GetMinQuota(): number {
-    return 1;
+  override GetMinQuota(room: Room): number {
+    return this.UnworkedClaims(room).length + room.ClaimedNearby.length;
   }
 
   get ClaimFlags(): Flag[] {
@@ -81,29 +81,7 @@ export class Claimer extends CreepRoleBase implements CreepRole {
       if (c.roomName in Game.rooms) {
         const controller = Game.rooms[c.roomName].controller;
         if (controller !== undefined) return new Claim(controller, c.tryToClaim);
-      } else {
-        const exit = creep.room.findExitTo(c.roomName);
-        if (exit === ERR_NO_PATH || exit === ERR_INVALID_ARGS) return null;
-        const expitPos = creep.pos.findClosestByPath(exit);
-        if (!expitPos) return null;
-
-        // Set the entry pos to be 2 linear tiles toward the exit dir
-        const entryPos = new RoomPosition(expitPos.x, expitPos.y, c.roomName);
-        if (expitPos.y === 0)
-          // MOVE UP
-          entryPos.y = 48;
-        else if (expitPos.x === 49)
-          // MOVE RIGHT
-          entryPos.x = 1;
-        else if (expitPos.y === 49)
-          // MOVE DOWN
-          entryPos.y = 1;
-        else if (expitPos.x === 0)
-          // LEFT
-          entryPos.x = 48;
-
-        return new Move(entryPos, 0);
-      }
+      } else return new Move(new RoomPosition(25, 25, c.roomName), 20);
     return null;
   }
 
