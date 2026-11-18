@@ -7,15 +7,17 @@ const { assertBotWorked, assertNoErrors } = require('screeps-integration-tests/a
 const ROOM = 'W0N1';
 
 async function run(opts = {}) {
+  const initialMemory = opts.memoryOverrides ?? {};
+  const botMemory = initialMemory.bot ?? initialMemory;
   const world = await createWorld({
+    ...opts,
     rooms: [spec.baseRoom(ROOM)],
     bots: [{ username: 'bot', rooms: [ROOM] }],
     ticks: 10,
-    ...opts,
+    memoryOverrides: { bot: { ...botMemory, frameworkSmoke: { ...botMemory.frameworkSmoke, started: true } } },
   });
 
   try {
-    await world.writeMemory('bot', { frameworkSmoke: { started: true } });
     await world.run();
 
     assertBotWorked(world.report);

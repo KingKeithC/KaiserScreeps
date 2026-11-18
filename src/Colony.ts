@@ -124,6 +124,9 @@ export class Colony {
   get ScoutInterval(): number {
     return (Memory.scoutInterval ??= CREEP_LIFE_TIME * 2);
   }
+  get ClearTasksOnReset(): boolean {
+    return (Memory.clearTasksOnReset ??= false);
+  }
 
   get IsSimulation(): boolean {
     return 'sim' in Game.rooms;
@@ -157,7 +160,7 @@ export class Colony {
     this.RefreshCaches();
 
     if (!this.IsSimulation) {
-      this.UnassignAllTasks();
+      if (this.ClearTasksOnReset) this.UnassignAllTasks();
 
       if (Memory.stats !== undefined && Memory.stats.data !== undefined)
         // Existing:

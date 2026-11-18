@@ -35,6 +35,7 @@ declare global {
     globalEnableProfiling?: boolean;
     globalEnableErrorMapper?: boolean;
     globalEnablePathVisuals?: boolean;
+    clearTasksOnReset?: boolean;
     scoutInterval?: number;
     username?: string;
     colonyStateReportFrequency?: number;
