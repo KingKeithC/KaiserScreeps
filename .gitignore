@@ -19,6 +19,10 @@ pnpm-workspace.yaml
 # Screeps Config
 screeps.json
 
+# screeps-profiler
+profiles/
+*.callgrind
+
 # ScreepsServer data from integration tests
 /server
 

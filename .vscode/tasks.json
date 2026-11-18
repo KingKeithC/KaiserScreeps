@@ -15,7 +15,7 @@
       "type": "process",
       "command": "rm",
       "problemMatcher": [],
-      "args": ["-rvf", "dist/", "node_modules/", "server/", ".cache/"],
+      "args": ["-rvf", "dist/", "node_modules/", "server/logs/", ".cache/", "profiles/"],
       "options": { "cwd": "${workspaceFolder}" }
     },
     { "type": "npm", "script": "format", "label": "format" },
@@ -41,6 +41,18 @@
       "options": { "cwd": "${workspaceFolder}" }
     },
     { "type": "npm", "script": "push-sim", "problemMatcher": [], "label": "push-sim" },
-    { "type": "npm", "script": "watch-sim", "problemMatcher": [], "label": "watch-sim" }
+    { "type": "npm", "script": "watch-sim", "problemMatcher": [], "label": "watch-sim" },
+    {
+      "type": "shell",
+      "label": "kcachegrind",
+      "command": "bash",
+      "args": [
+        "-c",
+        "cd profiles && COLUMNS=1 && select file in *; do [ -f \"$file\" ] && exec kcachegrind \"$file\"; done"
+      ],
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "focus": true, "panel": "dedicated" },
+      "options": { "cwd": "${workspaceFolder}" }
+    }
   ]
 }

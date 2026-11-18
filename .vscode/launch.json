@@ -5,18 +5,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "args": ["--opts", "${workspaceFolder}/test/mocha.opts", "${workspaceFolder}/test/**/*.ts"],
-      "internalConsoleOptions": "openOnSessionStart",
-      "name": "Mocha Tests",
-      "program": "${workspaceFolder}/node_modules/mocha/bin/_mocha",
-      "preLaunchTask": "build",
-      "request": "launch",
-      "skipFiles": ["<node_internals>/**", "${workspaceFolder}/node_modules/**"],
-      "type": "node",
-      "cwd": "${workspaceFolder}"
-    },
-    {
-      "name": "Viewer",
+      "name": "ViewerTests",
       "type": "node",
       "request": "launch",
       "runtimeExecutable": "yarn",
@@ -27,7 +16,7 @@
       "skipFiles": ["<node_internals>/**", "${workspaceFolder}/node_modules/**"]
     },
     {
-      "name": "Test",
+      "name": "Tests",
       "type": "node",
       "request": "launch",
       "runtimeExecutable": "yarn",
