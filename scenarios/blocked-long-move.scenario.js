@@ -4,22 +4,24 @@ const assert = require('node:assert/strict');
 const { createWorld, spec } = require('screeps-integration-tests');
 const { assertNoErrors } = require('screeps-integration-tests/assertions');
 const { MOVE, WORK, INVADER_USER_ID } = require('screeps-integration-tests/constants');
-const { MAIN: HOME, twoRoomWorld } = require('./fixtures/two-room');
+
+const HOME = 'W0N1';
+const USERNAME = 'bot';
 
 const CREEP_NAME = 'blocked-move-creep';
 const BLOCKER_NAME = 'stationary-blocker';
 const START = { x: 20, y: 20 };
 
 async function run(opts = {}) {
-  const fixture = twoRoomWorld();
   const world = await createWorld({
-    ...fixture,
+    ...opts,
+    ticks: 3,
     rooms: [
       {
-        ...fixture.rooms[0],
+        name: HOME,
+        roomFixture: 'rcl1-2source-owned-bare',
         terrain: {
           walls: [
-            ...fixture.rooms[0].terrain.walls,
             { x: 19, y: 19 },
             { x: 20, y: 19 },
             { x: 21, y: 19 },
@@ -30,10 +32,8 @@ async function run(opts = {}) {
           ],
         },
       },
-      ...fixture.rooms.slice(1),
     ],
-    ticks: 3,
-    ...opts,
+    bots: [{ username: USERNAME, rooms: [HOME] }],
   });
 
   try {
@@ -49,7 +49,7 @@ async function run(opts = {}) {
         body: [{ type: WORK, hits: 100 }],
       }),
     );
-    await world.writeMemory('bot', {
+    await world.writeMemory(USERNAME, {
       creeps: {
         [CREEP_NAME]: {
           role: 'Worker',
@@ -62,7 +62,7 @@ async function run(opts = {}) {
     });
 
     await world.tick(1);
-    const before = (await world.readMemory('bot')).creeps[CREEP_NAME];
+    const before = (await world.readMemory(USERNAME)).creeps[CREEP_NAME];
     const blockedCreep = await world.findOne({ room: HOME, type: 'creep', name: CREEP_NAME });
     const blocker = await world.findOne({ room: HOME, type: 'creep', name: BLOCKER_NAME });
     assert.equal(before.moveMode, 'long');
@@ -72,7 +72,7 @@ async function run(opts = {}) {
     assert.deepEqual({ x: blocker.x, y: blocker.y }, { x: 21, y: 20 });
 
     await world.tick(1);
-    const after = (await world.readMemory('bot')).creeps[CREEP_NAME];
+    const after = (await world.readMemory(USERNAME)).creeps[CREEP_NAME];
     const stillBlocked = await world.findOne({ room: HOME, type: 'creep', name: CREEP_NAME });
     assert.deepEqual({ x: stillBlocked.x, y: stillBlocked.y }, START);
     assert.equal(after.moveMode, 'long');

@@ -3,7 +3,10 @@
 const assert = require('node:assert/strict');
 const { createWorld } = require('screeps-integration-tests');
 const { assertNoErrors } = require('screeps-integration-tests/assertions');
-const { MAIN, twoRoomWorld } = require('./fixtures/two-room');
+
+const HOME = 'W0N1';
+const OTHER = 'W0N2';
+const USERNAME = 'bot';
 
 const MAX_TICKS = 5000;
 
@@ -13,12 +16,16 @@ const MAX_TICKS = 5000;
 async function run(opts = {}) {
   const milestones = {};
   const world = await createWorld({
-    ...twoRoomWorld(),
     ...opts,
     ticks: MAX_TICKS,
+    rooms: [
+      { name: HOME, roomFixture: 'rcl0-2source-neutral' },
+      { name: OTHER, roomFixture: 'rcl0-1source-neutral' },
+    ],
+    bots: [{ username: USERNAME, rooms: [HOME] }],
     until: { maxTicks: MAX_TICKS, predicate: () => milestones[3] !== undefined },
     onTick: async currentWorld => {
-      const rcl = await currentWorld.getRcl(MAIN);
+      const rcl = await currentWorld.getRcl(HOME);
       for (const level of [2, 3]) {
         if (rcl >= level && milestones[level] === undefined) {
           milestones[level] = currentWorld.report.ticksRun;
@@ -31,7 +38,7 @@ async function run(opts = {}) {
     await world.run();
     world.report.rclMilestones = milestones;
     console.log(
-      `RCL benchmark (${MAIN}): RCL 2: ${milestones[2] ?? 'not reached'}, RCL 3: ${milestones[3] ?? 'not reached'} ticks`,
+      `RCL benchmark (${HOME}): RCL 2: ${milestones[2] ?? 'not reached'}, RCL 3: ${milestones[3] ?? 'not reached'} ticks`,
     );
     assertNoErrors(world.report);
     assert.notEqual(milestones[3], undefined, `RCL 3 was not reached within ${MAX_TICKS} ticks`);

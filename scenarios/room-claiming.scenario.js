@@ -3,27 +3,35 @@
 const assert = require('node:assert/strict');
 const { createWorld } = require('screeps-integration-tests');
 const { assertBotWorked } = require('screeps-integration-tests/assertions');
-const {
-  colonyExpansion,
-  ORIGIN,
-  USERNAME,
-  CLAIMABLE1,
-  CLAIMABLE2,
-  CLAIMABLE3,
-  CLAIMABLE1_FLAG,
-  CLAIMABLE2_FLAG,
-  CLAIMABLE3_FLAG,
-  ORIGIN_FLAG,
-} = require('./fixtures/colony-expansion');
+
+const USERNAME = 'bot';
+const ORIGIN = 'W0N1';
+const ORIGIN_FLAG = 'originFlag';
+const CLAIMABLE1 = 'W0N2';
+const CLAIMABLE1_FLAG = 'Claim1';
+const CLAIMABLE2 = 'W1N1';
+const CLAIMABLE2_FLAG = 'Claim2';
+const CLAIMABLE3 = 'W1N2';
+const CLAIMABLE3_FLAG = 'Claim3';
 
 const MAX_TICKS = 700;
 const CLAIMABLE_ROOMS = [CLAIMABLE1, CLAIMABLE2, CLAIMABLE3];
 
+function makeBody(...parts) {
+  return parts.flatMap(([part, count]) => Array(count).fill({ type: part, hits: 100 }));
+}
+
 async function run(opts = {}) {
   const world = await createWorld({
-    ...colonyExpansion(),
     ...opts,
     ticks: MAX_TICKS,
+    rooms: [
+      { name: ORIGIN, roomFixture: 'rcl5-2source-owned-with-workers' },
+      { name: CLAIMABLE1, roomFixture: 'rcl0-2source-neutral' },
+      { name: CLAIMABLE2, roomFixture: 'rcl0-1source-neutral' },
+      { name: CLAIMABLE3, roomFixture: 'rcl0-2source-neutral' },
+    ],
+    bots: [{ username: USERNAME, rooms: [ORIGIN], gcl: { level: 4 } }],
     until: {
       maxTicks: MAX_TICKS,
       predicate: async ({ server, bots }) => {
@@ -37,6 +45,16 @@ async function run(opts = {}) {
             controller?.reservation?.user === bots[USERNAME].id && controller.reservation.endTime - gameTime > 60,
         );
       },
+    },
+    onTick: async (state, tick) => {
+      if (tick === 0) {
+        const flags = state.server.common.storage.db['rooms.flags'];
+        const user = state.botId(USERNAME);
+        await flags.insert({ room: ORIGIN, user, data: `${ORIGIN_FLAG}~10~10~10~10` });
+        await flags.insert({ room: CLAIMABLE1, user, data: `${CLAIMABLE1_FLAG}~25~25~10~10` });
+        await flags.insert({ room: CLAIMABLE2, user, data: `${CLAIMABLE2_FLAG}~25~25~10~10` });
+        await flags.insert({ room: CLAIMABLE3, user, data: `${CLAIMABLE3_FLAG}~25~25~10~10` });
+      }
     },
   });
 
