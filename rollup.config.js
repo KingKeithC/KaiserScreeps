@@ -48,6 +48,7 @@ if (!(cfg = getScreepsSettings())) console.log('No destination specified - code 
 
 export default {
   input: 'src/Main.ts',
+  external: ['screeps-profiler'],
   output: { file: 'dist/main.js', format: 'cjs', sourcemap: true },
 
   plugins: [
@@ -55,6 +56,16 @@ export default {
     resolve({ rootDir: 'src' }),
     commonjs(),
     typescript({ tsconfig: './tsconfig.json', include: ['**/*.ts'], exclude: [] }),
+    {
+      name: 'screeps-profiler-module',
+      generateBundle() {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'screeps-profiler.js',
+          source: readFileSync(require.resolve('screeps-profiler'), 'utf8'),
+        });
+      },
+    },
     screeps({ config: cfg, dryRun: cfg === null }),
   ],
 };

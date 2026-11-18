@@ -34,7 +34,7 @@ async function run(opts = {}) {
         );
         return controllers.every(
           controller =>
-            controller?.reservation?.user === bots[USERNAME].id && controller.reservation.endTime - gameTime > 50,
+            controller?.reservation?.user === bots[USERNAME].id && controller.reservation.endTime - gameTime > 60,
         );
       },
     },
