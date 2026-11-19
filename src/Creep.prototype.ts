@@ -83,6 +83,7 @@ declare global {
     readonly HasNonEnergy: boolean;
     readonly IsEmpty: boolean;
     readonly IsFull: boolean;
+    readonly EnergyRatio: number;
     LifetimeIdle: number;
     LifetimeStuck: number;
     IntendedToMove: boolean;
@@ -267,6 +268,12 @@ Object.defineProperties(Creep.prototype, {
     configurable: true,
     get(this: Creep): boolean {
       return this.FreeCapacity() === 0;
+    },
+  },
+  EnergyRatio: {
+    configurable: true,
+    get(this: Creep): number {
+      return this.UsedCapacity(RESOURCE_ENERGY) / this.store.getCapacity(RESOURCE_ENERGY);
     },
   },
   LifetimeIdle: {

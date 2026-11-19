@@ -285,7 +285,6 @@ export abstract class CreepRoleBase {
     const store = this.SelectStorageTask(creep);
     if (store) return store;
 
-    // If the creep has energy, try to deliver it to various structures in order of priority.
     if (creep.HasEnergy) {
       // Resupply the spawns/extensions
       const spawnSupply = Transfer.supply(creep, creep.AssignedRoom.SpawnsOrExtensions);

@@ -824,7 +824,7 @@ Room.prototype.GetAssignedCreepsOfRole = function (this: Room, ...roleNames: str
   const ret: Creep[] = [];
   for (const roleName of roleNames) {
     if (!cache[roleName] || cache[roleName].length === 0)
-      cache[roleName] = this.AssignedCreeps.filter(Filters.CreepRoleName(roleName));
+      cache[roleName] = this.AssignedCreeps.filter(c => Filters.CreepRoleName(roleName)(c) && !c.spawning);
     ret.push(...cache[roleName]);
   }
   return ret;
@@ -832,7 +832,9 @@ Room.prototype.GetAssignedCreepsOfRole = function (this: Room, ...roleNames: str
 
 Room.prototype.GetAssignedCreepsOfRoleGroup = function (this: Room, roleGroupName: string): Creep[] {
   const cache = roomQueryCache(this).assignedCreepsOfRoleGroup;
-  return (cache[roleGroupName] ??= this.AssignedCreeps.filter(Filters.CreepRoleGroupName(roleGroupName)));
+  return (cache[roleGroupName] ??= this.AssignedCreeps.filter(
+    c => Filters.CreepRoleGroupName(roleGroupName)(c) && !c.spawning,
+  ));
 };
 
 Room.prototype.AssignedTasks = function* <Task extends CreepTask = CreepTask>(
