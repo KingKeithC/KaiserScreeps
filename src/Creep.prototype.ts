@@ -152,9 +152,7 @@ Object.defineProperties(Creep.prototype, {
   NearbyContainers: {
     configurable: true,
     get(this: Creep): StructureContainer[] {
-      return (nearbyCache(this).containers ??= this.pos
-        .findInRange(FIND_STRUCTURES, 1)
-        .filter(Filters.StructureContainer));
+      return (nearbyCache(this).containers ??= this.room.Containers.filter(container => this.pos.isNearTo(container)));
     },
   },
   NearbyDroppedResources: {
@@ -172,9 +170,9 @@ Object.defineProperties(Creep.prototype, {
   NearbySpawnsOrExtensions: {
     configurable: true,
     get(this: Creep): (StructureSpawn | StructureExtension)[] {
-      return (nearbyCache(this).spawnsOrExtensions ??= this.pos.findInRange(FIND_MY_STRUCTURES, 1, {
-        filter: Filters.StructureSpawnOrExtension,
-      }));
+      return (nearbyCache(this).spawnsOrExtensions ??= this.room.SpawnsOrExtensions.filter(structure =>
+        this.pos.isNearTo(structure),
+      ));
     },
   },
   NearbyLinkReceivers: {

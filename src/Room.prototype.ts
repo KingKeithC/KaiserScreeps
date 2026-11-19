@@ -52,6 +52,7 @@ interface RoomQueryCache {
   creepsCostMatrix?: CostMatrix;
   costMatrixIsStale: boolean;
   spawnsOrExtensions?: (StructureExtension | StructureSpawn)[];
+  containers?: StructureContainer[];
   pendingRepairs?: PendingRepairCollection;
   eventsAccumulated: boolean;
   spawnBlocked: boolean;
@@ -114,6 +115,7 @@ declare global {
     readonly WorkableClaimedMiningPositions: [Room | string, MiningPosition[]][];
     readonly WorkableClaimedSources: (Id<Source> | Id<StructureExtractor>)[];
     readonly SpawnsOrExtensions: (StructureExtension | StructureSpawn)[];
+    readonly Containers: StructureContainer[];
     readonly ConstructionSites: ConstructionSite[];
     readonly ClaimedContainers: StructureContainer[];
     readonly ClaimedRepairs: AnyStructure[];
@@ -675,17 +677,19 @@ Object.defineProperties(Room.prototype, {
       const state = roomQueryCache(this);
       if (state.structuresCostMatrix !== undefined) return state.structuresCostMatrix;
 
+      const globallyCached = this.colony.GetStructureCostMatrix(this.name);
+      if (globallyCached !== undefined) return (state.structuresCostMatrix = globallyCached);
+
       if (this.memory.pathfindingCostMatrix !== undefined)
-        return (state.structuresCostMatrix = PathFinder.CostMatrix.deserialize(this.memory.pathfindingCostMatrix));
+        return (state.structuresCostMatrix = this.colony.SetStructureCostMatrix(
+          this.name,
+          PathFinder.CostMatrix.deserialize(this.memory.pathfindingCostMatrix),
+        ));
 
-      // Not in memory or cache, call update function.
       updateStructuresCostMatrix(this);
-
-      // If still undefined, then there was an error
-      if (this.memory.pathfindingCostMatrix === undefined)
-        throw new Error('Cost Matrix was undefined after calling UpdateCostMatrix().');
-
-      return (state.structuresCostMatrix = PathFinder.CostMatrix.deserialize(this.memory.pathfindingCostMatrix));
+      const matrix = state.structuresCostMatrix;
+      if (matrix === undefined) throw new Error('Cost Matrix was undefined after calling UpdateCostMatrix().');
+      return matrix;
     },
   },
   CreepsCostMatrix: {
@@ -748,6 +752,12 @@ Object.defineProperties(Room.prototype, {
       return (state.spawnsOrExtensions = this.find(FIND_MY_STRUCTURES, { filter: Filters.StructureSpawnOrExtension }));
     },
   },
+  Containers: {
+    configurable: true,
+    get(this: Room): StructureContainer[] {
+      return (roomQueryCache(this).containers ??= this.find(FIND_STRUCTURES, { filter: Filters.StructureContainer }));
+    },
+  },
   ConstructionSites: {
     configurable: true,
     get(this: Room): ConstructionSite[] {
@@ -759,9 +769,7 @@ Object.defineProperties(Room.prototype, {
   ClaimedContainers: {
     configurable: true,
     get(this: Room): StructureContainer[] {
-      return this.FlatMapOverRoomsInClaimedArea(r =>
-        typeof r === 'string' ? [] : r.find(FIND_STRUCTURES, { filter: Filters.StructureContainer }),
-      );
+      return this.FlatMapOverRoomsInClaimedArea(r => (typeof r === 'string' ? [] : r.Containers));
     },
   },
   ClaimedRepairs: {
@@ -860,6 +868,7 @@ Room.prototype.ClearStructureDependentData = function (this: Room): void {
   // Clear cost matricies
   this.memory.pathfindingCostMatrix = undefined;
   this.memory.pathfindingCostMatrixDate = undefined;
+  this.colony.ClearStructureCostMatrix(this.name);
   state.structuresCostMatrix = undefined;
   state.creepsCostMatrix = undefined;
 
@@ -963,7 +972,7 @@ function updateStructuresCostMatrix(room: Room): void {
   for (const s of sources) matrix.set(s.pos.x, s.pos.y, PATHFINDING_PARAMS.Unwalkable);
 
   // Cache
-  roomQueryCache(room).structuresCostMatrix = matrix;
+  roomQueryCache(room).structuresCostMatrix = room.colony.SetStructureCostMatrix(room.name, matrix);
 
   // Memoize
   room.memory.pathfindingCostMatrix = matrix.serialize();

@@ -192,6 +192,21 @@ export class Colony {
   OtherRooms: Set<Room> = new Set();
   MyCreeps: Set<Creep> = new Set();
 
+  private readonly structureCostMatrices = new Map<string, CostMatrix>();
+
+  GetStructureCostMatrix(roomName: string): CostMatrix | undefined {
+    return this.structureCostMatrices.get(roomName);
+  }
+
+  SetStructureCostMatrix(roomName: string, matrix: CostMatrix): CostMatrix {
+    this.structureCostMatrices.set(roomName, matrix);
+    return matrix;
+  }
+
+  ClearStructureCostMatrix(roomName: string): void {
+    this.structureCostMatrices.delete(roomName);
+  }
+
   private lastRefreshCaches = 0;
   private RefreshCaches(): void {
     // Prevent a wasteful double refresh on global resets
