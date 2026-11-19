@@ -7,7 +7,6 @@ import { Scout } from 'roles/Scout';
 import { Worker } from 'roles/Worker';
 import { SourceTaker } from 'roles/SourceTaker';
 import { Hauler } from 'roles/Hauler';
-import profiler from 'screeps-profiler';
 import { GetColonyStats, ColonyStats } from 'Stats';
 import { TargetTask, TaskPrototypes, Transfer } from 'tasks';
 import { CreepTask, TaskClass } from 'tasks/types';
@@ -65,7 +64,11 @@ export class Colony {
   private WrapWithProfiling(lambda: () => void): () => void {
     if (!this.GlobalEnableProfiling) return lambda;
 
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-var-requires
+    const profiler = require('./screeps-profiler');
+
     // Register Profiler only if enabled.
+    /* eslint-disable @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access */
     profiler.registerClass(ErrorMapper, 'ErrorMapper');
     profiler.registerClass(CreepRoleBase, 'CreepRoleBase');
     profiler.registerClass(TargetTask, 'TargetTask');
@@ -74,7 +77,9 @@ export class Colony {
     profiler.registerClass(TradingSystem, 'TradingSystem');
     profiler.registerClass(Colony, 'Colony');
     profiler.enable();
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-return
     return () => profiler.wrap(lambda);
+    /* eslint-enable @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access */
   }
 
   private WrapWithErrorMapper(lambda: () => void): () => void {
@@ -388,6 +393,7 @@ export class Colony {
   }
 
   Restart(): void {
+    this.log.crit('Colony.Restart() Invoked...');
     if (Game.cpu.halt === undefined) this.log.crit('Game.cpu.halt() is undefined; isolated VM mode is required.');
     else Game.cpu.halt();
   }
