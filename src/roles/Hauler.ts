@@ -16,6 +16,8 @@ export class Hauler extends CreepRoleBase implements CreepRole {
     MakeBody([MOVE, 15], [CARRY, 30]), // 2250, RCL6
     MakeBody([MOVE, 12], [CARRY, 24]), // 1800, RCL5
     MakeBody([MOVE, 9], [CARRY, 17]), // 1300, RCL4
+    MakeBody([MOVE, 6], [CARRY, 10]), // 800, RCL3
+    MakeBody([MOVE, 4], [CARRY, 7]), // 550, RCL2
   ];
 
   GetNewCreepBody(room: Room): BodyPartConstant[] {
@@ -27,7 +29,7 @@ export class Hauler extends CreepRoleBase implements CreepRole {
   }
 
   IsSpawnNeeded(room: Room): boolean {
-    return (room.controller?.level ?? 0) > 3 && room.storage !== undefined;
+    return (room.controller?.level ?? 0) > 1;
   }
 
   SelectNextTask(creep: Creep): CreepTask | null {

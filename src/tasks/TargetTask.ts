@@ -63,9 +63,7 @@ export abstract class TargetTask<Target extends Targetable> extends TaskBase imp
   }
 
   get targetRoomPosition(): RoomPosition {
-    const target = this.target;
-    const range = (this.constructor as typeof TargetTask).minRangeToAct;
-    return target && range > 0 ? target.pos : DeserializeRoomPosition(this.targetPos);
+    return this.target && this.range > 0 ? this.target.pos : DeserializeRoomPosition(this.targetPos);
   }
 
   protected stationaryResult(

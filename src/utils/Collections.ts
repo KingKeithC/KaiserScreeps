@@ -216,7 +216,8 @@ export const Filters = {
   StructureWallOrRampart: (structure: AnyStructure) =>
     structure.structureType === STRUCTURE_WALL || structure.structureType === STRUCTURE_RAMPART,
   StructureSpawnOrExtension: (structure: AnyStructure): structure is StructureSpawn | StructureExtension =>
-    structure.structureType === STRUCTURE_SPAWN || structure.structureType === STRUCTURE_EXTENSION,
+    (structure.structureType === STRUCTURE_SPAWN || structure.structureType === STRUCTURE_EXTENSION) &&
+    structure.isActive(),
   ConstructionRampartOrWall: (site: ConstructionSite) =>
     site.structureType === STRUCTURE_RAMPART || site.structureType === STRUCTURE_WALL,
   ConstructionType: (structureType: BuildableStructureConstant) => (site: ConstructionSite) =>

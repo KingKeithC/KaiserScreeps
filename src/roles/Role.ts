@@ -306,6 +306,13 @@ export abstract class CreepRoleBase {
       );
       for (const lab of labs) return new Transfer(lab);
 
+      // or transfer to a worker
+      const workerNeedingEnergy = Transfer.supply(
+        creep,
+        creep.AssignedRoom.GetAssignedCreepsOfRoleGroup('Workers').filter(w => w.FreeCapacity() > 0),
+      );
+      if (workerNeedingEnergy) return workerNeedingEnergy;
+
       // Leftover energy or resources can be stored
       const storeTask = Transfer.stash(creep);
       if (storeTask) return storeTask;
