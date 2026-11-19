@@ -1,5 +1,5 @@
 import { CreepTask } from 'tasks/types';
-import { Filters, MakeBody } from 'utils/Collections';
+import { MakeBody } from 'utils/Collections';
 import { TryTransferToAdjacent } from 'utils/CreepUtils';
 import { CreepRole, CreepRoleBase } from './Role';
 
@@ -41,7 +41,7 @@ export class Hauler extends CreepRoleBase implements CreepRole {
     if (
       TryTransferToAdjacent(
         creep,
-        creep.pos.findInRange(FIND_MY_CREEPS, 1, { filter: Filters.CreepMemoryRoleName('Worker') }),
+        creep.NearbyMyCreepsOfRole('Worker').filter(c => c.FreeCapacity() > 0),
         [RESOURCE_ENERGY],
       ) === OK
     )

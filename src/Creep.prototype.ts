@@ -198,7 +198,9 @@ Object.defineProperties(Creep.prototype, {
   NearbyMyCreeps: {
     configurable: true,
     get(this: Creep): Creep[] {
-      return (nearbyCache(this).myCreeps ??= this.pos.findInRange(FIND_MY_CREEPS, 1));
+      return (nearbyCache(this).myCreeps ??= this.pos.findInRange(FIND_MY_CREEPS, 1, {
+        filter: c => c.id !== this.id,
+      }));
     },
   },
   NearbyMyCreepsOfRole: {
