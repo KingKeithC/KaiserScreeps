@@ -19,7 +19,7 @@ async function run(opts = {}) {
     ...opts,
     ticks: MAX_TICKS,
     rooms: [
-      { name: HOME, roomFixture: 'rcl0-2source-neutral' },
+      { name: HOME, roomFixture: 'rcl1-2source-owned-bare' },
       { name: OTHER, roomFixture: 'rcl0-1source-neutral' },
     ],
     bots: [{ username: USERNAME, rooms: [HOME] }],
