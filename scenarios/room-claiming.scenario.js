@@ -1,8 +1,9 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { createWorld } = require('screeps-integration-tests');
+const { createWorld, spec } = require('screeps-integration-tests');
 const { assertBotWorked } = require('screeps-integration-tests/assertions');
+const { WORK, CARRY, MOVE } = require('screeps-integration-tests/constants');
 
 const USERNAME = 'bot';
 const ORIGIN = 'W0N1';
@@ -26,11 +27,30 @@ async function run(opts = {}) {
     ...opts,
     ticks: MAX_TICKS,
     rooms: [
-      { name: ORIGIN, roomFixture: 'rcl5-2source-owned-with-workers' },
+      {
+        name: ORIGIN,
+        roomFixture: 'rcl5-2source-owned-with-workers',
+        roomOverrides: {
+          creeps: [
+            spec.creep(21, 20, { name: 'Worker1', body: makeBody([WORK, 10], [CARRY, 7], [MOVE, 9]) }),
+            spec.creep(21, 20, { name: 'Worker2', body: makeBody([WORK, 10], [CARRY, 7], [MOVE, 9]) }),
+            spec.creep(15, 33, { name: 'Miner1', body: makeBody([CARRY, 1], [WORK, 10], [MOVE, 5]) }),
+            spec.creep(31, 32, { name: 'Miner2', body: makeBody([CARRY, 1], [WORK, 10], [MOVE, 5]) }),
+          ],
+        },
+      },
       { name: CLAIMABLE1, roomFixture: 'rcl0-2source-neutral' },
       { name: CLAIMABLE2, roomFixture: 'rcl0-1source-neutral' },
       { name: CLAIMABLE3, roomFixture: 'rcl0-2source-neutral' },
     ],
+    memoryOverrides: {
+      creeps: {
+        Worker1: { role: 'Worker', room: ORIGIN, spawning: false },
+        Worker2: { role: 'Worker', room: ORIGIN, spawning: false },
+        Miner1: { role: 'Miner', room: ORIGIN, spawning: false },
+        Miner2: { role: 'Miner', room: ORIGIN, spawning: false },
+      },
+    },
     bots: [{ username: USERNAME, rooms: [ORIGIN], gcl: { level: 4 } }],
     until: {
       maxTicks: MAX_TICKS,

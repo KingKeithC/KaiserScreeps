@@ -28,20 +28,6 @@ const fixture = {
       ),
     ).flat(),
   ],
-  creeps: [
-    spec.creep(21, 20, { name: 'Worker1', roomName: ROOM_NAME, body: makeBody([WORK, 10], [CARRY, 7], [MOVE, 9]) }),
-    spec.creep(21, 20, { name: 'Worker2', roomName: ROOM_NAME, body: makeBody([WORK, 10], [CARRY, 7], [MOVE, 9]) }),
-    spec.creep(15, 33, { name: 'Miner1', roomName: ROOM_NAME, body: makeBody([CARRY, 1], [WORK, 10], [MOVE, 5]) }),
-    spec.creep(31, 32, { name: 'Miner2', roomName: ROOM_NAME, body: makeBody([CARRY, 1], [WORK, 10], [MOVE, 5]) }),
-  ],
-  memoryOverrides: {
-    creeps: {
-      ['Worker1']: { role: 'Worker', room: ROOM_NAME, spawning: false },
-      ['Worker2']: { role: 'Worker', room: ROOM_NAME, spawning: false },
-      ['Miner1']: { role: 'Miner', room: ROOM_NAME, spawning: false },
-      ['Miner2']: { role: 'Miner', room: ROOM_NAME, spawning: false },
-    },
-  },
 };
 
 module.exports = { name: 'rcl5-2source-owned-with-workers', fixture };
