@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const { createWorld, spec } = require('screeps-integration-tests');
 const { assertBotWorked } = require('screeps-integration-tests/assertions');
+const { assertAndSaveMetrics } = require('./metrics-regression');
 
 const HOME = 'W0N1';
 const OTHER = 'W0N2';
@@ -32,6 +33,7 @@ async function run(opts = {}) {
       { name: OTHER, roomFixture: 'rcl0-1source-neutral' },
     ],
     bots: [{ username: USERNAME, rooms: [HOME] }],
+    metrics: { every: 10, rooms: true },
     until: { maxTicks: MAX_TICKS, predicate: ({ report }) => report.finalRcl[HOME] >= TARGET_RCL },
   });
 
@@ -39,8 +41,18 @@ async function run(opts = {}) {
     await world.run();
     assertBotWorked(world.report);
     const finalRCL = await world.getRcl(HOME);
-    console.log(`Reached RCL${finalRCL} in ${HOME} after ${world.ticksRun} ticks.`);
+    console.log(`Reached RCL${finalRCL} in ${HOME} after ${world.report.ticksRun} ticks.`);
     assert.ok(finalRCL >= TARGET_RCL, `the room should have made it to RCL${TARGET_RCL}`);
+    await assertAndSaveMetrics(
+      'bootstrap-to-rcl2',
+      world.report,
+      [
+        { room: HOME, metric: 'creepCount', window: { endTick: 300 }, relativeTolerance: 0.25 },
+        { room: HOME, metric: 'energyAvailable', window: { endTick: 300 }, relativeTolerance: 0.3 },
+        { room: HOME, metric: 'rcl', window: { endTick: 300 } },
+      ],
+      { completionTolerance: 0.1 },
+    );
     return world.report;
   } finally {
     await world.dispose();

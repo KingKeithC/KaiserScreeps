@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { createWorld, spec } = require('screeps-integration-tests');
 const { assertBotWorked } = require('screeps-integration-tests/assertions');
 const { WORK, CARRY, MOVE } = require('screeps-integration-tests/constants');
+const { assertAndSaveMetrics } = require('./metrics-regression');
 
 const USERNAME = 'bot';
 const ORIGIN = 'W0N1';
@@ -52,6 +53,7 @@ async function run(opts = {}) {
       },
     },
     bots: [{ username: USERNAME, rooms: [ORIGIN], gcl: { level: 4 } }],
+    metrics: { every: 10, rooms: true },
     until: {
       maxTicks: MAX_TICKS,
       predicate: async ({ server, bots }) => {
@@ -109,6 +111,7 @@ async function run(opts = {}) {
     // Run to completion
     await world.run();
     assertBotWorked(world.report);
+    console.log(`Finished after ${world.report.ticksRun} ticks.`);
 
     // Gather results for Assertions
     const memory = await world.readMemory(USERNAME);
@@ -138,6 +141,10 @@ async function run(opts = {}) {
     for (const room of CLAIMABLE_ROOMS) {
       assert.ok(originClaimedRooms.includes(room), `${room} should be in ${ORIGIN}'s claimedNearby`);
     }
+    await assertAndSaveMetrics('room-claiming', world.report, [
+      { room: ORIGIN, metric: 'creepCount', window: { endTick: 300 }, relativeTolerance: 0.25 },
+      ...CLAIMABLE_ROOMS.map(room => ({ room, metric: 'creepCount', aggregator: 'latest' })),
+    ]);
     return world.report;
   } finally {
     await world.dispose();
