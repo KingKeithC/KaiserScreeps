@@ -1,24 +1,11 @@
 import { groupBy } from 'lodash';
-import { Filters, RoomPositionString, SerializeRoomPosition, SerializeRoomPositionTriple } from './Collections';
+import { Filters, SerializeRoomPosition, SerializeRoomPositionTriple } from './Collections';
+import { AddDirectionToPosition, RoomMapCoordinates, RoomPositionString } from './Position';
 import { BodyCost, PartCounts } from './CreepUtils';
 import { Logger } from './Logger';
 
-/*
-
-  Standalone Functions/Types related to rooms.
-
-*/
-
-// GenericStoreBase rather than StoreDefinition so unlimited stores (ruins, tombstones) also match.
-export type StoreTargetable = _HasId & _HasRoomPosition & { store: GenericStoreBase };
-export type ResourceContainer = StoreTargetable | Resource;
-
-// getUsedCapacity returns null only for resources the store type does not hold.
-export type StoreAmount = NonNullable<ReturnType<GenericStoreBase['getUsedCapacity']>>;
-
-export type ContainerAndAmount = [ResourceContainer, StoreAmount];
-
-/* ------------- Interfaces ------------- */
+export { AddDirectionToPosition, RoomMapCoordinates };
+export type { ContainerAndAmount, ResourceContainer, StoreAmount, StoreTargetable } from './Position';
 
 export interface HostileInfo {
   type: 'creep' | BuildableStructureConstant;
@@ -29,15 +16,10 @@ export interface HostileInfo {
   partCounts?: { [part: string]: number };
 }
 
-// A single Mining Position
 export interface MiningPosition {
   source: Id<Source> | Id<StructureExtractor>;
   pos: RoomPositionString;
   priority: 1 | 2 | 3;
-}
-
-export function isEqualTo(a: MiningPosition, b: MiningPosition): boolean {
-  return a.pos === b.pos && a.source === b.source;
 }
 
 export interface MineralInfo {
@@ -55,6 +37,12 @@ export interface DepositInfo {
   lastCooldown: number;
   ticksToDecay: number;
 }
+
+/*
+
+  Standalone Functions/Types related to rooms.
+
+*/
 
 /* ------------- Functions ------------- */
 
@@ -333,106 +321,19 @@ export function FindClosestOfRoom(roomNames: string[], targetRoomName: string): 
   return closestRoom;
 }
 
-export function AddDirectionToPosition(
-  pos: RoomPosition,
-  direction: DirectionConstant,
-  distance: number,
-  clampToRoom = true,
-  clampToWorld = true,
-): RoomPosition {
-  let newPosX = pos.x;
-  let newPosY = pos.y;
-  let newPosRoomName = pos.roomName;
-  switch (direction) {
-    case TOP:
-      newPosY -= distance;
-      break;
-    case TOP_RIGHT:
-      newPosY -= distance;
-      newPosX += distance;
-      break;
-    case RIGHT:
-      newPosX += distance;
-      break;
-    case BOTTOM_RIGHT:
-      newPosY += distance;
-      newPosX += distance;
-      break;
-    case BOTTOM:
-      newPosY += distance;
-      break;
-    case BOTTOM_LEFT:
-      newPosY += distance;
-      newPosX -= distance;
-      break;
-    case LEFT:
-      newPosX -= distance;
-      break;
-    case TOP_LEFT:
-      newPosY -= distance;
-      newPosX -= distance;
-      break;
-  }
-
-  if (clampToRoom) {
-    // Clamp x and y to the edge of the room
-    newPosX = Math.max(0, Math.min(49, newPosX));
-    newPosY = Math.max(0, Math.min(49, newPosY));
-  } else {
-    // Find out how many rooms we have moved in the x and y directions
-    const mapDeltaX = Math.floor(newPosX / 50);
-    const mapDeltaY = Math.floor(newPosY / 50);
-
-    // Clamp the new x and y to the 0-49 range within the new room
-    newPosX = ((newPosX % 50) + 50) % 50;
-    newPosY = ((newPosY % 50) + 50) % 50;
-
-    // Update the room name based on how many rooms we have moved in the x and y directions
-    newPosRoomName = AddOffsetToRoomName(pos.roomName, mapDeltaX, mapDeltaY, clampToWorld);
-  }
-
-  return new RoomPosition(newPosX, newPosY, newPosRoomName);
-}
-
 /**
- * Add integer offset of rooms to a given room and return the new room name.
+ * Check if a room is a highway room based on its coordinates.
  *
- * Handles inflections about the North/South and East/West boundaries of the map.
- * (what would be -1 for an axis becomes 0 in the opposite quadrant).
+ * A room is considered a highway room if its X or Y coordinate is a multiple of 10.
  *
- * Also handles wrapping or clamping around the world boundaries based on the `clamp` parameter.
- *
- * @param roomName The name of the room to offset
- * @param offsetX The number of rooms to offset in the x direction
- * @param offsetY The number of rooms to offset in the y direction
- * @param clamp Whether to clamp the coordinates to the world size or wrap around
- * @returns The new room name after applying the offset
+ * @param roomName The name of the room to check
+ * @returns `true` if the room is a highway room, `false` otherwise
  */
-export function AddOffsetToRoomName(roomName: string, offsetX: number, offsetY: number, clamp = true): string {
-  const [mapX, mapY, ew, ns] = RoomMapCoordinates(roomName);
-  const xInflection = mapX + offsetX < 0;
-  const yInflection = mapY + offsetY < 0;
-  const newEw = xInflection ? (ew === 'E' ? 'W' : 'E') : ew;
-  const newNs = yInflection ? (ns === 'N' ? 'S' : 'N') : ns;
-  const xAfterInflection = xInflection ? Math.abs(mapX + offsetX) - 1 : mapX + offsetX;
-  const yAfterInflection = yInflection ? Math.abs(mapY + offsetY) - 1 : mapY + offsetY;
-  const worldSize = Game.map.getWorldSize();
-  const newX = clamp ? Math.max(0, Math.min(worldSize, xAfterInflection)) : xAfterInflection % worldSize;
-  const newY = clamp ? Math.max(0, Math.min(worldSize, yAfterInflection)) : yAfterInflection % worldSize;
-  return `${newEw}${newX}${newNs}${newY}`;
-}
-
-export function RoomMapCoordinates(roomName: string): [number, number, string, string] {
-  const parsed = /^([WE])([0-9]+)([NS])([0-9]+)$/.exec(roomName);
-  if (!parsed) {
-    Logger.warn(`Invalid room name, unable to determine map coordinates`, { roomName });
-    throw new Error(`Invalid room name: ${roomName}`);
-  }
-  const [, ew, mapX, ns, mapY] = parsed;
-  return [Number(mapX), Number(mapY), ew, ns];
-}
-
 export function IsAHighway(roomName: string): boolean {
   const [mapX, mapY] = RoomMapCoordinates(roomName);
   return mapX % 10 === 0 || mapY % 10 === 0;
+}
+
+export function isEqualTo(a: MiningPosition, b: MiningPosition): boolean {
+  return a.pos === b.pos && a.source === b.source;
 }

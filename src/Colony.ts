@@ -16,6 +16,7 @@ import { AssignedTasksWithEntity, FmtRatios, TasksOfEntities } from 'utils/Colle
 import { ErrorMapper } from 'utils/ErrorMapper';
 import { Logger } from 'utils/Logger';
 import { IsAHighway, RefreshRoomSnapshot } from 'utils/RoomUtils';
+import { RoomPathCosts } from 'Data';
 
 declare const global: { Colony: Colony };
 
@@ -162,12 +163,12 @@ export class Colony {
    */
   RoomCostCallback(
     roomOrName: string | Room,
-    ownedRoomCost = 1,
-    highwayRoomCost = 2,
-    neutralRoomCost = 4,
-    neverVisitedCost = 5,
-    allyRoomCost = 6,
-    rivalRoomCost = 10,
+    ownedRoomCost: number = RoomPathCosts.Owned,
+    highwayRoomCost: number = RoomPathCosts.Highway,
+    neutralRoomCost: number = RoomPathCosts.Neutral,
+    neverVisitedCost: number = RoomPathCosts.NeverSeen,
+    allyRoomCost: number = RoomPathCosts.Ally,
+    rivalRoomCost: number = RoomPathCosts.Rival,
   ): number {
     const roomName = typeof roomOrName === 'string' ? roomOrName : roomOrName.name;
     if (IsAHighway(roomName)) return highwayRoomCost;
@@ -222,9 +223,7 @@ export class Colony {
   /**
    * Like the RoomCostMatrixMapper, but generates a new cost matrix instead of modifying an existing one.
    */
-  RoomCostMatrixGenerator(roomName: string, avoidCreeps = true, avoidInvisible = true): boolean | CostMatrix {
-    const cost = this.RoomCostCallback(roomName);
-    if (cost === 0) return false;
+  RoomCostMatrixGenerator(roomName: string, avoidCreeps = true, avoidInvisible = true): false | CostMatrix {
     const visibleRoom = Game.rooms[roomName];
     if (!visibleRoom) {
       if (avoidInvisible) return false;
@@ -236,7 +235,6 @@ export class Colony {
         ? PathFinder.CostMatrix.deserialize(mem.pathfindingCostMatrix)
         : new PathFinder.CostMatrix();
     }
-
     return avoidCreeps ? visibleRoom.CreepsCostMatrix : visibleRoom.StructuresCostMatrix;
   }
 

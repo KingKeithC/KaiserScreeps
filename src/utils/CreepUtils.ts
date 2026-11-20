@@ -1,5 +1,5 @@
 import { countBy, Dictionary } from 'lodash';
-import { DeserializeRoomPosition, RoomPositionString } from './Collections';
+import { DeserializeRoomPosition, RoomPositionString } from './Position';
 
 /** Closest target by path, ignoring creeps as obstacles so the search doesn't stall on traffic. */
 export function ClosestByPath<T extends _HasRoomPosition>(creep: Creep, targets: T[]): T | null {

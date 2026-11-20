@@ -1,4 +1,5 @@
 import type { Colony } from 'Colony';
+import { RoomPathCosts } from 'Data';
 import { some } from 'lodash';
 import { Miner } from 'roles/Miner';
 import type { CreepRole } from 'roles/Role';
@@ -94,11 +95,13 @@ declare global {
     readonly IsFull: boolean;
     readonly EnergyRatio: number;
     readonly MovePaths: Map<MoveMode, MovePath>;
-    IsAllyPathable: boolean;
-    IsRivalPathable: boolean;
-    IsNeutralPathable: boolean;
-    IsHighwayPathable: boolean;
-    IsNeverSeenRoomPathable: boolean;
+    OwnedRoomPathCost: number;
+    ClaimedRoomPathCost: number;
+    AllyRoomPathCost: number;
+    RivalRoomPathCost: number;
+    NeutralRoomPathCost: number;
+    HighwayRoomPathCost: number;
+    NeverSeenRoomPathCost: number;
     LifetimeIdle: number;
     LifetimeStuck: number;
     IntendedToMove: boolean;
@@ -301,52 +304,79 @@ Object.defineProperties(Creep.prototype, {
       const existing = creepState(this).movePaths;
       if (existing) return existing;
       if (!this.memory.movePaths) return (creepState(this).movePaths = new Map<MoveMode, MovePath>());
-      return (creepState(this).movePaths = new Map<MoveMode, MovePath>(...Object.entries(this.memory.movePaths)));
+      return (creepState(this).movePaths = new Map<MoveMode, MovePath>(
+        Object.entries(this.memory.movePaths) as [MoveMode, MovePath][],
+      ));
     },
   },
-  IsAllyPathable: {
+  OwnedRoomPathCost: {
+    // Owned rooms should have the lowest cost.
     configurable: true,
-    get(this: Creep): boolean {
-      return (this.memory.isAllyPathable ??= false);
+    get(this: Creep): number {
+      return (this.memory.ownedRoomPathCost ??= RoomPathCosts.Owned);
     },
-    set(this: Creep, value: boolean) {
-      this.memory.isAllyPathable = value;
+    set(this: Creep, value: number) {
+      this.memory.ownedRoomPathCost = value;
     },
   },
-  IsRivalPathable: {
+  ClaimedRoomPathCost: {
+    // Claimed rooms should have a low cost, but higher than owned rooms.
     configurable: true,
-    get(this: Creep): boolean {
-      return (this.memory.isRivalPathable ??= true);
+    get(this: Creep): number {
+      return (this.memory.claimedRoomPathCost ??= RoomPathCosts.Claimed);
     },
-    set(this: Creep, value: boolean) {
-      this.memory.isRivalPathable = value;
+    set(this: Creep, value: number) {
+      this.memory.claimedRoomPathCost = value;
     },
   },
-  IsNeutralPathable: {
+  HighwayRoomPathCost: {
+    // Highway rooms are next lowest in cost after owned rooms.
     configurable: true,
-    get(this: Creep): boolean {
-      return (this.memory.isNeutralPathable ??= true);
+    get(this: Creep): number {
+      return (this.memory.highwayRoomPathCost ??= RoomPathCosts.Highway);
     },
-    set(this: Creep, value: boolean) {
-      this.memory.isNeutralPathable = value;
+    set(this: Creep, value: number) {
+      this.memory.highwayRoomPathCost = value;
     },
   },
-  IsHighwayPathable: {
+  NeutralRoomPathCost: {
+    // Neutral rooms have a moderate path cost.
     configurable: true,
-    get(this: Creep): boolean {
-      return (this.memory.isHighwayPathable ??= true);
+    get(this: Creep): number {
+      return (this.memory.neutralRoomPathCost ??= RoomPathCosts.Neutral);
     },
-    set(this: Creep, value: boolean) {
-      this.memory.isHighwayPathable = value;
+    set(this: Creep, value: number) {
+      this.memory.neutralRoomPathCost = value;
     },
   },
-  IsNeverSeenRoomPathable: {
+  AllyRoomPathCost: {
+    // Ally rooms are allowed, but a high cost.
     configurable: true,
-    get(this: Creep): boolean {
-      return (this.memory.isNeverSeenRoomPathable ??= false);
+    get(this: Creep): number {
+      return (this.memory.allyRoomPathCost ??= RoomPathCosts.Ally);
     },
-    set(this: Creep, value: boolean) {
-      this.memory.isNeverSeenRoomPathable = value;
+    set(this: Creep, value: number) {
+      this.memory.allyRoomPathCost = value;
+    },
+  },
+  RivalRoomPathCost: {
+    // Creeps should not path into rival rooms.
+    configurable: true,
+    get(this: Creep): number {
+      return (this.memory.rivalRoomPathCost ??= RoomPathCosts.Rival);
+    },
+    set(this: Creep, value: number) {
+      this.memory.rivalRoomPathCost = value;
+    },
+  },
+  NeverSeenRoomPathCost: {
+    // Creeps should not path into unseen rooms.
+    configurable: true,
+    get(this: Creep): number {
+      return (this.memory.neverSeenRoomPathCost ??= RoomPathCosts.NeverSeen);
+    },
+    set(this: Creep, value: number) {
+      this.memory.neverSeenRoomPathCost = value;
     },
   },
   LifetimeIdle: {
@@ -659,6 +689,7 @@ function doTask(creep: Creep, currentTask: CreepTask | null): CreepTask | null {
 
 Creep.prototype.DoTasks = function (this: Creep, maxAttempts = 5): void {
   for (let i = 0; i < maxAttempts; i++) {
+    this.HandleUnpathableRoomOrTarget();
     if (!canStillAct(this, maxAttempts)) return;
     this.currentTask = doTask(this, this.currentTask);
   }
@@ -672,14 +703,25 @@ Creep.prototype.MoveIntoRoomIfOnEdge = function (this: Creep): void {
 
 Creep.prototype.HandleUnpathableRoomOrTarget = function (this: Creep): void {
   // Clear saved path if the current room is unpathable
-  if (this.colony.RoomCostCallback(this.pos.roomName) === 0) {
+  if (
+    this.colony.RoomCostCallback(
+      this.pos.roomName,
+      this.OwnedRoomPathCost,
+      this.HighwayRoomPathCost,
+      this.NeutralRoomPathCost,
+      this.NeverSeenRoomPathCost,
+      this.AllyRoomPathCost,
+      this.RivalRoomPathCost,
+    ) === 0
+  ) {
     this.log.warn('Creep is in an unpathable room, deleting path', {
       unpathableRoom: this.room.name,
-      IsAllyPathable: this.IsAllyPathable,
-      IsRivalPathable: this.IsRivalPathable,
-      IsNeutralPathable: this.IsNeutralPathable,
-      IsHighwayPathable: this.IsHighwayPathable,
-      IsNeverSeenRoomPathable: this.IsNeverSeenRoomPathable,
+      OwnedRoomPathCost: this.OwnedRoomPathCost,
+      HighwayRoomPathCost: this.HighwayRoomPathCost,
+      NeutralRoomPathCost: this.NeutralRoomPathCost,
+      NeverSeenRoomPathCost: this.NeverSeenRoomPathCost,
+      AllyRoomPathCost: this.AllyRoomPathCost,
+      RivalRoomPathCost: this.RivalRoomPathCost,
     });
     this.ClearMovePath(this.memory.moveMode);
     return;
@@ -689,14 +731,25 @@ Creep.prototype.HandleUnpathableRoomOrTarget = function (this: Creep): void {
   const task = this.currentTask;
   if (!task) return;
   if (!(task instanceof TargetTask)) return;
-  if (this.colony.RoomCostCallback(task.targetRoomPosition.roomName) === 0) {
+  if (
+    this.colony.RoomCostCallback(
+      task.targetRoomPosition.roomName,
+      this.OwnedRoomPathCost,
+      this.HighwayRoomPathCost,
+      this.NeutralRoomPathCost,
+      this.NeverSeenRoomPathCost,
+      this.AllyRoomPathCost,
+      this.RivalRoomPathCost,
+    ) === 0
+  ) {
     this.log.warn('Creep is targeting an unpathable room, cancelling task', {
       unpathableRoom: task.targetRoomPosition.roomName,
-      IsAllyPathable: this.IsAllyPathable,
-      IsRivalPathable: this.IsRivalPathable,
-      IsNeutralPathable: this.IsNeutralPathable,
-      IsHighwayPathable: this.IsHighwayPathable,
-      IsNeverSeenRoomPathable: this.IsNeverSeenRoomPathable,
+      OwnedRoomPathCost: this.OwnedRoomPathCost,
+      HighwayRoomPathCost: this.HighwayRoomPathCost,
+      NeutralRoomPathCost: this.NeutralRoomPathCost,
+      NeverSeenRoomPathCost: this.NeverSeenRoomPathCost,
+      AllyRoomPathCost: this.AllyRoomPathCost,
+      RivalRoomPathCost: this.RivalRoomPathCost,
     });
     this.finishCurrentTask();
   }

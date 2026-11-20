@@ -1137,7 +1137,6 @@ Room.prototype.RunCreeps = function (this: Room): void {
     c.role.TickCreep(c);
     c.DoTasks();
     c.MoveIntoRoomIfOnEdge();
-    c.HandleUnpathableRoomOrTarget();
   }
 
   for (const role of Object.values(this.colony.Roles)) role.RoomTickEnd(this);

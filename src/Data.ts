@@ -133,3 +133,5 @@ export const CreepActionRanges = {
   upgradeController: 3,
   withdraw: 1,
 };
+
+export const RoomPathCosts = { Owned: 1, Claimed: 2, Highway: 2, Neutral: 3, Ally: 7, Rival: 0, NeverSeen: 0 } as const;

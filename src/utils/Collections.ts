@@ -1,4 +1,24 @@
-import { AddDirectionToPosition, ResourceContainer } from './RoomUtils';
+import type { ResourceContainer, RoomPositionString, SerializedPath } from './Position';
+
+export {
+  AddDirectionToPosition,
+  AddOffsetToRoomName,
+  DeserializePath,
+  DeserializeRoomPosition,
+  RoomMapCoordinates,
+  SerializePath,
+  SerializeRoomPosition,
+  SerializeRoomPositionTriple,
+} from './Position';
+
+export type {
+  ContainerAndAmount,
+  ResourceContainer,
+  RoomPositionString,
+  SerializedPath,
+  StoreAmount,
+  StoreTargetable,
+} from './Position';
 
 export interface NamedEntity {
   readonly name: string;
@@ -80,113 +100,14 @@ export function MakeBody(...opts: [BodyPartConstant, number][]): BodyPartConstan
   return result;
 }
 
-export type RoomPositionString = string;
-
-export function SerializeRoomPosition(pos: RoomPosition): RoomPositionString {
-  return SerializeRoomPositionTriple(pos.x, pos.y, pos.roomName);
-}
-
-export function SerializeRoomPositionTriple(x: number, y: number, roomName: string): RoomPositionString {
-  return `${roomName}:${x}:${y}`;
-}
-
-export function DeserializeRoomPosition(str: RoomPositionString): RoomPosition {
-  const [roomName, xStr, yStr] = str.split(':');
-  const x = Number.parseInt(xStr, 10);
-  const y = Number.parseInt(yStr, 10);
-  return new RoomPosition(x, y, roomName);
-}
-
-type SerializedPath = string;
-
-export function SerializePath(path: RoomPosition[]): SerializedPath {
-  const moves: DirectionConstant[] = [];
-  for (let index = 1; index < path.length; index++) moves.push(path[index - 1].getDirectionTo(path[index]));
-  return SerializeRoomPosition(path[0]) + '|' + moves.join('');
-}
-
-export function DeserializePath(str: SerializedPath): RoomPosition[] {
-  const [startStr, movesStr] = str.split('|');
-  const startPos = DeserializeRoomPosition(startStr);
-  const path: RoomPosition[] = [startPos];
-  for (const move of movesStr)
-    path.push(AddDirectionToPosition(path[path.length - 1], Number(move) as DirectionConstant, 1, false));
-
-  return path;
-}
-
-export function PositionsAreAdjacent(pos1: RoomPosition, pos2: RoomPosition): boolean {
-  const xDiff = Math.abs(pos1.x - pos2.x);
-  const yDiff = Math.abs(pos1.y - pos2.y);
-  if (pos1.roomName !== pos2.roomName) return false;
-  if (xDiff === 0 && yDiff === 0) return false;
-  return xDiff <= 1 && yDiff <= 1;
-}
-
-export function FormatStructureHits(s: AnyStructure, precision = 3, includeUnits = true): string {
-  const health = ((s.hits / s.hitsMax) * 100).toPrecision(precision);
-  return `Hits: %${health}${includeUnits ? ` (${s.hits}/${s.hitsMax})` : ''}`;
-}
-
-/**
- * Divide a value by another value and pretty print the result.
- *
- * Can optionally include the totals or other related numbers that formed the result.
- *
- * @param numerator The main numerator or 'Current' value for the calculated percent.
- * @param denominator The main denominator or 'Limit' value for the calculated percent.
- * @param withTotal Include the total amounts that went into the 'Current/Total' calculation.
- * @param extraTotals Additional totals to include in the 'withTotal' section after the main values.
- * @param precision Format all floats to this many places before rendering.
- * @param units An optional unit to append in the `withTotal` section.
- * @param unitsPlaceValue How many of the underlying values are represented by 1 `units`.
- * @returns A formatted string for logging.
- */
-export function FmtRatios(
-  numerator: number,
-  denominator: number,
-  withTotal = false,
-  extraTotals: number[] = [],
-  precision = 2,
-  units = '',
-  unitsPlaceValue = 1,
-): string {
-  if (denominator === 0) return 'Cant Div By Zero!!!';
-
-  // Start with the main ratio
-  let ret = ((numerator / denominator) * 100).toFixed(precision);
-
-  // If a total is to be included, wrap it in parens and append to the end after a space
-  if (withTotal) {
-    const ratios = [
-      // Current
-      numerator / unitsPlaceValue,
-
-      // Total
-      denominator / unitsPlaceValue,
-
-      // Optional Totals for groups above this, should use the same units as the main calculation.
-      ...extraTotals.map(t => t / unitsPlaceValue),
-    ];
-
-    ret += ' (';
-    ret += ratios.map(curr => `${curr.toFixed(precision)}${units}`).join(' / ');
-    ret += ')';
-  }
-
-  // Return string prepended with a percent sign
-  return '%' + ret;
-}
-
 export function ResourceContainerUsedRatio(target: ResourceContainer): string {
   let current = 0;
   let capacity = 1;
   if (target instanceof Resource) {
     current = target.amount;
-    capacity = 1; // Unlimited for Resource, so just set to 1 to not cause div by zero.
   } else if ('store' in target) {
     current = target.store.getUsedCapacity() ?? 0;
-    capacity = target.store.getCapacity() ?? 1; // Null for Ruins, so default to 1.
+    capacity = target.store.getCapacity() ?? 1;
   } else throw new Error(`Unhandled ResourceContainer: ${target}`);
   return ((current / capacity) * 100).toFixed(2);
 }
@@ -259,7 +180,6 @@ export interface SerializedMovePath {
   origin: RoomPositionString;
   goal: RoomPositionString;
   path: SerializedPath;
-
   time: number;
   moveMode: MoveMode;
   range: number;
@@ -269,8 +189,42 @@ export interface MovePath {
   origin: RoomPosition;
   goal: RoomPosition;
   path: RoomPosition[];
-
   time: number;
   moveMode: MoveMode;
   range: number;
+}
+
+export function PositionsAreAdjacent(pos1: RoomPosition, pos2: RoomPosition): boolean {
+  const xDiff = Math.abs(pos1.x - pos2.x);
+  const yDiff = Math.abs(pos1.y - pos2.y);
+  if (pos1.roomName !== pos2.roomName) return false;
+  if (xDiff === 0 && yDiff === 0) return false;
+  return xDiff <= 1 && yDiff <= 1;
+}
+
+export function FormatStructureHits(s: AnyStructure, precision = 3, includeUnits = true): string {
+  const health = ((s.hits / s.hitsMax) * 100).toPrecision(precision);
+  return `Hits: %${health}${includeUnits ? ` (${s.hits}/${s.hitsMax})` : ''}`;
+}
+
+export function FmtRatios(
+  numerator: number,
+  denominator: number,
+  withTotal = false,
+  extraTotals: number[] = [],
+  precision = 2,
+  units = '',
+  unitsPlaceValue = 1,
+): string {
+  if (denominator === 0) return 'Cant Div By Zero!!!';
+  let ret = ((numerator / denominator) * 100).toFixed(precision);
+  if (withTotal) {
+    const ratios = [
+      numerator / unitsPlaceValue,
+      denominator / unitsPlaceValue,
+      ...extraTotals.map(t => t / unitsPlaceValue),
+    ];
+    ret += ' (' + ratios.map(curr => `${curr.toFixed(precision)}${units}`).join(' / ') + ')';
+  }
+  return '%' + ret;
 }

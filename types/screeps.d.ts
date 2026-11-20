@@ -20,11 +20,13 @@ declare global {
     intendedToMove?: boolean;
     avoidNeverSeenRooms?: boolean;
     enableSwitchMoveMode?: boolean;
-    isAllyPathable?: boolean;
-    isRivalPathable?: boolean;
-    isNeutralPathable?: boolean;
-    isHighwayPathable?: boolean;
-    isNeverSeenRoomPathable?: boolean;
+    ownedRoomPathCost?: number;
+    allyRoomPathCost?: number;
+    rivalRoomPathCost?: number;
+    neutralRoomPathCost?: number;
+    highwayRoomPathCost?: number;
+    neverSeenRoomPathCost?: number;
+    claimedRoomPathCost?: number;
     _move?: { dest: { x: number; y: number; room: string }; time: number; path: string; room: string };
   }
 
