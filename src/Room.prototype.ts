@@ -27,6 +27,7 @@ import {
   GetMinesForRoom,
   GetMiningPositions,
   HostileInfo,
+  IsAHighway,
   MiningPosition,
 } from 'utils/RoomUtils';
 
@@ -159,6 +160,13 @@ declare global {
     DrawCostMatrixOverlay(): void;
     TickTower(tower: StructureTower, hostiles: Creep[], weakestFriendly?: Creep): void;
     BuildRoads(): void;
+    IsRoomPathable(
+      isAllyPathable: boolean,
+      isRivalPathable: boolean,
+      isNeutralPathable: boolean,
+      isHighwayPathable?: boolean,
+      defaultPathable?: boolean,
+    ): boolean;
     ClaimedNearby: string[];
     readonly EnableVisuals: boolean;
     readonly Hostiles: Creep[];
@@ -1128,6 +1136,7 @@ Room.prototype.RunCreeps = function (this: Room): void {
     c.role.TickCreep(c);
     c.DoTasks();
     c.MoveIntoRoomIfOnEdge();
+    c.HandleUnpathableRoomOrTarget();
   }
 
   for (const role of Object.values(this.colony.Roles)) role.RoomTickEnd(this);
@@ -1470,6 +1479,22 @@ Room.prototype.BuildRoads = function (this: Room): void {
       end.remove();
     }
   }
+};
+
+Room.prototype.IsRoomPathable = function (
+  this: Room,
+  isAllyPathable: boolean,
+  isRivalPathable: boolean,
+  isNeutralPathable: boolean,
+  isHighwayPathable: boolean,
+  defaultPathable: boolean,
+): boolean {
+  if (IsAHighway(this.name)) return isHighwayPathable;
+  if (!this.controller || !this.controller.owner) return isNeutralPathable;
+  if (this.controller.owner.username === Memory.username) return true;
+  if (this.colony.IsAlly(this.controller.owner.username)) return isAllyPathable;
+  if (this.colony.IsRival(this.controller.owner.username)) return isRivalPathable;
+  return defaultPathable;
 };
 
 export {};

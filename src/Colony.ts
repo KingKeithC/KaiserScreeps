@@ -15,7 +15,7 @@ import { TradingSystem } from 'Trading';
 import { AssignedTasksWithEntity, FmtRatios, TasksOfEntities } from 'utils/Collections';
 import { ErrorMapper } from 'utils/ErrorMapper';
 import { Logger } from 'utils/Logger';
-import { RefreshRoomSnapshot } from 'utils/RoomUtils';
+import { IsAHighway, RefreshRoomSnapshot } from 'utils/RoomUtils';
 
 declare const global: { Colony: Colony };
 
@@ -145,10 +145,60 @@ export class Colony {
     return this.Rivals.includes(username);
   }
 
-  CostCallback(roomName: string, matrix: CostMatrix, accountForCreeps = true): CostMatrix | void {
-    const myRoom = this.Rooms.get(roomName);
-    if (!myRoom?.controller?.my) return matrix;
-    return accountForCreeps ? myRoom.CreepsCostMatrix : myRoom.StructuresCostMatrix;
+  IsRoomPathable(
+    roomOrName: string | Room,
+    isNeverSeenRoomPathable = false,
+    isAllyPathable = false,
+    isRivalPathable = true,
+    isNeutralPathable = true,
+    isHighwayPathable = true,
+    defaultPathable = false,
+  ): boolean {
+    const roomName = typeof roomOrName === 'string' ? roomOrName : roomOrName.name;
+    const room = typeof roomOrName === 'string' ? Game.rooms[roomName] : roomOrName;
+
+    // If we have a visible room object, use its pathable status.
+    if (room)
+      return room.IsRoomPathable(
+        isAllyPathable,
+        isRivalPathable,
+        isNeutralPathable,
+        isHighwayPathable,
+        defaultPathable,
+      );
+
+    // Highway rooms are always considered pathable.
+    const isHighway = IsAHighway(roomName);
+    if (isHighway) return isHighwayPathable;
+
+    // Lookup any memory for this room.
+    const mem = Memory.rooms[roomName];
+
+    // Avoid rooms that have never been seen if the flag is set.
+    if (!mem || mem.lastVisited === undefined) return isNeverSeenRoomPathable;
+
+    // If the room has an owner, check if it's an ally or rival.
+    if (mem.owner) {
+      if (this.IsAlly(mem.owner)) return isAllyPathable;
+      if (this.IsRival(mem.owner)) return isRivalPathable;
+      return false; // Non-ally, non-rival owned room is not pathable.
+    }
+
+    // Neutral rooms
+    return isNeutralPathable;
+  }
+
+  CostCallback(
+    roomName: string,
+    matrix: CostMatrix,
+    accountForCreeps = true,
+    avoidNeverSeenRooms = true,
+  ): CostMatrix | void {
+    const pathable = this.IsRoomPathable(roomName, !avoidNeverSeenRooms);
+    if (!pathable) return;
+    const visibleRoom = Game.rooms[roomName];
+    if (!visibleRoom) return matrix;
+    return accountForCreeps ? visibleRoom.CreepsCostMatrix : visibleRoom.StructuresCostMatrix;
   }
 
   OnGlobalReset(): void {

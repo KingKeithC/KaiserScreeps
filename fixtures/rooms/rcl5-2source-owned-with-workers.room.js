@@ -28,6 +28,22 @@ const fixture = {
       ),
     ).flat(),
   ],
+  terrain: {
+    walls: [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 0, y: 1 },
+      { x: 49, y: 0 },
+      { x: 48, y: 0 },
+      { x: 49, y: 1 },
+      { x: 0, y: 49 },
+      { x: 1, y: 49 },
+      { x: 0, y: 48 },
+      { x: 49, y: 49 },
+      { x: 48, y: 49 },
+      { x: 49, y: 48 },
+    ],
+  },
 };
 
 module.exports = { name: 'rcl5-2source-owned-with-workers', fixture };

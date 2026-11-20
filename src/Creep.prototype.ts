@@ -2,7 +2,7 @@ import type { Colony } from 'Colony';
 import { Colours } from 'Data';
 import { Miner } from 'roles/Miner';
 import type { CreepRole } from 'roles/Role';
-import { Mine, Transfer } from 'tasks';
+import { Mine, TargetTask, Transfer } from 'tasks';
 import { CreepTask, DeserializeTask } from 'tasks/types';
 import { DeserializeRoomPosition, Filters, OK_MOVE_DONE, SerializeRoomPosition, Sorts } from 'utils/Collections';
 import { FromEdgeIntoRoom as DirectionIntoRoomFromEdge, EdgeStoodOn } from 'utils/CreepUtils';
@@ -84,6 +84,11 @@ declare global {
     readonly IsEmpty: boolean;
     readonly IsFull: boolean;
     readonly EnergyRatio: number;
+    IsAllyPathable: boolean;
+    IsRivalPathable: boolean;
+    IsNeutralPathable: boolean;
+    IsHighwayPathable: boolean;
+    IsNeverSeenRoomPathable: boolean;
     LifetimeIdle: number;
     LifetimeStuck: number;
     IntendedToMove: boolean;
@@ -104,6 +109,8 @@ declare global {
     MoveCreep(target: RoomPosition | { pos: RoomPosition }, opts?: MoveToOpts): ScreepsReturnCode | typeof OK_MOVE_DONE;
     DoTasks(maxAttempts?: number): void;
     MoveIntoRoomIfOnEdge(): void;
+    HandleUnpathableRoomOrTarget(): void;
+    ClearMovePath(): void;
   }
 }
 
@@ -276,6 +283,51 @@ Object.defineProperties(Creep.prototype, {
       return this.UsedCapacity(RESOURCE_ENERGY) / this.store.getCapacity(RESOURCE_ENERGY);
     },
   },
+  IsAllyPathable: {
+    configurable: true,
+    get(this: Creep): boolean {
+      return (this.memory.isAllyPathable ??= false);
+    },
+    set(this: Creep, value: boolean) {
+      this.memory.isAllyPathable = value;
+    },
+  },
+  IsRivalPathable: {
+    configurable: true,
+    get(this: Creep): boolean {
+      return (this.memory.isRivalPathable ??= true);
+    },
+    set(this: Creep, value: boolean) {
+      this.memory.isRivalPathable = value;
+    },
+  },
+  IsNeutralPathable: {
+    configurable: true,
+    get(this: Creep): boolean {
+      return (this.memory.isNeutralPathable ??= true);
+    },
+    set(this: Creep, value: boolean) {
+      this.memory.isNeutralPathable = value;
+    },
+  },
+  IsHighwayPathable: {
+    configurable: true,
+    get(this: Creep): boolean {
+      return (this.memory.isHighwayPathable ??= true);
+    },
+    set(this: Creep, value: boolean) {
+      this.memory.isHighwayPathable = value;
+    },
+  },
+  IsNeverSeenRoomPathable: {
+    configurable: true,
+    get(this: Creep): boolean {
+      return (this.memory.isNeverSeenRoomPathable ??= false);
+    },
+    set(this: Creep, value: boolean) {
+      this.memory.isNeverSeenRoomPathable = value;
+    },
+  },
   LifetimeIdle: {
     configurable: true,
     get(this: Creep): number {
@@ -391,7 +443,8 @@ function moveLong(creep: Creep, pos: RoomPosition, opts?: MoveToOpts): ScreepsRe
   const accountForCreeps = false;
   return creep.moveTo(pos, {
     ...opts,
-    costCallback: (rn: string, cm: CostMatrix) => creep.colony.CostCallback(rn, cm, accountForCreeps),
+    costCallback: (rn: string, cm: CostMatrix) =>
+      creep.colony.CostCallback(rn, cm, accountForCreeps, !creep.IsNeverSeenRoomPathable),
     visualizePathStyle: Memory.globalEnablePathVisuals ? { stroke: Colours.PATH_LONG, lineStyle: 'solid' } : undefined,
     reusePath: 50,
     plainCost: creep.AssignedRoom.PathfindingParams.WalkableCost,
@@ -404,7 +457,8 @@ function moveAvoidCreeps(creep: Creep, pos: RoomPosition, opts?: MoveToOpts): Sc
   const accountForCreeps = true;
   return creep.moveTo(pos, {
     ...opts,
-    costCallback: (rn: string, cm: CostMatrix) => creep.colony.CostCallback(rn, cm, accountForCreeps),
+    costCallback: (rn: string, cm: CostMatrix) =>
+      creep.colony.CostCallback(rn, cm, accountForCreeps, !creep.IsNeverSeenRoomPathable),
     visualizePathStyle: Memory.globalEnablePathVisuals
       ? { stroke: Colours.PATH_STUCK, lineStyle: 'dotted' }
       : undefined,
@@ -601,6 +655,62 @@ Creep.prototype.MoveIntoRoomIfOnEdge = function (this: Creep): void {
   const awayFromEdge = DirectionIntoRoomFromEdge(EdgeStoodOn(this.pos));
   if (!awayFromEdge) return;
   if (this.move(awayFromEdge) === OK) this.IntendedToMove = true;
+};
+
+Creep.prototype.HandleUnpathableRoomOrTarget = function (this: Creep): void {
+  // Clear saved path if the current room is unpathable
+  if (
+    !this.room.IsRoomPathable(
+      this.IsAllyPathable,
+      this.IsRivalPathable,
+      this.IsNeutralPathable,
+      this.IsHighwayPathable,
+      this.IsNeverSeenRoomPathable,
+    )
+  ) {
+    this.log.warn('Creep is in an unpathable room, deleting path', {
+      unpathableRoom: this.room.name,
+      IsAllyPathable: this.IsAllyPathable,
+      IsRivalPathable: this.IsRivalPathable,
+      IsNeutralPathable: this.IsNeutralPathable,
+      IsHighwayPathable: this.IsHighwayPathable,
+      IsNeverSeenRoomPathable: this.IsNeverSeenRoomPathable,
+    });
+    // eslint-disable-next-line no-underscore-dangle
+    this.ClearMovePath();
+    return;
+  }
+
+  // Cancel task if the target room is unpathable
+  const task = this.currentTask;
+  if (!task) return;
+  if (!(task instanceof TargetTask)) return;
+  if (
+    !this.colony.IsRoomPathable(
+      task.targetRoomPosition.roomName,
+      this.IsNeverSeenRoomPathable,
+      this.IsAllyPathable,
+      this.IsRivalPathable,
+      this.IsNeutralPathable,
+      this.IsHighwayPathable,
+      this.IsNeverSeenRoomPathable,
+    )
+  ) {
+    this.log.warn('Creep is targeting an unpathable room, cancelling task', {
+      unpathableRoom: task.targetRoomPosition.roomName,
+      IsAllyPathable: this.IsAllyPathable,
+      IsRivalPathable: this.IsRivalPathable,
+      IsNeutralPathable: this.IsNeutralPathable,
+      IsHighwayPathable: this.IsHighwayPathable,
+      IsNeverSeenRoomPathable: this.IsNeverSeenRoomPathable,
+    });
+    this.finishCurrentTask();
+  }
+};
+
+Creep.prototype.ClearMovePath = function (this: Creep): void {
+  // eslint-disable-next-line no-underscore-dangle
+  delete this.memory._move;
 };
 
 export {};

@@ -27,6 +27,7 @@ export class Scout extends CreepRoleBase implements CreepRole {
 
   OnSpawn(creep: Creep): void {
     creep.notifyWhenAttacked(false);
+    creep.IsNeverSeenRoomPathable = true;
   }
 
   TickCreep(creep: Creep): void {

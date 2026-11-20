@@ -6,7 +6,7 @@ const { assertNoErrors } = require('screeps-integration-tests/assertions');
 const { MOVE } = require('screeps-integration-tests/constants');
 
 const USERNAME = 'bot';
-const CREEP_NAME = 'route-test-worker';
+const CREEP_NAME = 'route-test-scout';
 
 const ORIGIN = 'W0N0';
 const TARGET = 'W2N1';
@@ -28,23 +28,35 @@ const MAX_TICKS = 1000;
  * T/N = rcl0-2source-neutral
  * X   = 2source-invader
  *
+ * Scouts are expected to navigate through the fog of war from O to T.
+ * They have no initial knowledge of the map, so will try to take the shortest
+ * path through the X rooms.
+ *
+ * They should see that the X rooms are not pathable and then re-path around the X rooms,
+ * spending at little time as possible lingering in the X rooms.
+ *
+ * Non-Scouts should not enter an X room at all.
+ *
  * At Init:
  * - bot only owns/sees room O
- * - O has a Worker with a Move task to within range 5 of {25, 25, T}.
+ * - O has a Scout with a Move task to within range 5 of {25, 25, T}.
  *
- * Succeeds:
- * - when move task isComplete
- * - AND worker within range 5 of {25, 25, T}.
+ * Succeeds when all:
+ * - Move task isComplete
+ * - Scout within range 5 of {25, 25, T}.
  *
- * Fails:
- * - If not succeeds before 1000 max ticks.
- * - When Worker is in an X room
- * - OR move task isComplete
- *   - AND worker not within range 5 of {25, 25, T}
+ * Fails when any:
+ * - Max ticks is reached.
+ * - Creep other than Scout is in an X room
+ * - Scout is in an X room AND more than 2 tiles from an exit/edge
+ * - Scout's task is not a move task AND not within range 5 of {25, 25, T}
  */
 async function run(opts = {}) {
   let succeeded = false;
-  let taskReachedComplete = false;
+
+  const isNearExit = creep => Math.min(creep.x, creep.y, 49 - creep.x, 49 - creep.y) <= 2;
+  const isInTargetRange = creep =>
+    creep.room === TARGET && Math.abs(creep.x - TARGET_POS.x) <= 5 && Math.abs(creep.y - TARGET_POS.y) <= 5;
 
   const initialMemory = opts.memoryOverrides ?? {};
   const botMemory = initialMemory[USERNAME] ?? initialMemory;
@@ -71,9 +83,10 @@ async function run(opts = {}) {
           ...botMemory.creeps,
           [CREEP_NAME]: {
             ...botMemory.creeps?.[CREEP_NAME],
-            role: 'Worker',
+            role: 'Scout',
             room: ORIGIN,
             spawning: false,
+            avoidNeverSeenRooms: false,
             currentTask: {
               action: '\ud83d\udc63',
               isCompleteFlag: false,
@@ -86,21 +99,35 @@ async function run(opts = {}) {
     },
     until: { maxTicks: MAX_TICKS, predicate: () => succeeded },
     onTick: async currentWorld => {
-      const creeps = await currentWorld.find({ type: 'creep', name: CREEP_NAME, user: currentWorld.botId(USERNAME) });
-      const worker = creeps[0];
-      if (!worker) return;
-
-      assert.ok(!INVADER_ROOMS.includes(worker.room), `${CREEP_NAME} entered invader room ${worker.room}`);
-
       const memory = await currentWorld.readMemory(USERNAME);
+      const ownedCreeps = await currentWorld.find({ type: 'creep', user: currentWorld.botId(USERNAME) });
+
+      for (const creep of ownedCreeps) {
+        if (!INVADER_ROOMS.includes(creep.room)) continue;
+
+        const creepMemory = memory.creeps?.[creep.name];
+        if (creepMemory?.role !== 'Scout') {
+          assert.fail(`${creep.name} (role ${creepMemory?.role ?? 'unknown'}) entered invader room ${creep.room}`);
+        }
+
+        if (!isNearExit(creep)) {
+          assert.fail(
+            `Scout ${creep.name} remained more than 2 tiles from an exit in invader room ${creep.room}:${creep.x}:${creep.y}`,
+          );
+        }
+      }
+
+      const scout = ownedCreeps.find(creep => creep.name === CREEP_NAME);
+      if (!scout) assert.fail(`${CREEP_NAME} disappeared before completing the move task`);
+
       const task = memory.creeps?.[CREEP_NAME]?.currentTask;
-      taskReachedComplete ||= task?.isCompleteFlag === true;
 
-      const inTargetRoom = worker.room === TARGET;
-      const inRange = Math.abs(worker.x - TARGET_POS.x) <= 5 && Math.abs(worker.y - TARGET_POS.y) <= 5;
+      if (task?.action !== '\ud83d\udc63' && !isInTargetRange(scout)) {
+        assert.fail(`${CREEP_NAME} no longer has a move task and is outside range 5 of the target`);
+      }
 
-      if (task?.isCompleteFlag === true) {
-        assert.ok(inTargetRoom && inRange, 'move task completed outside range 5 of the target');
+      if (task?.action === '\ud83d\udc63' && task.isCompleteFlag === true) {
+        assert.ok(isInTargetRange(scout), 'move task completed outside range 5 of the target');
         succeeded = true;
       }
     },
@@ -109,8 +136,8 @@ async function run(opts = {}) {
   try {
     await world.run();
     assertNoErrors(world.report);
-    assert.ok(taskReachedComplete, 'move task did not complete before the tick limit');
-    assert.ok(succeeded, 'worker did not reach within range 5 of the target');
+    assert.ok(world.report.ticksRun < MAX_TICKS, `scenario reached the ${MAX_TICKS}-tick limit without completing`);
+    assert.ok(succeeded, 'scout move task did not complete within range 5 of the target');
     return world.report;
   } finally {
     await world.dispose();

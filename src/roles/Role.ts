@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { Colony } from 'Colony';
 import { GetRandomName, RESOURCES_NON_ENERGY } from 'Data';
-import { Build, Mine, Repair, Retire } from 'tasks';
+import { Build, Mine, Repair, Retire, TargetTask } from 'tasks';
 import { Transfer } from 'tasks/Transfer';
 import { CreepTask } from 'tasks/types';
 import { Filters, MakeBody, Sorts } from 'utils/Collections';

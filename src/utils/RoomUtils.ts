@@ -377,3 +377,18 @@ export function AddDirectionToPosition(
 
   return new RoomPosition(newX, newY, pos.roomName);
 }
+
+export function RoomMapCoordinates(roomName: string): [number, number] {
+  const parsed = /^[WE]([0-9]+)[NS]([0-9]+)$/.exec(roomName);
+  if (!parsed) {
+    Logger.warn(`Invalid room name, unable to determine map coordinates`, { roomName });
+    throw new Error(`Invalid room name: ${roomName}`);
+  }
+  const [mapX, mapY] = parsed.slice(1).map(Number);
+  return [mapX, mapY];
+}
+
+export function IsAHighway(roomName: string): boolean {
+  const [mapX, mapY] = RoomMapCoordinates(roomName);
+  return mapX % 10 === 0 || mapY % 10 === 0;
+}

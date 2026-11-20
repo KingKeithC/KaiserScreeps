@@ -16,7 +16,13 @@ declare global {
     lifetimeIdle?: number;
     lifetimeStuck?: number;
     intendedToMove?: boolean;
+    avoidNeverSeenRooms?: boolean;
     enableSwitchMoveMode?: boolean;
+    isAllyPathable?: boolean;
+    isRivalPathable?: boolean;
+    isNeutralPathable?: boolean;
+    isHighwayPathable?: boolean;
+    isNeverSeenRoomPathable?: boolean;
     _move?: { dest: { x: number; y: number; room: string }; time: number; path: string; room: string };
   }
 
