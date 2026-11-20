@@ -145,60 +145,99 @@ export class Colony {
     return this.Rivals.includes(username);
   }
 
-  IsRoomPathable(
+  /**
+   * Return a cost for map-level route finding to the specified room.
+   *
+   * Lower cost values indicate more favorable rooms for pathfinding.
+   * 0 means unpathable.
+   *
+   * @param roomOrName The room object or the name of the room for which the cost is being calculated.
+   * @param ownedRoomCost Pathfinding cost for rooms owned by the player.
+   * @param highwayRoomCost Pathfinding cost for highway rooms.
+   * @param neverVisitedCost Pathfinding cost for rooms that have never been visited.
+   * @param neutralRoomCost Pathfinding cost for neutral rooms.
+   * @param allyRoomCost Pathfinding cost for rooms owned by allies.
+   * @param rivalRoomCost Pathfinding cost for rooms owned by rivals.
+   * @returns The calculated pathfinding cost for the specified room.
+   */
+  RoomCostCallback(
     roomOrName: string | Room,
-    isNeverSeenRoomPathable = false,
-    isAllyPathable = false,
-    isRivalPathable = true,
-    isNeutralPathable = true,
-    isHighwayPathable = true,
-    defaultPathable = false,
-  ): boolean {
+    ownedRoomCost = 1,
+    highwayRoomCost = 2,
+    neutralRoomCost = 4,
+    neverVisitedCost = 5,
+    allyRoomCost = 6,
+    rivalRoomCost = 10,
+  ): number {
     const roomName = typeof roomOrName === 'string' ? roomOrName : roomOrName.name;
-    const room = typeof roomOrName === 'string' ? Game.rooms[roomName] : roomOrName;
+    if (IsAHighway(roomName)) return highwayRoomCost;
+    const visibleRoom = typeof roomOrName === 'string' ? Game.rooms[roomName] : roomOrName;
 
-    // If we have a visible room object, use its pathable status.
-    if (room)
-      return room.IsRoomPathable(
-        isAllyPathable,
-        isRivalPathable,
-        isNeutralPathable,
-        isHighwayPathable,
-        defaultPathable,
-      );
-
-    // Highway rooms are always considered pathable.
-    const isHighway = IsAHighway(roomName);
-    if (isHighway) return isHighwayPathable;
-
-    // Lookup any memory for this room.
-    const mem = Memory.rooms[roomName];
-
-    // Avoid rooms that have never been seen if the flag is set.
-    if (!mem || mem.lastVisited === undefined) return isNeverSeenRoomPathable;
-
-    // If the room has an owner, check if it's an ally or rival.
-    if (mem.owner) {
-      if (this.IsAlly(mem.owner)) return isAllyPathable;
-      if (this.IsRival(mem.owner)) return isRivalPathable;
-      return false; // Non-ally, non-rival owned room is not pathable.
+    // Handle non-visible rooms here
+    if (!visibleRoom) {
+      const mem = Memory.rooms[roomName];
+      if (!mem) return neverVisitedCost;
+      if (!mem.owner) return neutralRoomCost;
+      if (this.IsAlly(mem.owner)) return allyRoomCost;
+      if (this.IsRival(mem.owner)) return rivalRoomCost;
+      return neutralRoomCost;
     }
 
-    // Neutral rooms
-    return isNeutralPathable;
+    // Defer to the room's own path cost calculation if it is visible.
+    return visibleRoom.PathCost(
+      ownedRoomCost,
+      highwayRoomCost,
+      neverVisitedCost,
+      neutralRoomCost,
+      allyRoomCost,
+      rivalRoomCost,
+    );
   }
 
-  CostCallback(
-    roomName: string,
-    matrix: CostMatrix,
-    accountForCreeps = true,
-    avoidNeverSeenRooms = true,
-  ): CostMatrix | void {
-    const pathable = this.IsRoomPathable(roomName, !avoidNeverSeenRooms);
-    if (!pathable) return;
+  /**
+   *
+   * Return a cost matrix for pathing inside the specified room.
+   *
+   * Values in the matrix are movement costs for each position in the room.
+   * 0 means use the default value from the underlying terrain.
+   * 255 means unwalkable.
+   * Lower values indicate more favorable positions for pathfinding.
+   *
+   * @param roomName The name of the room for which the cost matrix is being requested.
+   * @param matrix The current cost matrix for the room.
+   * @param avoidCreeps Whether to account for creeps in the cost matrix.
+   * @returns The updated cost matrix, or void if no changes are made.
+   */
+  RoomCostMatrixMapper(roomName: string, matrix: CostMatrix, avoidCreeps = true): CostMatrix | void {
     const visibleRoom = Game.rooms[roomName];
+
+    // Non visible rooms return the current matrix as is.
     if (!visibleRoom) return matrix;
-    return accountForCreeps ? visibleRoom.CreepsCostMatrix : visibleRoom.StructuresCostMatrix;
+
+    // If the room is visible, return either the structure matrix or the creeps
+    // matrix depending on whether we need to account for creeps.
+    return avoidCreeps ? visibleRoom.CreepsCostMatrix : visibleRoom.StructuresCostMatrix;
+  }
+
+  /**
+   * Like the RoomCostMatrixMapper, but generates a new cost matrix instead of modifying an existing one.
+   */
+  RoomCostMatrixGenerator(roomName: string, avoidCreeps = true, avoidInvisible = true): boolean | CostMatrix {
+    const cost = this.RoomCostCallback(roomName);
+    if (cost === 0) return false;
+    const visibleRoom = Game.rooms[roomName];
+    if (!visibleRoom) {
+      if (avoidInvisible) return false;
+      // Check for saved structre matrix in memory.
+      // Since the room is invisible, we can't tell where creeps are and
+      // can't respect the value of `avoidCreeps`.
+      const mem = Memory.rooms[roomName];
+      return mem?.pathfindingCostMatrix !== undefined
+        ? PathFinder.CostMatrix.deserialize(mem.pathfindingCostMatrix)
+        : new PathFinder.CostMatrix();
+    }
+
+    return avoidCreeps ? visibleRoom.CreepsCostMatrix : visibleRoom.StructuresCostMatrix;
   }
 
   OnGlobalReset(): void {

@@ -160,13 +160,14 @@ declare global {
     DrawCostMatrixOverlay(): void;
     TickTower(tower: StructureTower, hostiles: Creep[], weakestFriendly?: Creep): void;
     BuildRoads(): void;
-    IsRoomPathable(
-      isAllyPathable: boolean,
-      isRivalPathable: boolean,
-      isNeutralPathable: boolean,
-      isHighwayPathable?: boolean,
-      defaultPathable?: boolean,
-    ): boolean;
+    PathCost(
+      ownedRoomCost: number,
+      highwayRoomCost: number,
+      neutralRoomCost: number,
+      allyRoomCost: number,
+      rivalRoomCost: number,
+      defaultCost?: number,
+    ): number;
     ClaimedNearby: string[];
     readonly EnableVisuals: boolean;
     readonly Hostiles: Creep[];
@@ -1481,20 +1482,21 @@ Room.prototype.BuildRoads = function (this: Room): void {
   }
 };
 
-Room.prototype.IsRoomPathable = function (
+Room.prototype.PathCost = function (
   this: Room,
-  isAllyPathable: boolean,
-  isRivalPathable: boolean,
-  isNeutralPathable: boolean,
-  isHighwayPathable: boolean,
-  defaultPathable: boolean,
-): boolean {
-  if (IsAHighway(this.name)) return isHighwayPathable;
-  if (!this.controller || !this.controller.owner) return isNeutralPathable;
-  if (this.controller.owner.username === Memory.username) return true;
-  if (this.colony.IsAlly(this.controller.owner.username)) return isAllyPathable;
-  if (this.colony.IsRival(this.controller.owner.username)) return isRivalPathable;
-  return defaultPathable;
+  ownedRoomCost: number,
+  highwayRoomCost: number,
+  neutralRoomCost: number,
+  allyRoomCost: number,
+  rivalRoomCost: number,
+  defaultCost = 0,
+): number {
+  if (IsAHighway(this.name)) return highwayRoomCost;
+  if (!this.controller || !this.controller.owner) return neutralRoomCost;
+  if (this.controller.owner.username === this.colony.username) return ownedRoomCost;
+  if (this.colony.IsAlly(this.controller.owner.username)) return allyRoomCost;
+  if (this.colony.IsRival(this.controller.owner.username)) return rivalRoomCost;
+  return defaultCost;
 };
 
 export {};

@@ -337,55 +337,99 @@ export function AddDirectionToPosition(
   pos: RoomPosition,
   direction: DirectionConstant,
   distance: number,
+  clampToRoom = true,
+  clampToWorld = true,
 ): RoomPosition {
-  let newX = pos.x;
-  let newY = pos.y;
+  let newPosX = pos.x;
+  let newPosY = pos.y;
+  let newPosRoomName = pos.roomName;
   switch (direction) {
     case TOP:
-      newY -= distance;
+      newPosY -= distance;
       break;
     case TOP_RIGHT:
-      newY -= distance;
-      newX += distance;
+      newPosY -= distance;
+      newPosX += distance;
       break;
     case RIGHT:
-      newX += distance;
+      newPosX += distance;
       break;
     case BOTTOM_RIGHT:
-      newY += distance;
-      newX += distance;
+      newPosY += distance;
+      newPosX += distance;
       break;
     case BOTTOM:
-      newY += distance;
+      newPosY += distance;
       break;
     case BOTTOM_LEFT:
-      newY += distance;
-      newX -= distance;
+      newPosY += distance;
+      newPosX -= distance;
       break;
     case LEFT:
-      newX -= distance;
+      newPosX -= distance;
       break;
     case TOP_LEFT:
-      newY -= distance;
-      newX -= distance;
+      newPosY -= distance;
+      newPosX -= distance;
       break;
   }
 
-  // Clamp x and y to 0-49
-  newX = Math.max(0, Math.min(49, newX));
-  newY = Math.max(0, Math.min(49, newY));
+  if (clampToRoom) {
+    // Clamp x and y to the edge of the room
+    newPosX = Math.max(0, Math.min(49, newPosX));
+    newPosY = Math.max(0, Math.min(49, newPosY));
+  } else {
+    // Find out how many rooms we have moved in the x and y directions
+    const mapDeltaX = Math.floor(newPosX / 50);
+    const mapDeltaY = Math.floor(newPosY / 50);
 
-  return new RoomPosition(newX, newY, pos.roomName);
+    // Clamp the new x and y to the 0-49 range within the new room
+    newPosX = ((newPosX % 50) + 50) % 50;
+    newPosY = ((newPosY % 50) + 50) % 50;
+
+    // Update the room name based on how many rooms we have moved in the x and y directions
+    newPosRoomName = AddOffsetToRoomName(pos.roomName, mapDeltaX, mapDeltaY, clampToWorld);
+  }
+
+  return new RoomPosition(newPosX, newPosY, newPosRoomName);
 }
 
-export function RoomMapCoordinates(roomName: string): [number, number] {
-  const parsed = /^[WE]([0-9]+)[NS]([0-9]+)$/.exec(roomName);
+/**
+ * Add integer offset of rooms to a given room and return the new room name.
+ *
+ * Handles inflections about the North/South and East/West boundaries of the map.
+ * (what would be -1 for an axis becomes 0 in the opposite quadrant).
+ *
+ * Also handles wrapping or clamping around the world boundaries based on the `clamp` parameter.
+ *
+ * @param roomName The name of the room to offset
+ * @param offsetX The number of rooms to offset in the x direction
+ * @param offsetY The number of rooms to offset in the y direction
+ * @param clamp Whether to clamp the coordinates to the world size or wrap around
+ * @returns The new room name after applying the offset
+ */
+export function AddOffsetToRoomName(roomName: string, offsetX: number, offsetY: number, clamp = true): string {
+  const [mapX, mapY, ew, ns] = RoomMapCoordinates(roomName);
+  const xInflection = mapX + offsetX < 0;
+  const yInflection = mapY + offsetY < 0;
+  const newEw = xInflection ? (ew === 'E' ? 'W' : 'E') : ew;
+  const newNs = yInflection ? (ns === 'N' ? 'S' : 'N') : ns;
+  const xAfterInflection = xInflection ? Math.abs(mapX + offsetX) - 1 : mapX + offsetX;
+  const yAfterInflection = yInflection ? Math.abs(mapY + offsetY) - 1 : mapY + offsetY;
+  const worldSize = Game.map.getWorldSize();
+  const newX = clamp ? Math.max(0, Math.min(worldSize, xAfterInflection)) : xAfterInflection % worldSize;
+  const newY = clamp ? Math.max(0, Math.min(worldSize, yAfterInflection)) : yAfterInflection % worldSize;
+  return `${newEw}${newX}${newNs}${newY}`;
+}
+
+export function RoomMapCoordinates(roomName: string): [number, number, string, string] {
+  const parsed = /^([WE])([0-9]+)([NS])([0-9]+)$/.exec(roomName);
   if (!parsed) {
     Logger.warn(`Invalid room name, unable to determine map coordinates`, { roomName });
     throw new Error(`Invalid room name: ${roomName}`);
   }
-  const [mapX, mapY] = parsed.slice(1).map(Number);
-  return [mapX, mapY];
+  const [, ew, mapX, ns, mapY] = parsed;
+  return [Number(mapX), Number(mapY), ew, ns];
 }
 
 export function IsAHighway(roomName: string): boolean {

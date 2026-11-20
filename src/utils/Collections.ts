@@ -1,4 +1,4 @@
-import { ResourceContainer } from './RoomUtils';
+import { AddDirectionToPosition, ResourceContainer } from './RoomUtils';
 
 export interface NamedEntity {
   readonly name: string;
@@ -95,6 +95,24 @@ export function DeserializeRoomPosition(str: RoomPositionString): RoomPosition {
   const x = Number.parseInt(xStr, 10);
   const y = Number.parseInt(yStr, 10);
   return new RoomPosition(x, y, roomName);
+}
+
+type SerializedPath = string;
+
+export function SerializePath(path: RoomPosition[]): SerializedPath {
+  const moves: DirectionConstant[] = [];
+  for (let index = 1; index < path.length; index++) moves.push(path[index - 1].getDirectionTo(path[index]));
+  return SerializeRoomPosition(path[0]) + '|' + moves.join('');
+}
+
+export function DeserializePath(str: SerializedPath): RoomPosition[] {
+  const [startStr, movesStr] = str.split('|');
+  const startPos = DeserializeRoomPosition(startStr);
+  const path: RoomPosition[] = [startPos];
+  for (const move of movesStr)
+    path.push(AddDirectionToPosition(path[path.length - 1], Number(move) as DirectionConstant, 1, false));
+
+  return path;
 }
 
 export function PositionsAreAdjacent(pos1: RoomPosition, pos2: RoomPosition): boolean {
@@ -234,3 +252,25 @@ export const Filters = {
 } as const;
 
 export const OK_MOVE_DONE = 1 as const;
+
+export type MoveMode = 'long' | 'avoidCreeps';
+
+export interface SerializedMovePath {
+  origin: RoomPositionString;
+  goal: RoomPositionString;
+  path: SerializedPath;
+
+  time: number;
+  moveMode: MoveMode;
+  range: number;
+}
+
+export interface MovePath {
+  origin: RoomPosition;
+  goal: RoomPosition;
+  path: RoomPosition[];
+
+  time: number;
+  moveMode: MoveMode;
+  range: number;
+}
