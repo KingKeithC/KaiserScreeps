@@ -3,19 +3,21 @@
 const assert = require('node:assert/strict');
 const { createWorld, spec } = require('screeps-integration-tests');
 const { assertNoErrors } = require('screeps-integration-tests/assertions');
-const { MOVE } = require('screeps-integration-tests/constants');
+const { MOVE, INVADER_USER_ID } = require('screeps-integration-tests/constants');
 
 const USERNAME = 'bot';
 const CREEP_NAME = 'route-test-scout';
 
-const ORIGIN = 'W0N0';
-const TARGET = 'W2N1';
-const NEUTRAL_ROOMS = ['W0N1', 'W0N2', 'W1N2', 'W2N2'];
-const INVADER_ROOMS = ['W1N0', 'W1N1', 'W2N0'];
+const ORIGIN = 'W3N3';
+const TARGET = 'W5N4';
+const NEUTRAL_ROOMS = ['W3N4', 'W3N5', 'W4N5', 'W5N5'];
+const INVADER_ROOMS = ['W4N3', 'W4N4', 'W5N3'];
 
 const TARGET_POS = { x: 25, y: 25 };
 
 const MAX_TICKS = 1000;
+const MAX_STATIONARY_TICKS = 2;
+const MAX_TICKS_TO_BYPASS_INVADER_ROOM = 50;
 
 /**
  * Defines a world in the shape of:
@@ -53,6 +55,12 @@ const MAX_TICKS = 1000;
  */
 async function run(opts = {}) {
   let succeeded = false;
+  let previousScoutPosition;
+  let previousScoutRoom;
+  let exitedW4N3 = false;
+  let enteredW3N4AfterExit = false;
+  let ticksSinceW4N3Exit = 0;
+  let stationaryTicks = 0;
 
   const isNearExit = creep => Math.min(creep.x, creep.y, 49 - creep.x, 49 - creep.y) <= 2;
   const isInTargetRange = creep =>
@@ -75,7 +83,10 @@ async function run(opts = {}) {
       ...NEUTRAL_ROOMS.map(name => ({ name, roomFixture: 'rcl0-2source-neutral' })),
       ...INVADER_ROOMS.map(name => ({ name, roomFixture: 'rcl0-2source-invader' })),
     ],
-    bots: [{ username: USERNAME, rooms: [ORIGIN] }],
+    bots: [
+      { username: USERNAME, rooms: [ORIGIN] },
+      { username: 'Invader', userId: INVADER_USER_ID },
+    ],
     memoryOverrides: {
       [USERNAME]: {
         ...botMemory,
@@ -86,13 +97,8 @@ async function run(opts = {}) {
             role: 'Scout',
             room: ORIGIN,
             spawning: false,
-            avoidNeverSeenRooms: false,
-            currentTask: {
-              action: '\ud83d\udc63',
-              isCompleteFlag: false,
-              targetPos: `${TARGET}:25:25`,
-              minDistance: 5,
-            },
+            neverSeenRoomPathCost: 1,
+            currentTask: { action: '👣', isCompleteFlag: false, targetPos: `${TARGET}:25:25`, minDistance: 5 },
           },
         },
       },
@@ -121,6 +127,24 @@ async function run(opts = {}) {
       if (!scout) assert.fail(`${CREEP_NAME} disappeared before completing the move task`);
 
       const task = memory.creeps?.[CREEP_NAME]?.currentTask;
+      if (previousScoutRoom === 'W4N3' && scout.room !== 'W4N3') exitedW4N3 = true;
+      assert.ok(!exitedW4N3 || scout.room !== 'W4N3', `${CREEP_NAME} re-entered W4N3 after exiting`);
+      previousScoutRoom = scout.room;
+      if (exitedW4N3 && scout.room === 'W3N4') enteredW3N4AfterExit = true;
+      if (exitedW4N3 && !enteredW3N4AfterExit) ticksSinceW4N3Exit++;
+      assert.ok(
+        !exitedW4N3 || enteredW3N4AfterExit || ticksSinceW4N3Exit <= MAX_TICKS_TO_BYPASS_INVADER_ROOM,
+        `${CREEP_NAME} did not enter W3N4 within ${MAX_TICKS_TO_BYPASS_INVADER_ROOM} ticks of exiting W4N3; ` +
+          `at ${scout.room}:${scout.x}:${scout.y} with path ${JSON.stringify(memory.creeps?.[CREEP_NAME]?.movePaths?.long)}`,
+      );
+
+      const scoutPosition = `${scout.room}:${scout.x}:${scout.y}`;
+      stationaryTicks = scoutPosition === previousScoutPosition ? stationaryTicks + 1 : 0;
+      previousScoutPosition = scoutPosition;
+      assert.ok(
+        stationaryTicks <= MAX_STATIONARY_TICKS,
+        `${CREEP_NAME} remained at ${scoutPosition} for ${stationaryTicks + 1} ticks`,
+      );
 
       if (task?.action !== '\ud83d\udc63' && !isInTargetRange(scout)) {
         assert.fail(`${CREEP_NAME} no longer has a move task and is outside range 5 of the target`);

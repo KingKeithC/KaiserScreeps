@@ -134,4 +134,14 @@ export const CreepActionRanges = {
   withdraw: 1,
 };
 
-export const RoomPathCosts = { Owned: 1, Claimed: 2, Highway: 2, Neutral: 3, Ally: 7, Rival: 0, NeverSeen: 0 } as const;
+export const MAX_PATHABLE_COST = 254;
+export const RoomPathCosts = {
+  Owned: 1,
+  Claimed: 2,
+  Highway: 2,
+  Neutral: 3,
+  Ally: 7,
+  Rival: Infinity,
+  NeverSeen: Infinity,
+  Invader: Infinity,
+} as const;

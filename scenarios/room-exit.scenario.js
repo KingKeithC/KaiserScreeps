@@ -42,7 +42,7 @@ async function run(opts = {}) {
             ...botMemory.creeps?.[CREEP_NAME],
             role: 'Worker',
             room: HOME,
-            currentTask: { action: '\ud83d\udc63', isCompleteFlag: false, targetPos: `${OTHER}:25:25`, minDistance: 5 },
+            currentTask: { action: '👣', isCompleteFlag: false, targetPos: `${OTHER}:25:25`, minDistance: 5 },
           },
         },
       },

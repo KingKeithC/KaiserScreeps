@@ -18,7 +18,6 @@ declare global {
     lifetimeIdle?: number;
     lifetimeStuck?: number;
     intendedToMove?: boolean;
-    avoidNeverSeenRooms?: boolean;
     enableSwitchMoveMode?: boolean;
     ownedRoomPathCost?: number;
     allyRoomPathCost?: number;
@@ -26,7 +25,9 @@ declare global {
     neutralRoomPathCost?: number;
     highwayRoomPathCost?: number;
     neverSeenRoomPathCost?: number;
+    invaderRoomPathCost?: number;
     claimedRoomPathCost?: number;
+    maxUnpathableStepsToClearPath?: number;
     _move?: { dest: { x: number; y: number; room: string }; time: number; path: string; room: string };
   }
 

@@ -27,6 +27,7 @@
             python3
             webpack-cli
             yarn
+            jq
             pre-commit
             kdePackages.kcachegrind
           ];

@@ -1,6 +1,6 @@
 import { flatten, range, unique } from 'lodash';
 import type { Colony } from 'Colony';
-import { Colours } from 'Data';
+import { Colours, INVADER_USERNAME } from 'Data';
 import type { CreepRole } from 'roles/Role';
 import { Mine, UpgradeController } from 'tasks';
 import type { CreepTask, TaskClass } from 'tasks/types';
@@ -166,7 +166,8 @@ declare global {
       neutralRoomCost: number,
       allyRoomCost: number,
       rivalRoomCost: number,
-      defaultCost?: number,
+      invaderRoomCost: number,
+      neverVisitedCost?: number,
     ): number;
     ClaimedNearby: string[];
     readonly EnableVisuals: boolean;
@@ -1488,14 +1489,17 @@ Room.prototype.PathCost = function (
   neutralRoomCost: number,
   allyRoomCost: number,
   rivalRoomCost: number,
-  defaultCost = 0,
+  invaderCost: number,
+  neverVisitedCost = Infinity,
 ): number {
   if (IsAHighway(this.name)) return highwayRoomCost;
   if (!this.controller || !this.controller.owner) return neutralRoomCost;
   if (this.controller.owner.username === this.colony.username) return ownedRoomCost;
   if (this.colony.IsAlly(this.controller.owner.username)) return allyRoomCost;
   if (this.colony.IsRival(this.controller.owner.username)) return rivalRoomCost;
-  return defaultCost;
+  if (this.controller.owner.username === INVADER_USERNAME) return invaderCost;
+  this.log.warn('We have visibility on a never visited room');
+  return neverVisitedCost;
 };
 
 export {};

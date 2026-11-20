@@ -16,7 +16,7 @@ import { AssignedTasksWithEntity, FmtRatios, TasksOfEntities } from 'utils/Colle
 import { ErrorMapper } from 'utils/ErrorMapper';
 import { Logger } from 'utils/Logger';
 import { IsAHighway, RefreshRoomSnapshot } from 'utils/RoomUtils';
-import { RoomPathCosts } from 'Data';
+import { INVADER_USERNAME, RoomPathCosts } from 'Data';
 
 declare const global: { Colony: Colony };
 
@@ -169,29 +169,32 @@ export class Colony {
     neverVisitedCost: number = RoomPathCosts.NeverSeen,
     allyRoomCost: number = RoomPathCosts.Ally,
     rivalRoomCost: number = RoomPathCosts.Rival,
+    invaderRoomCost: number = RoomPathCosts.Invader,
   ): number {
     const roomName = typeof roomOrName === 'string' ? roomOrName : roomOrName.name;
-    if (IsAHighway(roomName)) return highwayRoomCost;
     const visibleRoom = typeof roomOrName === 'string' ? Game.rooms[roomName] : roomOrName;
 
     // Handle non-visible rooms here
     if (!visibleRoom) {
+      if (IsAHighway(roomName)) return highwayRoomCost;
       const mem = Memory.rooms[roomName];
       if (!mem) return neverVisitedCost;
       if (!mem.owner) return neutralRoomCost;
       if (this.IsAlly(mem.owner)) return allyRoomCost;
       if (this.IsRival(mem.owner)) return rivalRoomCost;
-      return neutralRoomCost;
+      if (mem.owner === INVADER_USERNAME) return invaderRoomCost;
+      return neverVisitedCost;
     }
 
     // Defer to the room's own path cost calculation if it is visible.
     return visibleRoom.PathCost(
       ownedRoomCost,
       highwayRoomCost,
-      neverVisitedCost,
       neutralRoomCost,
       allyRoomCost,
       rivalRoomCost,
+      invaderRoomCost,
+      neverVisitedCost,
     );
   }
 
