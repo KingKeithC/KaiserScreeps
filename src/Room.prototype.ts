@@ -597,8 +597,9 @@ Object.defineProperties(Room.prototype, {
   AssignedCreeps: {
     configurable: true,
     get(this: Room): Creep[] {
+      const isAssignedToRoom = Filters.CreepMemoryRoomName(this.name);
       return (roomQueryCache(this).assignedCreeps ??= Array.from(this.colony.MyCreeps).filter(
-        Filters.CreepMemoryRoomName(this.name),
+        creep => !creep.spawning && isAssignedToRoom(creep),
       ));
     },
   },
@@ -835,7 +836,7 @@ Room.prototype.GetAssignedCreepsOfRole = function (this: Room, ...roleNames: str
   const ret: Creep[] = [];
   for (const roleName of roleNames) {
     if (!cache[roleName] || cache[roleName].length === 0)
-      cache[roleName] = this.AssignedCreeps.filter(c => Filters.CreepRoleName(roleName)(c) && !c.spawning);
+      cache[roleName] = this.AssignedCreeps.filter(c => Filters.CreepRoleName(roleName)(c));
     ret.push(...cache[roleName]);
   }
   return ret;
@@ -843,9 +844,7 @@ Room.prototype.GetAssignedCreepsOfRole = function (this: Room, ...roleNames: str
 
 Room.prototype.GetAssignedCreepsOfRoleGroup = function (this: Room, roleGroupName: string): Creep[] {
   const cache = roomQueryCache(this).assignedCreepsOfRoleGroup;
-  return (cache[roleGroupName] ??= this.AssignedCreeps.filter(
-    c => Filters.CreepRoleGroupName(roleGroupName)(c) && !c.spawning,
-  ));
+  return (cache[roleGroupName] ??= this.AssignedCreeps.filter(c => Filters.CreepRoleGroupName(roleGroupName)(c)));
 };
 
 Room.prototype.AssignedTasks = function* <Task extends CreepTask = CreepTask>(
@@ -1135,7 +1134,7 @@ Room.prototype.RunCreeps = function (this: Room): void {
   for (const role of Object.values(this.colony.Roles)) role.RoomTickStart(this);
 
   // Run each creep in the room.
-  for (const c of this.AssignedCreeps.filter(ac => !ac.spawning)) {
+  for (const c of this.AssignedCreeps) {
     c.role.TickCreep(c);
     c.DoTasks();
     c.MoveIntoRoomIfOnEdge();

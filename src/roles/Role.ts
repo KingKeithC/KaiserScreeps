@@ -308,7 +308,7 @@ export abstract class CreepRoleBase {
       // or transfer to a worker
       const workerNeedingEnergy = Transfer.supply(
         creep,
-        creep.AssignedRoom.GetAssignedCreepsOfRole('Worker').filter(c => !c.spawning && c.FreeCapacity() > 0),
+        creep.AssignedRoom.GetAssignedCreepsOfRole('Worker').filter(c => c.FreeCapacity() > 0),
       );
       if (workerNeedingEnergy) return workerNeedingEnergy;
 
