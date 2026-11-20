@@ -194,6 +194,7 @@ export interface MovePath {
   range: number;
   allowedRooms: string[];
   reversing?: boolean;
+  nextExit?: ExitConstant;
 }
 
 export function PositionsAreAdjacent(pos1: RoomPosition, pos2: RoomPosition): boolean {

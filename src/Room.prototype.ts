@@ -162,6 +162,7 @@ declare global {
     BuildRoads(): void;
     PathCost(
       ownedRoomCost: number,
+      claimedRoomCost: number,
       highwayRoomCost: number,
       neutralRoomCost: number,
       allyRoomCost: number,
@@ -1485,6 +1486,7 @@ Room.prototype.BuildRoads = function (this: Room): void {
 Room.prototype.PathCost = function (
   this: Room,
   ownedRoomCost: number,
+  claimedRoomCost: number,
   highwayRoomCost: number,
   neutralRoomCost: number,
   allyRoomCost: number,
@@ -1493,6 +1495,7 @@ Room.prototype.PathCost = function (
   neverVisitedCost = Infinity,
 ): number {
   if (IsAHighway(this.name)) return highwayRoomCost;
+  if (this.colony.AllClaimedNearby.includes(this.name)) return claimedRoomCost;
   if (!this.controller || !this.controller.owner) return neutralRoomCost;
   if (this.controller.owner.username === this.colony.username) return ownedRoomCost;
   if (this.colony.IsAlly(this.controller.owner.username)) return allyRoomCost;

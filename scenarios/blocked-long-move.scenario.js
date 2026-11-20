@@ -52,6 +52,20 @@ async function run(opts = {}) {
           spawning: false,
           moveMode: 'long',
           stuckTicks: 0,
+          movePaths: {
+            long: {
+              time: Number.MAX_SAFE_INTEGER,
+              moveMode: 'long',
+              goal: { x: 22, y: 20, roomName: HOME },
+              origin: { x: 20, y: 20, roomName: HOME },
+              allowedRooms: [],
+              range: 0,
+              path: [
+                { x: 20, y: 20, roomName: HOME },
+                { x: 21, y: 20, roomName: HOME },
+              ],
+            },
+          },
           currentTask: { action: '👣', isCompleteFlag: false, targetPos: `${HOME}:22:20`, minDistance: 0 },
         },
       },
@@ -66,7 +80,7 @@ async function run(opts = {}) {
     const blockedCreep = await world.findOne({ room: HOME, type: 'creep', name: CREEP_NAME });
     const blocker = await world.findOne({ room: HOME, type: 'creep', name: BLOCKER_NAME });
     assert.equal(before.moveMode, 'long');
-    assert.equal(before.intendedToMove, true, 'the bot must register a move intent');
+    assert.equal(before.intendedToMove, true, `the bot must register a move intent; memory: ${JSON.stringify(before)}`);
     assert.ok(Number.isInteger(before.stuckTicks), 'the stuck counter must be initialized');
     assert.deepEqual({ x: blockedCreep.x, y: blockedCreep.y }, { x: 20, y: 20 }, 'the first move must be blocked');
     assert.deepEqual({ x: blocker.x, y: blocker.y }, { x: 21, y: 20 });
@@ -78,6 +92,7 @@ async function run(opts = {}) {
     assert.deepEqual({ x: stillBlocked.x, y: stillBlocked.y }, { x: 20, y: 20 });
     assert.equal(after.moveMode, 'long');
     assert.equal(after.stuckTicks, Number(before.stuckTicks) + 1, 'a blocked long move must increment stuckTicks once');
+    assert.equal(after.intendedToMove, true, 'the restored path must register another blocked move intent');
     return world.report;
   } finally {
     await world.dispose();

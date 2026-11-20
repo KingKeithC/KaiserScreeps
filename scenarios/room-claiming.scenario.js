@@ -16,7 +16,7 @@ const CLAIMABLE2_FLAG = 'Claim2';
 const CLAIMABLE3 = 'W1N2';
 const CLAIMABLE3_FLAG = 'Claim3';
 
-const MAX_TICKS = 700;
+const MAX_TICKS = 550;
 const CLAIMABLE_ROOMS = [CLAIMABLE1, CLAIMABLE2, CLAIMABLE3];
 
 function makeBody(...parts) {

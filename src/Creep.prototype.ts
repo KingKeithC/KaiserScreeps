@@ -73,6 +73,18 @@ function creepState(creep: Creep): CreepState {
   return cachedCreep[creepStateKey];
 }
 
+function restoreMovePath(path: MovePath): MovePath {
+  const restorePosition = (position: RoomPosition): RoomPosition =>
+    new RoomPosition(position.x, position.y, position.roomName);
+
+  return {
+    ...path,
+    origin: restorePosition(path.origin),
+    goal: restorePosition(path.goal),
+    path: path.path.map(restorePosition),
+  };
+}
+
 declare global {
   interface Creep {
     readonly colony: Colony;
@@ -307,7 +319,9 @@ Object.defineProperties(Creep.prototype, {
       if (existing) return existing;
       if (!this.memory.movePaths) return (creepState(this).movePaths = new Map<MoveMode, MovePath>());
       return (creepState(this).movePaths = new Map<MoveMode, MovePath>(
-        Object.entries(this.memory.movePaths) as [MoveMode, MovePath][],
+        Object.entries(this.memory.movePaths).map(
+          ([mode, path]) => [mode as MoveMode, restoreMovePath(path as MovePath)] as [MoveMode, MovePath],
+        ),
       ));
     },
   },
@@ -589,6 +603,13 @@ Creep.prototype.MoveCreep = function (
     }
   }
 
+  if (movePath.nextExit !== undefined && EdgeStoodOn(this.pos) === movePath.nextExit) {
+    const direction = movePath.nextExit as unknown as DirectionConstant;
+    const moveResult = this.move(direction);
+    if (moveResult === OK) this.IntendedToMove = true;
+    return moveResult;
+  }
+
   return this.moveByPath(movePath.path);
 };
 
@@ -746,6 +767,7 @@ Creep.prototype.HandleUnpathableRoomOrTarget = function (this: Creep): void {
     const roomCost = this.colony.RoomCostCallback(
       this.pos.roomName,
       this.OwnedRoomPathCost,
+      this.ClaimedRoomPathCost,
       this.HighwayRoomPathCost,
       this.NeutralRoomPathCost,
       this.NeverSeenRoomPathCost,
@@ -774,6 +796,7 @@ Creep.prototype.HandleUnpathableRoomOrTarget = function (this: Creep): void {
         violatingSteps,
         StepsThroughUnpathableRoomsToDeletePaths: this.MaxUnpathableStepsToClearPath,
         OwnedRoomPathCost: this.OwnedRoomPathCost,
+        ClaimedRoomPathCost: this.ClaimedRoomPathCost,
         HighwayRoomPathCost: this.HighwayRoomPathCost,
         NeutralRoomPathCost: this.NeutralRoomPathCost,
         NeverSeenRoomPathCost: this.NeverSeenRoomPathCost,
@@ -798,6 +821,7 @@ Creep.prototype.HandleUnpathableRoomOrTarget = function (this: Creep): void {
     this.colony.RoomCostCallback(
       task.targetRoomPosition.roomName,
       this.OwnedRoomPathCost,
+      this.ClaimedRoomPathCost,
       this.HighwayRoomPathCost,
       this.NeutralRoomPathCost,
       this.NeverSeenRoomPathCost,
@@ -809,6 +833,7 @@ Creep.prototype.HandleUnpathableRoomOrTarget = function (this: Creep): void {
     this.log.warn('Creep is targeting an unpathable room, cancelling task', {
       unpathableRoom: task.targetRoomPosition.roomName,
       OwnedRoomPathCost: this.OwnedRoomPathCost,
+      ClaimedRoomPathCost: this.ClaimedRoomPathCost,
       HighwayRoomPathCost: this.HighwayRoomPathCost,
       NeutralRoomPathCost: this.NeutralRoomPathCost,
       NeverSeenRoomPathCost: this.NeverSeenRoomPathCost,
@@ -892,9 +917,16 @@ Creep.prototype.FindPath = function (
     allowedRooms,
     range,
     path: [],
+    nextExit: route[0]?.exit,
   };
 
   const routeStep = route[0];
+  if (routeStep && EdgeStoodOn(this.pos) === routeStep.exit) {
+    ret.path = [this.pos];
+    this.MovePaths.set(modeMode, ret);
+    return ret;
+  }
+
   const goals = routeStep ? this.room.find(routeStep.exit).map(pos => ({ pos, range: 0 })) : [{ pos: target, range }];
   if (goals.length === 0) return null;
 
@@ -917,7 +949,7 @@ Creep.prototype.IsPathStillValid = function (this: Creep, movePath: MovePath | n
   if (!movePath) return false;
   if (pathTtl === undefined) pathTtl = defaultPathTtl(movePath.path);
   if (Game.time - movePath.time > pathTtl) return false;
-  return some((pos: RoomPosition) => this.pos.isEqualTo(pos), movePath.path);
+  return some(movePath.path, (pos: RoomPosition) => this.pos.isEqualTo(pos));
 };
 
 export {};

@@ -15,7 +15,7 @@ const INVADER_ROOMS = ['W4N3', 'W4N4', 'W5N3'];
 
 const TARGET_POS = { x: 25, y: 25 };
 
-const MAX_TICKS = 1000;
+const MAX_TICKS = 230;
 const MAX_STATIONARY_TICKS = 2;
 const MAX_TICKS_TO_BYPASS_INVADER_ROOM = 50;
 
@@ -147,7 +147,15 @@ async function run(opts = {}) {
       );
 
       if (task?.action !== '\ud83d\udc63' && !isInTargetRange(scout)) {
-        assert.fail(`${CREEP_NAME} no longer has a move task and is outside range 5 of the target`);
+        assert.fail(
+          `${CREEP_NAME} no longer has a move task and is outside range 5 of the target at ${scoutPosition}; ` +
+            `memory ${JSON.stringify({
+              intendedToMove: memory.creeps?.[CREEP_NAME]?.intendedToMove,
+              moveMode: memory.creeps?.[CREEP_NAME]?.moveMode,
+              stuckTicks: memory.creeps?.[CREEP_NAME]?.stuckTicks,
+              movePaths: memory.creeps?.[CREEP_NAME]?.movePaths,
+            })}`,
+        );
       }
 
       if (task?.action === '\ud83d\udc63' && task.isCompleteFlag === true) {

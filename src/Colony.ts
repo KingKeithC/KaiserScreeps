@@ -164,6 +164,7 @@ export class Colony {
   RoomCostCallback(
     roomOrName: string | Room,
     ownedRoomCost: number = RoomPathCosts.Owned,
+    claimedRoomCost: number = RoomPathCosts.Claimed,
     highwayRoomCost: number = RoomPathCosts.Highway,
     neutralRoomCost: number = RoomPathCosts.Neutral,
     neverVisitedCost: number = RoomPathCosts.NeverSeen,
@@ -179,6 +180,7 @@ export class Colony {
       if (IsAHighway(roomName)) return highwayRoomCost;
       const mem = Memory.rooms[roomName];
       if (!mem) return neverVisitedCost;
+      if (this.AllClaimedNearby.includes(roomName)) return claimedRoomCost;
       if (!mem.owner) return neutralRoomCost;
       if (this.IsAlly(mem.owner)) return allyRoomCost;
       if (this.IsRival(mem.owner)) return rivalRoomCost;
@@ -189,6 +191,7 @@ export class Colony {
     // Defer to the room's own path cost calculation if it is visible.
     return visibleRoom.PathCost(
       ownedRoomCost,
+      claimedRoomCost,
       highwayRoomCost,
       neutralRoomCost,
       allyRoomCost,
