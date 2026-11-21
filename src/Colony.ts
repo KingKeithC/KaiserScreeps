@@ -15,7 +15,7 @@ import { TradingSystem } from 'Trading';
 import { AssignedTasksWithEntity, FmtRatios, TasksOfEntities } from 'utils/Collections';
 import { ErrorMapper } from 'utils/ErrorMapper';
 import { Logger } from 'utils/Logger';
-import { IsAHighway, RefreshRoomSnapshot } from 'utils/RoomUtils';
+import { IsAHighway } from 'utils/RoomUtils';
 import { INVADER_USERNAME, RoomPathCosts } from 'Data';
 
 declare const global: { Colony: Colony };
@@ -60,7 +60,7 @@ export class Colony {
     return username;
   }
 
-  private trading = new TradingSystem(this);
+  Trading = new TradingSystem(this);
 
   private WrapWithProfiling(lambda: () => void): () => void {
     if (!this.GlobalEnableProfiling) return lambda;
@@ -325,27 +325,12 @@ export class Colony {
 
     this.CleanupStaleFlags();
     this.TryGeneratingPixel();
-    this.trading.OncePerTick();
+    this.Trading.OncePerTick();
 
     for (const role of Object.values(this.Roles)) role.StartOfTick();
     for (const creep of this.MyCreeps) creep.StartOfTick();
 
-    // Perform Actions
-    for (const room of this.MyRooms) {
-      room.AcumulateEvents();
-      room.CleanupDeadCreeps(); // Should be done before RunCreeps
-      room.ReportHostiles();
-      room.RunLinks();
-      room.RunTowers();
-      room.BuildRoads();
-      room.RunCreeps();
-      room.CheckSpawns();
-      room.DrawVisuals();
-      this.trading.OncePerRoom(room);
-    }
-
-    // Tick all other rooms I can see but don't own
-    for (const room of this.OtherRooms) this.TickOtherVisibleRoom(room);
+    this.Rooms.forEach(room => room.TickRoom());
 
     // Call end of tick for bookkeeping
     for (const creep of this.MyCreeps) creep.EndOfTick();
@@ -402,7 +387,7 @@ export class Colony {
   }
 
   WatchedMarketOrders() {
-    for (const watchedOrder of this.trading.GetWatchedOrders())
+    for (const watchedOrder of this.Trading.GetWatchedOrders())
       this.log.report('Details of Watched Order', { watchedOrder });
   }
 
@@ -434,11 +419,6 @@ export class Colony {
     excluding?: Creep,
   ): IterableIterator<[Creep, Task]> {
     yield* AssignedTasksWithEntity<Creep, CreepTask, Task>(this.MyCreeps, taskClass, excluding);
-  }
-
-  TickOtherVisibleRoom(room: Room): void {
-    if (room.LastVisited === undefined || Game.time - room.LastVisited > this.ScoutInterval)
-      RefreshRoomSnapshot(this.ScoutInterval, room);
   }
 
   StakeClaimOnRoom(claimer: Creep): void {

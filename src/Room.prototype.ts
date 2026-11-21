@@ -28,6 +28,7 @@ import {
   GetMiningPositions,
   HostileInfo,
   MiningPosition,
+  RefreshRoomSnapshot,
 } from 'utils/RoomUtils';
 
 declare const global: { Colony: Colony };
@@ -132,6 +133,7 @@ declare global {
     FlatMapOverRoomsInClaimedArea<E>(mapper: (r: Room | string) => E[], includeMainRoom?: boolean): E[];
     CleanupDeadCreeps(): void;
     AcumulateEvents(): void;
+    TickRoom(): void;
     RunCreeps(): void;
     RunTowers(): void;
     RunLinks(): void;
@@ -1466,6 +1468,24 @@ Room.prototype.BuildRoads = function (this: Room): void {
       end.remove();
     }
   }
+};
+
+Room.prototype.TickRoom = function (this: Room): void {
+  this.AcumulateEvents();
+  this.BuildRoads();
+  if (this.colony.MyRooms.has(this)) {
+    this.CleanupDeadCreeps(); // Should be done before RunCreeps
+    this.ReportHostiles();
+    this.RunLinks();
+    this.RunTowers();
+    this.RunCreeps();
+    this.CheckSpawns();
+    this.colony.Trading.OncePerRoom(this);
+  } else {
+    if (this.LastVisited === undefined || Game.time - this.LastVisited > this.colony.ScoutInterval)
+      RefreshRoomSnapshot(this.colony.ScoutInterval, this);
+  }
+  this.DrawVisuals();
 };
 
 export {};
