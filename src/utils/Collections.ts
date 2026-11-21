@@ -169,6 +169,11 @@ export const Filters = {
     typeof structure.isActive === 'function' &&
     structure.isActive() &&
     structure.store.getUsedCapacity(RESOURCE_ENERGY) < structure.store.getCapacity(RESOURCE_ENERGY),
+  UsableStorage: (structure: AnyStructure, minReserveCapacity = 50_000): structure is StructureStorage =>
+    structure.structureType === STRUCTURE_STORAGE &&
+    typeof structure.isActive === 'function' &&
+    structure.isActive() &&
+    structure.store.getUsedCapacity(RESOURCE_ENERGY) > minReserveCapacity,
 } as const;
 
 export function FormatStructureHits(s: AnyStructure, precision = 3, includeUnits = true): string {

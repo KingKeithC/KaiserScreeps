@@ -29,6 +29,7 @@ interface NearbyCache {
   tombstones?: Tombstone[];
   spawnsOrExtensions?: (StructureSpawn | StructureExtension)[];
   linkReceivers?: StructureLink[];
+  usableStorage?: StructureStorage | null;
   linkSenders?: StructureLink[];
   towers?: StructureTower[];
   myCreeps?: Creep[];
@@ -107,6 +108,7 @@ declare global {
     readonly NearbyLinkSenders: StructureLink[];
     readonly NearbyTowers: StructureTower[];
     readonly NearbyMyCreeps: Creep[];
+    readonly NearbyUsableStorage: StructureStorage | null;
     readonly AssignedRoom: Room;
     readonly IsCarrying: boolean;
     readonly HasEnergy: boolean;
@@ -262,6 +264,15 @@ Object.defineProperties(Creep.prototype, {
     configurable: true,
     value(this: Creep, groupName: string): Creep[] {
       return this.NearbyMyCreeps.filter(creep => creep.role && creep.role.groupName === groupName);
+    },
+  },
+  NearbyUsableStorage: {
+    configurable: true,
+    get(this: Creep): StructureStorage | null {
+      return (nearbyCache(this).usableStorage ??=
+        this.AssignedRoom.UsableStorage && this.pos.isNearTo(this.AssignedRoom.UsableStorage)
+          ? this.AssignedRoom.UsableStorage
+          : null);
     },
   },
   AssignedRoom: {

@@ -54,6 +54,7 @@ interface RoomQueryCache {
   costMatrixIsStale: boolean;
   spawnsOrExtensions?: (StructureExtension | StructureSpawn)[];
   containers?: StructureContainer[];
+  usableStorage?: StructureStorage | null;
   pendingRepairs?: PendingRepairCollection;
   eventsAccumulated: boolean;
   spawnBlocked: boolean;
@@ -160,6 +161,7 @@ declare global {
     readonly HostileInfo: HostileInfo[];
     readonly Ramparts: StructureRampart[];
     readonly Roads: StructureRoad[];
+    readonly UsableStorage: StructureStorage | null;
     LastSpawnTick(roleName: string): number;
     SetLastSpawnTick(roleName: string, value: number): void;
     Mines: NonNullable<RoomMemory['mines']>;
@@ -269,6 +271,15 @@ Object.defineProperties(Room.prototype, {
     configurable: true,
     get(this: Room): StructureRoad[] {
       return this.find(FIND_STRUCTURES, { filter: Filters.StructureRoad });
+    },
+  },
+  UsableStorage: {
+    configurable: true,
+    get(this: Room): StructureStorage | null {
+      return (roomQueryCache(this).usableStorage ??=
+        (this.find(FIND_MY_STRUCTURES, {
+          filter: s => Filters.UsableStorage(s, this.StorageWartimeEnergyBuffer),
+        }).pop() as StructureStorage) ?? null);
     },
   },
   LastSpawnTick: {

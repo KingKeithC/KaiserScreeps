@@ -233,6 +233,7 @@ export abstract class CreepRoleBase {
     if (TryCollectFromAdjacent(creep, creep.NearbyLinkReceivers) === OK) return true;
     if (TryCollectFromAdjacent(creep, creep.NearbyDroppedResources) === OK) return true;
     if (TryCollectFromAdjacent(creep, creep.NearbyTombstones) === OK) return true;
+    if (creep.NearbyUsableStorage && TryCollectFromAdjacent(creep, [creep.NearbyUsableStorage]) === OK) return true;
     return false;
   }
 
