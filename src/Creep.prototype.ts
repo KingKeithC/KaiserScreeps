@@ -1,5 +1,5 @@
 import type { Colony } from 'Colony';
-import { MAX_PATHABLE_COST, RoomPathCosts } from 'Data';
+import { Colours, MAX_PATHABLE_COST, RoomPathCosts } from 'Data';
 import { some } from 'lodash';
 import { Miner } from 'roles/Miner';
 import type { CreepRole } from 'roles/Role';
@@ -140,6 +140,7 @@ declare global {
     ClearMovePath(pathName?: string): void;
     FindPath(target: RoomPosition, range: number, modeMode: MoveMode): MovePath | null;
     IsPathStillValid(path: MovePath): boolean;
+    DrawPathInRoom(room: Room): void;
   }
 }
 
@@ -842,6 +843,25 @@ Creep.prototype.HandleUnpathableRoomOrTarget = function (this: Creep): void {
       InvaderRoomPathCost: this.InvaderRoomPathCost,
     });
     this.finishCurrentTask();
+  }
+};
+
+Creep.prototype.DrawPathInRoom = function (this: Creep, room: Room): void {
+  if (this.pos.roomName !== room.name) return;
+  if (!this.memory.moveMode) return;
+  const path = this.MovePaths.get(this.memory.moveMode);
+  if (!path) return;
+  const standingPosIndex = path?.path.findIndex(p => p.isEqualTo(this.pos));
+  if (standingPosIndex === -1) return;
+  for (let i = standingPosIndex; i < path.path.length - 1; i++) {
+    const curr = path.path[i];
+    const next = path.path[i + 1];
+    if (!curr || !next) continue;
+    if (curr.roomName !== room.name) continue;
+    if (next.roomName !== room.name) continue;
+    room.visual.line(curr.x, curr.y, next.x, next.y, {
+      color: this.memory.moveMode === 'long' ? Colours.PATH_LONG : Colours.PATH_STUCK,
+    });
   }
 };
 

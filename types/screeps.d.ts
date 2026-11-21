@@ -103,6 +103,7 @@ declare global {
     allowStorageDraw?: boolean;
     lastViewed?: number;
     minHostilesForResponse?: number;
+    enablePathOverlay?: boolean;
   }
 
   interface TerminalMemory {

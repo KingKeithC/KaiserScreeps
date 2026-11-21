@@ -160,6 +160,7 @@ declare global {
     DrawCostMatrixOverlay(): void;
     TickTower(tower: StructureTower, hostiles: Creep[], weakestFriendly?: Creep): void;
     BuildRoads(): void;
+    DrawPathOverlay(): void;
     PathCost(
       ownedRoomCost: number,
       claimedRoomCost: number,
@@ -212,6 +213,7 @@ declare global {
     ForeverRepairs: NonNullable<RoomMemory['foreverRepair']>;
     EventCounts: NonNullable<RoomMemory['eventCounts']>;
     EventAmounts: NonNullable<RoomMemory['eventAmounts']>;
+    EnablePathOverlay: NonNullable<RoomMemory['enablePathOverlay']>;
   }
 }
 
@@ -814,6 +816,15 @@ Object.defineProperties(Room.prototype, {
       return getLinks(this, 'Senders');
     },
   },
+  EnablePathOverlay: {
+    configurable: true,
+    get(this: Room): boolean {
+      return (this.memory.enablePathOverlay ??= true);
+    },
+    set(this: Room, value: boolean) {
+      this.memory.enablePathOverlay = value;
+    },
+  },
 });
 
 function getLinks(room: Room, groupName: 'Receivers' | 'Senders'): StructureLink[] {
@@ -1174,6 +1185,11 @@ Room.prototype.DrawVisuals = function (this: Room): void {
   if (!this.EnableVisuals) return;
   if (this.EnableRepairOverlay) this.DrawRepairOverlay();
   if (this.EnableCostMatrixOverlay) this.DrawCostMatrixOverlay();
+  if (this.EnablePathOverlay) this.DrawPathOverlay();
+};
+
+Room.prototype.DrawPathOverlay = function (this: Room): void {
+  this.colony.MyCreeps.forEach(c => c.DrawPathInRoom(this));
 };
 
 Room.prototype.SendLink = function (this: Room, sender: StructureLink, receiver: StructureLink): void {
