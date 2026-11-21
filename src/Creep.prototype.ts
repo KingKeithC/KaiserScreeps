@@ -667,12 +667,12 @@ Creep.prototype.MoveCreep = function (
   // Pathfind
   if (!this.CurrentPath) {
     if (EdgeStoodOn(this.pos) !== null && !isRoomPathable(this, this.pos.roomName)) return OK;
-    this.log.warn('MoveCreep: finding a new path...', { targetPos, range, moveMode: this.MoveMode });
+    this.log.debug('MoveCreep: finding a new path...', { targetPos, range, moveMode: this.MoveMode });
     this.CurrentPath = this.FindPath(targetPos, range, this.MoveMode);
     if (!this.CurrentPath) return ERR_NO_PATH;
   } else if (!this.IsPathStillValid(this.CurrentPath)) {
     if (EdgeStoodOn(this.pos) !== null && !isRoomPathable(this, this.pos.roomName)) {
-      this.log.warn('MoveCreep: path invalid in unpathable room, pausing at edge before retreat', {
+      this.log.debug('MoveCreep: path invalid in unpathable room, pausing at edge before retreat', {
         targetPos,
         range,
         moveMode: this.MoveMode,
@@ -697,7 +697,7 @@ Creep.prototype.MoveCreep = function (
       };
       return OK;
     } else if (this.pos.roomName === this.CurrentPath.origin.roomName) {
-      this.log.warn('MoveCreep: path no longer valid, able to find new path', {
+      this.log.debug('MoveCreep: path no longer valid, able to find new path', {
         targetPos,
         range,
         moveMode: this.MoveMode,
@@ -705,7 +705,7 @@ Creep.prototype.MoveCreep = function (
       this.CurrentPath = this.FindPath(targetPos, range, this.MoveMode);
       if (!this.CurrentPath) return ERR_NO_PATH;
     } else if (EdgeStoodOn(this.pos) !== null && this.pos.roomName !== this.CurrentPath.origin.roomName) {
-      this.log.warn('MoveCreep: path no longer valid, not in origin but on edge, finding a new path', {
+      this.log.debug('MoveCreep: path no longer valid, not in origin but on edge, finding a new path', {
         targetPos,
         range,
         moveMode: this.MoveMode,
@@ -713,7 +713,7 @@ Creep.prototype.MoveCreep = function (
       this.CurrentPath = this.FindPath(targetPos, range, this.MoveMode);
       if (!this.CurrentPath) return ERR_NO_PATH;
     } else if (this.pos.roomName !== this.CurrentPath.origin.roomName) {
-      this.log.warn('MoveCreep: path no longer valid, not on edge, returning to origin', {
+      this.log.info('MoveCreep: path no longer valid, not on edge, returning to origin', {
         targetPos,
         range,
         moveMode: this.MoveMode,
@@ -728,7 +728,7 @@ Creep.prototype.MoveCreep = function (
     pathEnd?.isEqualTo(this.pos) &&
     (this.pos.roomName !== targetPos.roomName || this.pos.getRangeTo(targetPos) > range)
   ) {
-    this.log.warn('MoveCreep: reached the end of a partial path, finding a continuation', {
+    this.log.debug('MoveCreep: reached the end of a partial path, finding a continuation', {
       targetPos,
       range,
       currentPath: this.CurrentPath,
@@ -742,7 +742,6 @@ Creep.prototype.MoveCreep = function (
 
   // Execute the move along the path
   const result = this.moveByPath([this.CurrentPath.origin, ...this.CurrentPath.path]);
-  if (result !== OK) this.log.warn('MoveCreep: moveByPath Result.', { currentPath: this.CurrentPath, result });
   return result;
 };
 
@@ -861,15 +860,15 @@ function doTask(creep: Creep, currentTask: CreepTask | null): CreepTask | null {
     // We have to move
     const moveResult = creep.MoveCreep(outcome.target.pos, { range: outcome.range });
     if (moveResult === OK_MOVE_DONE) {
-      creep.log.warn('Move completed successfully.', { task, outcome });
+      creep.log.debug('Move completed successfully.', { task, outcome });
       task.isCompleteFlag = true;
     } else if (moveResult === OK) {
       creep.IntendedToMove = true;
     } else if (moveResult === ERR_NO_PATH) {
-      creep.log.warn('No path found for move.', { task, outcome });
+      creep.log.debug('No path found for move.', { task, outcome });
       task.isCompleteFlag = true;
     } else if (moveResult !== ERR_TIRED) {
-      creep.log.warn('Unhandled move result.', { moveResult, task, outcome });
+      creep.log.debug('Unhandled move result.', { moveResult, task, outcome });
     }
   } else {
     creep.log.debug('DoTask result was not ok and not a move.', { task, thisPos: creep.pos, outcome });
@@ -1010,7 +1009,7 @@ Creep.prototype.IsPathStillValid = function (this: Creep, movePath: MovePath | n
   // The path is still valid if the creep is currently on any position in the path.
   if (this.pos.isEqualTo(movePath.origin) || some(movePath.path, (pos: RoomPosition) => this.pos.isEqualTo(pos)))
     return true;
-  this.log.crit('Creep position is no longer on path', { creepPos: this.pos, path: movePath.path });
+  this.log.warn('Creep position is no longer on path', { creepPos: this.pos, path: movePath.path });
   return false;
 };
 
