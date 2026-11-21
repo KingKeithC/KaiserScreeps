@@ -23,3 +23,7 @@ E28S47 - Current Home
 - Implement renewCreep for haulers
 - Implement predictive replacements for Miners
 - Merge MoveCreep into moveTo, create/save paths separately for long and short moves.
+- Create a separate costmatrix for haulers/anyone supplying spawns/extensions
+  - based on structure matrix
+  - lift the value of all walkable spaces by 2
+  - and set all spaces adjacent to spawns/extensions to 1

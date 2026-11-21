@@ -172,33 +172,23 @@ export class Colony {
     rivalRoomCost: number = RoomPathCosts.Rival,
     invaderRoomCost: number = RoomPathCosts.Invader,
   ): number {
-    // Handle non-visible rooms here
-    if (!(roomName in Game.rooms)) {
-      if (IsAHighway(roomName)) return highwayRoomCost;
-      const mem = Memory.rooms[roomName];
-      if (!mem) return neverVisitedCost;
-      if (this.AllClaimedNearby.includes(roomName)) return claimedRoomCost;
-      if (!mem.owner) return neutralRoomCost;
-      if (this.IsAlly(mem.owner)) return allyRoomCost;
-      if (this.IsRival(mem.owner)) return rivalRoomCost;
-      if (mem.owner === INVADER_USERNAME) return invaderRoomCost;
-      return neverVisitedCost;
-    }
+    // Lookup saved memory for the room.
+    const mem = Memory.rooms[roomName];
 
-    const visibleRoom = Game.rooms[roomName];
-    if (!visibleRoom || !visibleRoom.name) throw new Error(`Room in Game.rooms but not accessible: ${roomName}`);
+    // Return the cost for an owned room if we own it.
+    if (mem && mem.owner && mem.owner === this.username) return ownedRoomCost;
 
-    // Defer to the room's own path cost calculation if it is visible.
-    return visibleRoom.PathCost(
-      ownedRoomCost,
-      claimedRoomCost,
-      highwayRoomCost,
-      neutralRoomCost,
-      allyRoomCost,
-      rivalRoomCost,
-      invaderRoomCost,
-      neverVisitedCost,
-    );
+    // Return the cost for a claimed room, if we claim it via memory or claim flags.
+    if (this.AllClaimedNearby.includes(roomName)) return claimedRoomCost;
+    if ((this.Roles.Claimer as Claimer).ClaimFlags.map(f => f.pos.roomName).includes(roomName)) return claimedRoomCost;
+
+    // Check from most ideal to least ideal.
+    if (mem && mem.owner && this.IsAlly(mem.owner)) return allyRoomCost;
+    if (mem && mem.owner && mem.owner === INVADER_USERNAME) return invaderRoomCost;
+    if (mem && mem.owner && this.IsRival(mem.owner)) return rivalRoomCost;
+    if (mem && !mem.owner) return neutralRoomCost;
+    if (IsAHighway(roomName)) return highwayRoomCost;
+    return neverVisitedCost;
   }
 
   /**
@@ -223,24 +213,6 @@ export class Colony {
 
     // If the room is visible, return either the structure matrix or the creeps
     // matrix depending on whether we need to account for creeps.
-    return avoidCreeps ? visibleRoom.CreepsCostMatrix : visibleRoom.StructuresCostMatrix;
-  }
-
-  /**
-   * Like the RoomCostMatrixMapper, but generates a new cost matrix instead of modifying an existing one.
-   */
-  RoomCostMatrixGenerator(roomName: string, avoidCreeps = true, avoidInvisible = true): false | CostMatrix {
-    const visibleRoom = Game.rooms[roomName];
-    if (!visibleRoom) {
-      if (avoidInvisible) return false;
-      // Check for saved structre matrix in memory.
-      // Since the room is invisible, we can't tell where creeps are and
-      // can't respect the value of `avoidCreeps`.
-      const mem = Memory.rooms[roomName];
-      return mem?.pathfindingCostMatrix !== undefined
-        ? PathFinder.CostMatrix.deserialize(mem.pathfindingCostMatrix)
-        : new PathFinder.CostMatrix();
-    }
     return avoidCreeps ? visibleRoom.CreepsCostMatrix : visibleRoom.StructuresCostMatrix;
   }
 

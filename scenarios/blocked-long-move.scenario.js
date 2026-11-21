@@ -59,19 +59,6 @@ async function run(opts = {}) {
           role: 'Worker',
           room: HOME,
           spawning: false,
-          moveMode: 'long',
-          stuckTicks: 0,
-          movePaths: {
-            long: {
-              time: 0,
-              moveMode: 'long',
-              goal: `${HOME}:22:20`,
-              origin: `${HOME}:20:20`,
-              allowedRooms: [HOME],
-              range: 0,
-              path: `${HOME}:20:20|${RIGHT}`,
-            },
-          },
           currentTask: { action: '👣', isCompleteFlag: false, targetPos: `${HOME}:22:20`, minDistance: 0 },
         },
       },
@@ -85,7 +72,7 @@ async function run(opts = {}) {
     const before = (await world.readMemory(USERNAME)).creeps[CREEP_NAME];
     const blockedCreep = await world.findOne({ room: HOME, type: 'creep', name: CREEP_NAME });
     const blocker = await world.findOne({ room: HOME, type: 'creep', name: BLOCKER_NAME });
-    assert.equal(before.moveMode, 'long');
+    assert.equal(before.moveMode, 'long', 'the blocked creep should start in long mode');
     assert.equal(before.intendedToMove, true, `the bot must register a move intent; memory: ${JSON.stringify(before)}`);
     assert.ok(Number.isInteger(before.stuckTicks), 'the stuck counter must be initialized');
     assert.deepEqual({ x: blockedCreep.x, y: blockedCreep.y }, { x: 20, y: 20 }, 'the first move must be blocked');
@@ -96,7 +83,7 @@ async function run(opts = {}) {
     const after = (await world.readMemory(USERNAME)).creeps[CREEP_NAME];
     const stillBlocked = await world.findOne({ room: HOME, type: 'creep', name: CREEP_NAME });
     assert.deepEqual({ x: stillBlocked.x, y: stillBlocked.y }, { x: 20, y: 20 });
-    assert.equal(after.moveMode, 'long');
+    assert.equal(after.moveMode, 'long', 'the blocked creep should still be in long mode after one 1 stuck tick');
     assert.equal(after.stuckTicks, Number(before.stuckTicks) + 1, 'a blocked long move must increment stuckTicks once');
     assert.equal(after.intendedToMove, true, 'the restored path must register another blocked move intent');
     return world.report;

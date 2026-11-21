@@ -45,6 +45,7 @@ interface CreepState {
   movedBetweenRooms: boolean;
   actedThisTick: boolean;
   jobsAvailable: boolean;
+  isStuck: boolean;
   blockMovement: boolean;
   tasksAttempted: number;
   // Tasks that finished this tick; reselecting one would repeat the same attempt.
@@ -64,6 +65,7 @@ function creepState(creep: Creep): CreepState {
       tick: Game.time,
       movedBetweenTicks: false,
       movedBetweenRooms: false,
+      isStuck: false,
       actedThisTick: false,
       jobsAvailable: true,
       blockMovement: false,
@@ -113,6 +115,7 @@ declare global {
     readonly IsFull: boolean;
     readonly EnergyRatio: number;
     readonly MovePaths: Map<MoveMode, MovePath>;
+    readonly IsStuck: boolean;
     CurrentPath: MovePath | null;
     MoveMode: MoveMode;
     StuckTicks: number;
@@ -315,6 +318,12 @@ Object.defineProperties(Creep.prototype, {
     configurable: true,
     get(this: Creep): boolean {
       return this.FreeCapacity() === 0;
+    },
+  },
+  IsStuck: {
+    configurable: true,
+    get(this: Creep): boolean {
+      return (creepState(this).isStuck ??= false);
     },
   },
   EnergyRatio: {
@@ -584,9 +593,14 @@ Creep.prototype.StartOfTick = function (this: Creep): void {
     this.LastRoom = this.LastPos.roomName;
     state.movedBetweenRooms = true;
   }
-  if (this.IntendedToMove && !state.movedBetweenTicks) this.memory.lifetimeStuck = this.LifetimeStuck + 1;
 
-  // Reset after using its value:
+  // Check if the creep intended to move last tick, but didn't actually move, marking it as stuck if so.
+  if (this.IntendedToMove && !state.movedBetweenTicks) {
+    this.memory.lifetimeStuck = (this.LifetimeStuck ?? 0) + 1;
+    state.isStuck = true;
+  }
+
+  // Reset move intention for this tick
   this.IntendedToMove = false;
 };
 
@@ -595,7 +609,7 @@ Creep.prototype.MoveCreep = function (
   target: RoomPosition | { pos: RoomPosition },
   opts?: MoveToOpts,
 ): ScreepsReturnCode | typeof OK_MOVE_DONE {
-  const { movedBetweenTicks } = creepState(this);
+  const { isStuck } = creepState(this);
   const targetPos = target instanceof RoomPosition ? target : target.pos;
   const range = opts?.range ?? 1;
 
@@ -620,11 +634,11 @@ Creep.prototype.MoveCreep = function (
   // Move is not complete
 
   // Increment counters
-  if (this.MoveMode === 'avoidCreeps' && movedBetweenTicks) {
+  if (this.MoveMode === 'avoidCreeps' && !isStuck) {
     this.SuccessfulAvoidMoves = this.SuccessfulAvoidMoves + 1;
-  } else if (this.MoveMode === 'long' && !movedBetweenTicks && this.fatigue === 0) {
+  } else if (this.MoveMode === 'long' && isStuck && this.fatigue === 0) {
     this.StuckTicks = this.StuckTicks + 1;
-  } else if (this.StuckTicks && this.MoveMode === 'long' && movedBetweenTicks) {
+  } else if (this.StuckTicks > 0 && this.MoveMode === 'long' && !isStuck) {
     this.StuckTicks = 0;
   }
 
@@ -950,11 +964,17 @@ Creep.prototype.FindPath = function (
 
       roomCallback: name => {
         if (!ret.allowedRooms.includes(name)) return false;
-        return this.colony.RoomCostMatrixGenerator(
-          name,
-          moveMode === 'avoidCreeps',
-          this.NeverSeenRoomPathCost > MAX_PATHABLE_COST,
-        );
+        const visibleRoom = Game.rooms[name];
+        if (!visibleRoom) {
+          // Check for saved structre matrix in memory.
+          // Since the room is invisible, we can't tell where creeps are and
+          // can't respect the value of `avoidCreeps`.
+          const mem = Memory.rooms[name];
+          return mem?.pathfindingCostMatrix !== undefined
+            ? PathFinder.CostMatrix.deserialize(mem.pathfindingCostMatrix)
+            : new PathFinder.CostMatrix();
+        }
+        return moveMode === 'long' ? visibleRoom.StructuresCostMatrix : visibleRoom.CreepsCostMatrix;
       },
     },
   ).path;

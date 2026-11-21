@@ -1,6 +1,6 @@
 import { flatten, range, unique } from 'lodash';
 import type { Colony } from 'Colony';
-import { Colours, INVADER_USERNAME, RoomPathCosts } from 'Data';
+import { Colours, RoomPathCosts } from 'Data';
 import type { CreepRole } from 'roles/Role';
 import { Mine, UpgradeController } from 'tasks';
 import type { CreepTask, TaskClass } from 'tasks/types';
@@ -27,7 +27,6 @@ import {
   GetMinesForRoom,
   GetMiningPositions,
   HostileInfo,
-  IsAHighway,
   MiningPosition,
 } from 'utils/RoomUtils';
 
@@ -148,16 +147,6 @@ declare global {
     TickTower(tower: StructureTower, hostiles: Creep[], weakestFriendly?: Creep): void;
     BuildRoads(): void;
     DrawPathOverlay(): void;
-    PathCost(
-      ownedRoomCost: number,
-      claimedRoomCost: number,
-      highwayRoomCost: number,
-      neutralRoomCost: number,
-      allyRoomCost: number,
-      rivalRoomCost: number,
-      invaderRoomCost: number,
-      neverVisitedCost?: number,
-    ): number;
     ClaimedNearby: string[];
     readonly EnableVisuals: boolean;
     readonly Hostiles: Creep[];
@@ -1477,28 +1466,6 @@ Room.prototype.BuildRoads = function (this: Room): void {
       end.remove();
     }
   }
-};
-
-Room.prototype.PathCost = function (
-  this: Room,
-  ownedRoomCost: number,
-  claimedRoomCost: number,
-  highwayRoomCost: number,
-  neutralRoomCost: number,
-  allyRoomCost: number,
-  rivalRoomCost: number,
-  invaderCost: number,
-  neverVisitedCost = Infinity,
-): number {
-  if (IsAHighway(this.name)) return highwayRoomCost;
-  if (this.colony.AllClaimedNearby.includes(this.name)) return claimedRoomCost;
-  if (!this.controller || !this.controller.owner) return neutralRoomCost;
-  if (this.controller.owner.username === this.colony.username) return ownedRoomCost;
-  if (this.colony.IsAlly(this.controller.owner.username)) return allyRoomCost;
-  if (this.colony.IsRival(this.controller.owner.username)) return rivalRoomCost;
-  if (this.controller.owner.username === INVADER_USERNAME) return invaderCost;
-  this.log.warn('We have visibility on a never visited room');
-  return neverVisitedCost;
 };
 
 export {};
