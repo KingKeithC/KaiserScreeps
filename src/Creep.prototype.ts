@@ -698,6 +698,20 @@ Creep.prototype.MoveCreep = function (
     }
   }
 
+  const pathEnd = this.CurrentPath.path[this.CurrentPath.path.length - 1];
+  if (
+    pathEnd?.isEqualTo(this.pos) &&
+    (this.pos.roomName !== targetPos.roomName || this.pos.getRangeTo(targetPos) > range)
+  ) {
+    this.log.warn('MoveCreep: reached the end of a partial path, finding a continuation', {
+      targetPos,
+      range,
+      currentPath: this.CurrentPath,
+    });
+    this.CurrentPath = this.FindPath(targetPos, range, this.MoveMode);
+    if (!this.CurrentPath) return ERR_NO_PATH;
+  }
+
   // If tired, we can't move, so return
   if (this.fatigue > 0) return ERR_TIRED;
 
@@ -926,23 +940,24 @@ Creep.prototype.FindPath = function (
   ret.allowedRooms = [ret.origin.roomName].concat(route.map(({ room }) => room));
   if (ret.allowedRooms.concat(ret.goal.roomName).some(roomName => !isRoomPathable(this, roomName))) return null;
 
-  ret.path = PathFinder.search(ret.origin, ret.goal, {
-    maxOps: 1000,
-    maxRooms: ret.allowedRooms.length,
-    maxCost: MAX_PATHABLE_COST,
+  ret.path = PathFinder.search(
+    ret.origin,
+    { pos: ret.goal, range: ret.range > 1 ? ret.range - 1 : ret.range },
+    {
+      maxRooms: ret.allowedRooms.length,
+      plainCost: moveMode === 'long' ? RoomPathCosts.SwampCost : RoomPathCosts.PlainCost,
+      swampCost: RoomPathCosts.SwampCost,
 
-    plainCost: moveMode === 'long' ? RoomPathCosts.SwampCost : RoomPathCosts.PlainCost,
-    swampCost: RoomPathCosts.SwampCost,
-
-    roomCallback: name => {
-      if (!ret.allowedRooms.includes(name)) return false;
-      return this.colony.RoomCostMatrixGenerator(
-        name,
-        moveMode === 'avoidCreeps',
-        this.NeverSeenRoomPathCost > MAX_PATHABLE_COST,
-      );
+      roomCallback: name => {
+        if (!ret.allowedRooms.includes(name)) return false;
+        return this.colony.RoomCostMatrixGenerator(
+          name,
+          moveMode === 'avoidCreeps',
+          this.NeverSeenRoomPathCost > MAX_PATHABLE_COST,
+        );
+      },
     },
-  }).path;
+  ).path;
 
   if (ret.path.length === 0) return null;
   if (ret.path.some(position => !ret.allowedRooms.includes(position.roomName))) return null;

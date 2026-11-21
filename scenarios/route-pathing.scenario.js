@@ -15,7 +15,7 @@ const INVADER_ROOMS = ['W4N3', 'W4N4', 'W5N3'];
 
 const TARGET_POS = { x: 25, y: 25 };
 
-const MAX_TICKS = 230;
+const MAX_TICKS = 160;
 const MAX_STATIONARY_TICKS = 2;
 const MAX_TICKS_TO_BYPASS_INVADER_ROOM = 50;
 
@@ -162,7 +162,20 @@ async function run(opts = {}) {
       if (task?.action === '👣' && task.isCompleteFlag === true) {
         assert.ok(isInTargetRange(scout), 'move task completed outside range 5 of the target');
         succeeded = true;
+      } else if (task === null && isInTargetRange(scout)) {
+        succeeded = true;
       }
+
+      assert.ok(
+        !('avoidCreeps' in (memory.creeps?.[CREEP_NAME]?.movePaths ?? {})),
+        'the scout should not have saved an "avoidCreeps" path',
+      );
+
+      assert.ok(
+        succeeded || (memory.creeps?.[CREEP_NAME]?.intendedToMove ?? false),
+        'the scout should intendToMove on every tick until it reaches the goal;' +
+          ` pos = ${scoutPosition} memory = ${JSON.stringify(memory.creeps?.[CREEP_NAME])}`,
+      );
     },
   });
 
