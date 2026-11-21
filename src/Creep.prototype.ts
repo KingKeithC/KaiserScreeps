@@ -338,11 +338,22 @@ Object.defineProperties(Creep.prototype, {
       const existing = creepState(this).movePaths;
       if (existing) return existing;
       if (!this.memory.movePaths) return (creepState(this).movePaths = new Map<MoveMode, MovePath>());
-      return (creepState(this).movePaths = new Map<MoveMode, MovePath>(
-        Object.entries(this.memory.movePaths).map(
-          ([mode, path]) => [mode as MoveMode, DeserializeMovePath(path)] as [MoveMode, MovePath],
-        ),
-      ));
+      const serializedPaths = this.memory.movePaths;
+      const restoredPaths: [MoveMode, MovePath][] = [];
+      for (const [mode, path] of Object.entries(serializedPaths)) {
+        if (
+          !path ||
+          typeof path !== 'object' ||
+          typeof path.origin !== 'string' ||
+          typeof path.goal !== 'string' ||
+          typeof path.path !== 'string'
+        ) {
+          delete serializedPaths[mode as MoveMode];
+          continue;
+        }
+        restoredPaths.push([mode as MoveMode, DeserializeMovePath(path)]);
+      }
+      return (creepState(this).movePaths = new Map<MoveMode, MovePath>(restoredPaths));
     },
   },
   CurrentPath: {
