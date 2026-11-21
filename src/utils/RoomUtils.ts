@@ -1,5 +1,5 @@
 import { groupBy } from 'lodash';
-import { Filters, SerializeRoomPosition, SerializeRoomPositionTriple } from './Collections';
+import { Filters, SerializeRoomPosition } from './Collections';
 import { AddDirectionToPosition, RoomMapCoordinates, RoomPositionString } from './Position';
 import { BodyCost, PartCounts } from './CreepUtils';
 import { Logger } from './Logger';
@@ -179,7 +179,7 @@ export function GetMiningPositions(room: Room): MiningPosition[] {
               ? 3
               : 2;
 
-          miningPositions.push({ source: s.id, pos: SerializeRoomPositionTriple(x, y, room.name), priority });
+          miningPositions.push({ source: s.id, pos: SerializeRoomPosition({ x, y, roomName: room.name }), priority });
         }
       }
 

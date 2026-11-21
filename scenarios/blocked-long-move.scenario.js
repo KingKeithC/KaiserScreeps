@@ -3,7 +3,16 @@
 const assert = require('node:assert/strict');
 const { createWorld, spec } = require('screeps-integration-tests');
 const { assertBotWorked } = require('screeps-integration-tests/assertions');
-const { MOVE, WORK, INVADER_USER_ID } = require('screeps-integration-tests/constants');
+const { MOVE, INVADER_USER_ID } = require('screeps-integration-tests/constants');
+
+// const TOP = 1;
+// const TOP_RIGHT = 2;
+const RIGHT = 3;
+// const BOTTOM_RIGHT = 4;
+// const BOTTOM = 5;
+// const BOTTOM_LEFT = 6;
+// const LEFT = 7;
+// const TOP_LEFT = 8;
 
 const HOME = 'W0N1';
 const USERNAME = 'bot';
@@ -54,16 +63,13 @@ async function run(opts = {}) {
           stuckTicks: 0,
           movePaths: {
             long: {
-              time: Number.MAX_SAFE_INTEGER,
+              time: 0,
               moveMode: 'long',
-              goal: { x: 22, y: 20, roomName: HOME },
-              origin: { x: 20, y: 20, roomName: HOME },
-              allowedRooms: [],
+              goal: `${HOME}:22:20`,
+              origin: `${HOME}:20:20`,
+              allowedRooms: [HOME],
               range: 0,
-              path: [
-                { x: 20, y: 20, roomName: HOME },
-                { x: 21, y: 20, roomName: HOME },
-              ],
+              path: `${HOME}:20:20|${RIGHT}`,
             },
           },
           currentTask: { action: '👣', isCompleteFlag: false, targetPos: `${HOME}:22:20`, minDistance: 0 },

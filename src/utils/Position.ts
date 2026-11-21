@@ -5,12 +5,11 @@ export type ResourceContainer = StoreTargetable | Resource;
 export type StoreAmount = NonNullable<ReturnType<GenericStoreBase['getUsedCapacity']>>;
 export type ContainerAndAmount = [ResourceContainer, StoreAmount];
 
-export function SerializeRoomPositionTriple(x: number, y: number, roomName: string): RoomPositionString {
+export function SerializeRoomPosition(
+  pos: RoomPosition | { x: number; y: number; roomName: string },
+): RoomPositionString {
+  const { x, y, roomName } = pos;
   return `${roomName}:${x}:${y}`;
-}
-
-export function SerializeRoomPosition(pos: RoomPosition): RoomPositionString {
-  return SerializeRoomPositionTriple(pos.x, pos.y, pos.roomName);
 }
 
 export function DeserializeRoomPosition(str: RoomPositionString): RoomPosition {
@@ -27,29 +26,20 @@ export function RoomMapCoordinates(roomName: string): [number, number, string, s
 
 export function AddOffsetToRoomName(roomName: string, offsetX: number, offsetY: number, clamp = true): string {
   const [mapX, mapY, ew, ns] = RoomMapCoordinates(roomName);
-  let x = mapX + offsetX;
-  let y = mapY + offsetY;
-  let ewOut = ew;
-  let nsOut = ns;
-
-  if (x < 0) {
-    ewOut = ew === 'E' ? 'W' : 'E';
-    x = -x - 1;
-  }
-  if (y < 0) {
-    nsOut = ns === 'N' ? 'S' : 'N';
-    y = -y - 1;
-  }
-
   const worldSize = Game.map.getWorldSize();
-  if (clamp) {
-    x = Math.max(0, Math.min(worldSize - 1, x));
-    y = Math.max(0, Math.min(worldSize - 1, y));
-  } else {
-    x = ((x % worldSize) + worldSize) % worldSize;
-    y = ((y % worldSize) + worldSize) % worldSize;
-  }
-  return `${ewOut}${x}${nsOut}${y}`;
+  const normalize = (coordinate: number): number => {
+    if (clamp) return Math.max(-worldSize, Math.min(worldSize - 1, coordinate));
+    const worldSpan = worldSize * 2;
+    return ((((coordinate + worldSize) % worldSpan) + worldSpan) % worldSpan) - worldSize;
+  };
+
+  const x = normalize((ew === 'W' ? -mapX - 1 : mapX) + offsetX);
+  const y = normalize((ns === 'N' ? -mapY - 1 : mapY) + offsetY);
+  const ewOut = x < 0 ? 'W' : 'E';
+  const nsOut = y < 0 ? 'N' : 'S';
+  const mapXOut = x < 0 ? -x - 1 : x;
+  const mapYOut = y < 0 ? -y - 1 : y;
+  return `${ewOut}${mapXOut}${nsOut}${mapYOut}`;
 }
 
 export function AddDirectionToPosition(
@@ -100,12 +90,51 @@ export function AddDirectionToPosition(
   return new RoomPosition(x, y, AddOffsetToRoomName(pos.roomName, roomDeltaX, roomDeltaY, clampToWorld));
 }
 
+export const OK_MOVE_DONE = 1 as const;
+
+export type MoveMode = 'long' | 'avoidCreeps';
+
 export type SerializedPath = string;
+export interface SerializedMovePath {
+  origin: RoomPositionString;
+  goal: RoomPositionString;
+  path: SerializedPath;
+  time: number;
+  moveMode: MoveMode;
+  range: number;
+  allowedRooms: string[];
+  reversed?: boolean;
+}
+
+export interface MovePath {
+  origin: RoomPosition;
+  goal: RoomPosition;
+  path: RoomPosition[];
+  time: number;
+  moveMode: MoveMode;
+  range: number;
+  allowedRooms: string[];
+  reversed?: boolean;
+}
+
+export function PositionsAreAdjacent(pos1: RoomPosition, pos2: RoomPosition): boolean {
+  const xDiff = Math.abs(pos1.x - pos2.x);
+  const yDiff = Math.abs(pos1.y - pos2.y);
+  if (pos1.roomName !== pos2.roomName) return false;
+  if (xDiff === 0 && yDiff === 0) return false;
+  return xDiff <= 1 && yDiff <= 1;
+}
 
 export function SerializePath(path: RoomPosition[]): SerializedPath {
+  const [origin, ...rest] = path;
+  let last = origin;
+
   const moves: DirectionConstant[] = [];
-  for (let index = 1; index < path.length; index++) moves.push(path[index - 1].getDirectionTo(path[index]));
-  return SerializeRoomPosition(path[0]) + '|' + moves.join('');
+  for (const next of rest) {
+    moves.push(last.getDirectionTo(next));
+    last = next;
+  }
+  return SerializeRoomPosition(origin) + '|' + moves.join('');
 }
 
 export function DeserializePath(str: SerializedPath): RoomPosition[] {
@@ -114,4 +143,44 @@ export function DeserializePath(str: SerializedPath): RoomPosition[] {
   for (const move of movesStr)
     path.push(AddDirectionToPosition(path[path.length - 1], Number(move) as DirectionConstant, 1, false));
   return path;
+}
+
+export function ReverseMovePath(input: MovePath): MovePath {
+  const reversedPath = [...input.path].reverse();
+  return {
+    origin: input.goal,
+    goal: input.origin,
+    path: reversedPath,
+    time: Game.time,
+    moveMode: input.moveMode,
+    range: input.range,
+    allowedRooms: input.allowedRooms,
+    reversed: true,
+  };
+}
+
+export function SerializeMovePath(input: MovePath): SerializedMovePath {
+  return {
+    origin: SerializeRoomPosition(input.origin),
+    goal: SerializeRoomPosition(input.goal),
+    path: SerializePath(input.path),
+    time: input.time,
+    moveMode: input.moveMode,
+    range: input.range,
+    allowedRooms: input.allowedRooms,
+    reversed: input.reversed,
+  };
+}
+
+export function DeserializeMovePath(input: SerializedMovePath): MovePath {
+  return {
+    origin: DeserializeRoomPosition(input.origin),
+    goal: DeserializeRoomPosition(input.goal),
+    path: DeserializePath(input.path),
+    time: input.time,
+    moveMode: input.moveMode,
+    range: input.range,
+    allowedRooms: input.allowedRooms,
+    reversed: input.reversed,
+  };
 }

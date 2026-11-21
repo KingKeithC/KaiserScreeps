@@ -136,6 +136,7 @@ export const CreepActionRanges = {
 
 export const MAX_PATHABLE_COST = 254;
 export const RoomPathCosts = {
+  // Room Level Costs
   Owned: 1,
   Claimed: 2,
   Highway: 2,
@@ -144,4 +145,15 @@ export const RoomPathCosts = {
   Rival: Infinity,
   NeverSeen: Infinity,
   Invader: Infinity,
+
+  // Tile Level Costs
+  RoadCost: 1,
+  PlainCost: 2,
+  SwampCost: 3,
+  ExitCost: 5,
+  SourceRadius: 3, // The radius around each source to apply a bias
+  SourceBiasMax: 5, // Start biasing at Sources with this cost (since sources are unwalkable so only applies for Radius >= 1 )
+  SourceBiasMin: 3, // Do not bias lower than this cost around Sources
+  SourceBiasFalloff: 1, // Decrease the cost by this much per additional radius
+  Unwalkable: 0xff,
 } as const;

@@ -150,9 +150,9 @@ export class Colony {
    * Return a cost for map-level route finding to the specified room.
    *
    * Lower cost values indicate more favorable rooms for pathfinding.
-   * 0 means unpathable.
+   * Infinity means unpathable.
    *
-   * @param roomOrName The room object or the name of the room for which the cost is being calculated.
+   * @param roomName The name of the room for which the cost is being calculated.
    * @param ownedRoomCost Pathfinding cost for rooms owned by the player.
    * @param highwayRoomCost Pathfinding cost for highway rooms.
    * @param neverVisitedCost Pathfinding cost for rooms that have never been visited.
@@ -162,7 +162,7 @@ export class Colony {
    * @returns The calculated pathfinding cost for the specified room.
    */
   RoomCostCallback(
-    roomOrName: string | Room,
+    roomName: string,
     ownedRoomCost: number = RoomPathCosts.Owned,
     claimedRoomCost: number = RoomPathCosts.Claimed,
     highwayRoomCost: number = RoomPathCosts.Highway,
@@ -172,11 +172,8 @@ export class Colony {
     rivalRoomCost: number = RoomPathCosts.Rival,
     invaderRoomCost: number = RoomPathCosts.Invader,
   ): number {
-    const roomName = typeof roomOrName === 'string' ? roomOrName : roomOrName.name;
-    const visibleRoom = typeof roomOrName === 'string' ? Game.rooms[roomName] : roomOrName;
-
     // Handle non-visible rooms here
-    if (!visibleRoom) {
+    if (!(roomName in Game.rooms)) {
       if (IsAHighway(roomName)) return highwayRoomCost;
       const mem = Memory.rooms[roomName];
       if (!mem) return neverVisitedCost;
@@ -187,6 +184,9 @@ export class Colony {
       if (mem.owner === INVADER_USERNAME) return invaderRoomCost;
       return neverVisitedCost;
     }
+
+    const visibleRoom = Game.rooms[roomName];
+    if (!visibleRoom || !visibleRoom.name) throw new Error(`Room in Game.rooms but not accessible: ${roomName}`);
 
     // Defer to the room's own path cost calculation if it is visible.
     return visibleRoom.PathCost(

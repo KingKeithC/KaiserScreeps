@@ -1,4 +1,4 @@
-import type { ResourceContainer, RoomPositionString, SerializedPath } from './Position';
+import type { ResourceContainer } from './Position';
 
 export {
   AddDirectionToPosition,
@@ -8,7 +8,6 @@ export {
   RoomMapCoordinates,
   SerializePath,
   SerializeRoomPosition,
-  SerializeRoomPositionTriple,
 } from './Position';
 
 export type {
@@ -171,39 +170,6 @@ export const Filters = {
     structure.isActive() &&
     structure.store.getUsedCapacity(RESOURCE_ENERGY) < structure.store.getCapacity(RESOURCE_ENERGY),
 } as const;
-
-export const OK_MOVE_DONE = 1 as const;
-
-export type MoveMode = 'long' | 'avoidCreeps';
-
-export interface SerializedMovePath {
-  origin: RoomPositionString;
-  goal: RoomPositionString;
-  path: SerializedPath;
-  time: number;
-  moveMode: MoveMode;
-  range: number;
-}
-
-export interface MovePath {
-  origin: RoomPosition;
-  goal: RoomPosition;
-  path: RoomPosition[];
-  time: number;
-  moveMode: MoveMode;
-  range: number;
-  allowedRooms: string[];
-  reversing?: boolean;
-  nextExit?: ExitConstant;
-}
-
-export function PositionsAreAdjacent(pos1: RoomPosition, pos2: RoomPosition): boolean {
-  const xDiff = Math.abs(pos1.x - pos2.x);
-  const yDiff = Math.abs(pos1.y - pos2.y);
-  if (pos1.roomName !== pos2.roomName) return false;
-  if (xDiff === 0 && yDiff === 0) return false;
-  return xDiff <= 1 && yDiff <= 1;
-}
 
 export function FormatStructureHits(s: AnyStructure, precision = 3, includeUnits = true): string {
   const health = ((s.hits / s.hitsMax) * 100).toPrecision(precision);

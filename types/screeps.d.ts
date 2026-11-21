@@ -1,8 +1,7 @@
 import type { CreepTask } from '../src/tasks/types';
 import type { ColonyStats } from '../src/Stats';
-import type { RoomPositionString, MoveMode } from '../src/utils/Collections';
+import type { RoomPositionString, SerializedMovePath, MoveMode } from '../src/utils/Position';
 import type { DepositInfo, HostileInfo, MineralInfo, MiningPosition } from '../src/utils/RoomUtils';
-import type { MovePath } from '../src/utils/MovePath';
 
 declare global {
   interface CreepMemory {
@@ -11,8 +10,9 @@ declare global {
     currentTask?: CreepTask | null;
     stuckTicks?: number;
     lastPos?: RoomPositionString;
+    lastRoom?: string | null;
     moveMode?: MoveMode;
-    movePaths?: { [moveMode in MoveMode]: MovePath };
+    movePaths?: { [moveMode in MoveMode]: SerializedMovePath };
     successfulAvoidMoves?: number;
     spawning?: boolean;
     lifetimeIdle?: number;

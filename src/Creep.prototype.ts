@@ -3,19 +3,19 @@ import { Colours, MAX_PATHABLE_COST, RoomPathCosts } from 'Data';
 import { some } from 'lodash';
 import { Miner } from 'roles/Miner';
 import type { CreepRole } from 'roles/Role';
-import { Mine, TargetTask, Transfer } from 'tasks';
+import { Mine, Transfer } from 'tasks';
 import { CreepTask, DeserializeTask } from 'tasks/types';
+import { DeserializeRoomPosition, Filters, SerializeRoomPosition, Sorts } from 'utils/Collections';
+import { FromEdgeIntoRoom as DirectionIntoRoomFromEdge, EdgeStoodOn } from 'utils/CreepUtils';
+import { Logger } from 'utils/Logger';
 import {
-  DeserializeRoomPosition,
-  Filters,
   MoveMode,
   MovePath,
   OK_MOVE_DONE,
-  SerializeRoomPosition,
-  Sorts,
-} from 'utils/Collections';
-import { FromEdgeIntoRoom as DirectionIntoRoomFromEdge, EdgeStoodOn, InvertDirection } from 'utils/CreepUtils';
-import { Logger } from 'utils/Logger';
+  DeserializeMovePath,
+  SerializedMovePath,
+  SerializeMovePath,
+} from 'utils/Position';
 
 declare const global: { Colony: Colony };
 
@@ -73,16 +73,22 @@ function creepState(creep: Creep): CreepState {
   return cachedCreep[creepStateKey];
 }
 
-function restoreMovePath(path: MovePath): MovePath {
-  const restorePosition = (position: RoomPosition): RoomPosition =>
-    new RoomPosition(position.x, position.y, position.roomName);
+function roomPathCost(creep: Creep, roomName: string): number {
+  return creep.colony.RoomCostCallback(
+    roomName,
+    creep.OwnedRoomPathCost,
+    creep.ClaimedRoomPathCost,
+    creep.HighwayRoomPathCost,
+    creep.NeutralRoomPathCost,
+    creep.NeverSeenRoomPathCost,
+    creep.AllyRoomPathCost,
+    creep.RivalRoomPathCost,
+    creep.InvaderRoomPathCost,
+  );
+}
 
-  return {
-    ...path,
-    origin: restorePosition(path.origin),
-    goal: restorePosition(path.goal),
-    path: path.path.map(restorePosition),
-  };
+function isRoomPathable(creep: Creep, roomName: string): boolean {
+  return roomPathCost(creep, roomName) <= MAX_PATHABLE_COST;
 }
 
 declare global {
@@ -107,6 +113,10 @@ declare global {
     readonly IsFull: boolean;
     readonly EnergyRatio: number;
     readonly MovePaths: Map<MoveMode, MovePath>;
+    CurrentPath: MovePath | null;
+    MoveMode: MoveMode;
+    StuckTicks: number;
+    SuccessfulAvoidMoves: number;
     OwnedRoomPathCost: number;
     ClaimedRoomPathCost: number;
     AllyRoomPathCost: number;
@@ -121,6 +131,7 @@ declare global {
     IntendedToMove: boolean;
     BlockMovement: boolean;
     LastPos: RoomPosition;
+    LastRoom: string | null;
     finishCurrentTask(): void;
     // `store` is the start-of-tick snapshot; these apply the transfers already registered this tick.
     UsedCapacity(resourceType?: ResourceConstant): number;
@@ -136,7 +147,6 @@ declare global {
     MoveCreep(target: RoomPosition | { pos: RoomPosition }, opts?: MoveToOpts): ScreepsReturnCode | typeof OK_MOVE_DONE;
     DoTasks(maxAttempts?: number): void;
     MoveIntoRoomIfOnEdge(): void;
-    HandleUnpathableRoomOrTarget(): void;
     ClearMovePath(pathName?: string): void;
     FindPath(target: RoomPosition, range: number, modeMode: MoveMode): MovePath | null;
     IsPathStillValid(path: MovePath): boolean;
@@ -321,9 +331,51 @@ Object.defineProperties(Creep.prototype, {
       if (!this.memory.movePaths) return (creepState(this).movePaths = new Map<MoveMode, MovePath>());
       return (creepState(this).movePaths = new Map<MoveMode, MovePath>(
         Object.entries(this.memory.movePaths).map(
-          ([mode, path]) => [mode as MoveMode, restoreMovePath(path as MovePath)] as [MoveMode, MovePath],
+          ([mode, path]) => [mode as MoveMode, DeserializeMovePath(path)] as [MoveMode, MovePath],
         ),
       ));
+    },
+  },
+  CurrentPath: {
+    configurable: true,
+    get(this: Creep): MovePath | null {
+      const existingPath = this.MovePaths.get(this.MoveMode);
+      return existingPath ?? null;
+    },
+    set(this: Creep, value: MovePath | null) {
+      if (value) {
+        this.MovePaths.set(value.moveMode, value);
+        this.MoveMode = value.moveMode;
+      } else {
+        this.MovePaths.delete(this.MoveMode);
+      }
+    },
+  },
+  MoveMode: {
+    configurable: true,
+    get(this: Creep): MoveMode {
+      return (this.memory.moveMode ??= 'long');
+    },
+    set(this: Creep, value: MoveMode) {
+      this.memory.moveMode = value;
+    },
+  },
+  StuckTicks: {
+    configurable: true,
+    get(this: Creep): number {
+      return (this.memory.stuckTicks ??= 0);
+    },
+    set(this: Creep, value: number) {
+      this.memory.stuckTicks = value;
+    },
+  },
+  SuccessfulAvoidMoves: {
+    configurable: true,
+    get(this: Creep): number {
+      return (this.memory.successfulAvoidMoves ??= 0);
+    },
+    set(this: Creep, value: number) {
+      this.memory.successfulAvoidMoves = value;
     },
   },
   OwnedRoomPathCost: {
@@ -462,6 +514,15 @@ Object.defineProperties(Creep.prototype, {
       this.memory.lastPos = SerializeRoomPosition(value);
     },
   },
+  LastRoom: {
+    configurable: true,
+    get(this: Creep): string | null {
+      return (this.memory.lastRoom ??= null);
+    },
+    set(this: Creep, value: string | null) {
+      this.memory.lastRoom = value;
+    },
+  },
 });
 
 Creep.prototype.finishCurrentTask = function (this: Creep): void {
@@ -519,7 +580,10 @@ Creep.prototype.StartOfTick = function (this: Creep): void {
 
   // Update state based on last tick's expectations.
   state.movedBetweenTicks = !this.LastPos.isEqualTo(this.pos);
-  if (state.movedBetweenTicks && this.room.name !== this.LastPos.roomName) state.movedBetweenRooms = true;
+  if (state.movedBetweenTicks && this.room.name !== this.LastPos.roomName) {
+    this.LastRoom = this.LastPos.roomName;
+    state.movedBetweenRooms = true;
+  }
   if (this.IntendedToMove && !state.movedBetweenTicks) this.memory.lifetimeStuck = this.LifetimeStuck + 1;
 
   // Reset after using its value:
@@ -532,86 +596,115 @@ Creep.prototype.MoveCreep = function (
   opts?: MoveToOpts,
 ): ScreepsReturnCode | typeof OK_MOVE_DONE {
   const { movedBetweenTicks } = creepState(this);
-
-  // Init move trackers
-  this.memory.moveMode ??= 'long';
-  this.memory.stuckTicks ??= 0;
-  this.memory.successfulAvoidMoves ??= 0;
-
   const targetPos = target instanceof RoomPosition ? target : target.pos;
+  const range = opts?.range ?? 1;
 
-  // Target room may not be visible, so don't inspect anything more than what is in position object.
-
-  const retreatPath = this.MovePaths.get(this.memory.moveMode);
-  if (retreatPath?.reversing) {
-    const directionIntoRoom = DirectionIntoRoomFromEdge(EdgeStoodOn(this.pos));
-    const direction =
-      this.LastPos.roomName === this.pos.roomName && !this.LastPos.isEqualTo(this.pos)
-        ? this.pos.getDirectionTo(this.LastPos)
-        : directionIntoRoom === null
-          ? null
-          : InvertDirection(directionIntoRoom);
-    if (direction !== null) {
-      const moveResult = this.move(direction);
-      if (moveResult === OK) this.IntendedToMove = true;
-      return moveResult;
-    }
-  }
-
-  if (this.pos.roomName === targetPos.roomName && this.pos.getRangeTo(targetPos) <= (opts?.range ?? 1)) {
+  // Check for arrival
+  if (this.pos.roomName === targetPos.roomName && this.pos.getRangeTo(targetPos) <= range) {
     this.log.debug('MoveCreep: arrived.');
-    // Arrived / Base case
-    // Reset to clean, long move mode
-    this.memory.stuckTicks = 0;
-    this.memory.successfulAvoidMoves = 0;
-    this.memory.moveMode = 'long';
+    // Reset to clean move mode
+    this.StuckTicks = 0;
+    this.SuccessfulAvoidMoves = 0;
+    this.MoveMode = 'long';
     return OK_MOVE_DONE;
   }
 
-  // Increment counters
-  if (this.memory.moveMode === 'avoidCreeps' && movedBetweenTicks) {
-    this.memory.successfulAvoidMoves = (this.memory.successfulAvoidMoves ?? 0) + 1;
-  } else if (this.memory.moveMode === 'long' && !movedBetweenTicks && this.fatigue === 0) {
-    this.memory.stuckTicks = (this.memory.stuckTicks ?? 0) + 1;
-  } else if (this.memory.stuckTicks && this.memory.moveMode === 'long' && movedBetweenTicks) {
-    this.memory.stuckTicks = 0;
-  }
-
-  // Switch move mode
-  if (this.memory.moveMode === 'long' && (this.memory.stuckTicks ?? 0) > MAX_STUCK_TICKS) {
-    this.memory.moveMode = 'avoidCreeps';
-    this.memory.stuckTicks = 0;
-    this.memory.successfulAvoidMoves = 0;
-  } else if (this.memory.moveMode === 'avoidCreeps' && (this.memory.successfulAvoidMoves ?? 0) >= MAX_AVOID_TICKS) {
-    this.memory.moveMode = 'long';
-    this.memory.stuckTicks = 0;
-    this.memory.successfulAvoidMoves = 0;
-  }
-
-  const range = opts?.range ?? 1;
-
-  // Get the path for our move
-  let movePath: MovePath | undefined | null = this.MovePaths.get(this.memory.moveMode);
-  if (!movePath) {
-    // Find a new path
-    movePath = this.FindPath(targetPos, range, this.memory.moveMode);
-    if (!movePath) return ERR_NO_PATH;
-  } else {
-    // Validate an existing path
-    if (!this.IsPathStillValid(movePath)) {
-      movePath = this.FindPath(targetPos, range, this.memory.moveMode);
-      if (!movePath) return ERR_NO_PATH;
+  if (this.CurrentPath?.reversed) {
+    if (this.pos.roomName === this.CurrentPath.goal.roomName) this.CurrentPath = null;
+    else {
+      if (this.fatigue > 0) return ERR_TIRED;
+      return this.moveByPath([this.CurrentPath.origin, ...this.CurrentPath.path]);
     }
   }
 
-  if (movePath.nextExit !== undefined && EdgeStoodOn(this.pos) === movePath.nextExit) {
-    const direction = movePath.nextExit as unknown as DirectionConstant;
-    const moveResult = this.move(direction);
-    if (moveResult === OK) this.IntendedToMove = true;
-    return moveResult;
+  // Move is not complete
+
+  // Increment counters
+  if (this.MoveMode === 'avoidCreeps' && movedBetweenTicks) {
+    this.SuccessfulAvoidMoves = this.SuccessfulAvoidMoves + 1;
+  } else if (this.MoveMode === 'long' && !movedBetweenTicks && this.fatigue === 0) {
+    this.StuckTicks = this.StuckTicks + 1;
+  } else if (this.StuckTicks && this.MoveMode === 'long' && movedBetweenTicks) {
+    this.StuckTicks = 0;
   }
 
-  return this.moveByPath(movePath.path);
+  // Switch move mode
+  if (this.MoveMode === 'long' && this.StuckTicks > MAX_STUCK_TICKS) {
+    this.MoveMode = 'avoidCreeps';
+    this.StuckTicks = 0;
+    this.SuccessfulAvoidMoves = 0;
+  } else if (this.MoveMode === 'avoidCreeps' && this.SuccessfulAvoidMoves >= MAX_AVOID_TICKS) {
+    this.MoveMode = 'long';
+    this.StuckTicks = 0;
+    this.SuccessfulAvoidMoves = 0;
+  }
+
+  // Pathfind
+  if (!this.CurrentPath) {
+    if (EdgeStoodOn(this.pos) !== null && !isRoomPathable(this, this.pos.roomName)) return OK;
+    this.log.warn('MoveCreep: finding a new path...', { targetPos, range, moveMode: this.MoveMode });
+    this.CurrentPath = this.FindPath(targetPos, range, this.MoveMode);
+    if (!this.CurrentPath) return ERR_NO_PATH;
+  } else if (!this.IsPathStillValid(this.CurrentPath)) {
+    if (EdgeStoodOn(this.pos) !== null && !isRoomPathable(this, this.pos.roomName)) {
+      this.log.warn('MoveCreep: path invalid in unpathable room, pausing at edge before retreat', {
+        targetPos,
+        range,
+        moveMode: this.MoveMode,
+      });
+      const currentPathIndex = this.CurrentPath.path.findIndex(position => position.isEqualTo(this.pos));
+      const previousPositions = currentPathIndex < 0 ? [] : this.CurrentPath.path.slice(0, currentPathIndex).reverse();
+      previousPositions.push(this.CurrentPath.origin);
+
+      const safePositionIndex = previousPositions.findIndex(position => isRoomPathable(this, position.roomName));
+      if (safePositionIndex < 0) return ERR_NO_PATH;
+
+      const retreatPositions = previousPositions.slice(0, safePositionIndex + 1);
+      this.CurrentPath = {
+        ...this.CurrentPath,
+        origin: this.pos,
+        goal: retreatPositions[safePositionIndex],
+        path: retreatPositions,
+        time: Game.time,
+        range: 0,
+        allowedRooms: Array.from(new Set([this.pos.roomName, ...retreatPositions.map(position => position.roomName)])),
+        reversed: true,
+      };
+      return OK;
+    } else if (this.pos.roomName === this.CurrentPath.origin.roomName) {
+      this.log.warn('MoveCreep: path no longer valid, able to find new path', {
+        targetPos,
+        range,
+        moveMode: this.MoveMode,
+      });
+      this.CurrentPath = this.FindPath(targetPos, range, this.MoveMode);
+      if (!this.CurrentPath) return ERR_NO_PATH;
+    } else if (EdgeStoodOn(this.pos) !== null && this.pos.roomName !== this.CurrentPath.origin.roomName) {
+      this.log.warn('MoveCreep: path no longer valid, not in origin but on edge, finding a new path', {
+        targetPos,
+        range,
+        moveMode: this.MoveMode,
+      });
+      this.CurrentPath = this.FindPath(targetPos, range, this.MoveMode);
+      if (!this.CurrentPath) return ERR_NO_PATH;
+    } else if (this.pos.roomName !== this.CurrentPath.origin.roomName) {
+      this.log.warn('MoveCreep: path no longer valid, not on edge, returning to origin', {
+        targetPos,
+        range,
+        moveMode: this.MoveMode,
+      });
+      this.CurrentPath = this.FindPath(new RoomPosition(25, 25, this.CurrentPath.origin.roomName), 20, this.MoveMode);
+      if (!this.CurrentPath) return ERR_NO_PATH;
+    }
+  }
+
+  // If tired, we can't move, so return
+  if (this.fatigue > 0) return ERR_TIRED;
+
+  // Execute the move along the path
+  const result = this.moveByPath([this.CurrentPath.origin, ...this.CurrentPath.path]);
+  if (result !== OK) this.log.warn('MoveCreep: moveByPath Result.', { currentPath: this.CurrentPath, result });
+  return result;
 };
 
 Creep.prototype.EndOfTick = function (this: Creep): void {
@@ -638,10 +731,9 @@ Creep.prototype.EndOfTick = function (this: Creep): void {
     this.memory.lifetimeIdle = this.LifetimeIdle + 1;
 
   // Write the cached move paths to memory
-  if (state.movePaths && state.movePaths.size > 0) {
-    this.memory.movePaths ??= {} as { [key in MoveMode]: MovePath };
-    for (const [key, value] of state.movePaths.entries()) this.memory.movePaths[key] = value;
-  }
+  this.memory.movePaths ??= {} as { [key in MoveMode]: SerializedMovePath };
+  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+  this.MovePaths.forEach((path, mode) => (this.memory.movePaths![mode] = SerializeMovePath(path)));
 };
 
 function changeTask(creep: Creep, newTask = creep.role.SelectNextTask(creep)): CreepTask | null {
@@ -729,14 +821,17 @@ function doTask(creep: Creep, currentTask: CreepTask | null): CreepTask | null {
   } else if (outcome.result === ERR_NOT_IN_RANGE && !state.blockMovement) {
     // We have to move
     const moveResult = creep.MoveCreep(outcome.target.pos, { range: outcome.range });
-    if (moveResult === OK_MOVE_DONE) task.isCompleteFlag = true;
-    else if (moveResult === OK) creep.IntendedToMove = true;
-    else if (moveResult === ERR_NO_PATH)
-      // If pathfinding failed, cancel the task
+    if (moveResult === OK_MOVE_DONE) {
+      creep.log.warn('Move completed successfully.', { task, outcome });
       task.isCompleteFlag = true;
-    else if (moveResult !== ERR_TIRED)
-      // Log unhandled move result
-      creep.log.debug('DoTask follow-up move unhandled.', { moveResult, task, outcome, thisPos: creep.pos });
+    } else if (moveResult === OK) {
+      creep.IntendedToMove = true;
+    } else if (moveResult === ERR_NO_PATH) {
+      creep.log.warn('No path found for move.', { task, outcome });
+      task.isCompleteFlag = true;
+    } else if (moveResult !== ERR_TIRED) {
+      creep.log.warn('Unhandled move result.', { moveResult, task, outcome });
+    }
   } else {
     creep.log.debug('DoTask result was not ok and not a move.', { task, thisPos: creep.pos, outcome });
     task.isCompleteFlag = true;
@@ -748,7 +843,6 @@ function doTask(creep: Creep, currentTask: CreepTask | null): CreepTask | null {
 
 Creep.prototype.DoTasks = function (this: Creep, maxAttempts = 5): void {
   for (let i = 0; i < maxAttempts; i++) {
-    this.HandleUnpathableRoomOrTarget();
     if (!canStillAct(this, maxAttempts)) return;
     this.currentTask = doTask(this, this.currentTask);
   }
@@ -759,91 +853,6 @@ Creep.prototype.MoveIntoRoomIfOnEdge = function (this: Creep): void {
   const awayFromEdge = DirectionIntoRoomFromEdge(EdgeStoodOn(this.pos));
   if (!awayFromEdge) return;
   if (this.move(awayFromEdge) === OK) this.IntendedToMove = true;
-};
-
-Creep.prototype.HandleUnpathableRoomOrTarget = function (this: Creep): void {
-  // Retreat along positions traversed on prior ticks before computing a new path.
-  if (this.memory.moveMode) {
-    const path = this.MovePaths.get(this.memory.moveMode);
-    const roomCost = this.colony.RoomCostCallback(
-      this.pos.roomName,
-      this.OwnedRoomPathCost,
-      this.ClaimedRoomPathCost,
-      this.HighwayRoomPathCost,
-      this.NeutralRoomPathCost,
-      this.NeverSeenRoomPathCost,
-      this.AllyRoomPathCost,
-      this.RivalRoomPathCost,
-      this.InvaderRoomPathCost,
-    );
-    let violatingSteps = 0;
-    if (path?.reversing && roomCost <= MAX_PATHABLE_COST) {
-      this.ClearMovePath(this.memory.moveMode);
-    } else if (path?.reversing && roomCost > MAX_PATHABLE_COST) {
-      path.origin = this.pos;
-      path.time = Game.time;
-      path.path = [];
-      this.MovePaths.set(this.memory.moveMode, path);
-      return;
-    } else if (
-      path &&
-      roomCost > MAX_PATHABLE_COST &&
-      (EdgeStoodOn(this.pos) !== null ||
-        (violatingSteps = path.path.filter(step => step.roomName === this.pos.roomName).length) >
-          this.MaxUnpathableStepsToClearPath)
-    ) {
-      this.log.warn('Creep is in an unpathable room, reversing path', {
-        unpathableRoom: this.room.name,
-        violatingSteps,
-        StepsThroughUnpathableRoomsToDeletePaths: this.MaxUnpathableStepsToClearPath,
-        OwnedRoomPathCost: this.OwnedRoomPathCost,
-        ClaimedRoomPathCost: this.ClaimedRoomPathCost,
-        HighwayRoomPathCost: this.HighwayRoomPathCost,
-        NeutralRoomPathCost: this.NeutralRoomPathCost,
-        NeverSeenRoomPathCost: this.NeverSeenRoomPathCost,
-        AllyRoomPathCost: this.AllyRoomPathCost,
-        RivalRoomPathCost: this.RivalRoomPathCost,
-        InvaderRoomPathCost: this.InvaderRoomPathCost,
-      });
-      path.origin = this.pos;
-      path.time = Game.time;
-      path.path = [];
-      path.reversing = true;
-      this.MovePaths.set(this.memory.moveMode, path);
-      return;
-    }
-  }
-
-  // Cancel task if the target room is unpathable
-  const task = this.currentTask;
-  if (!task) return;
-  if (!(task instanceof TargetTask)) return;
-  if (
-    this.colony.RoomCostCallback(
-      task.targetRoomPosition.roomName,
-      this.OwnedRoomPathCost,
-      this.ClaimedRoomPathCost,
-      this.HighwayRoomPathCost,
-      this.NeutralRoomPathCost,
-      this.NeverSeenRoomPathCost,
-      this.AllyRoomPathCost,
-      this.RivalRoomPathCost,
-      this.InvaderRoomPathCost,
-    ) > MAX_PATHABLE_COST
-  ) {
-    this.log.warn('Creep is targeting an unpathable room, cancelling task', {
-      unpathableRoom: task.targetRoomPosition.roomName,
-      OwnedRoomPathCost: this.OwnedRoomPathCost,
-      ClaimedRoomPathCost: this.ClaimedRoomPathCost,
-      HighwayRoomPathCost: this.HighwayRoomPathCost,
-      NeutralRoomPathCost: this.NeutralRoomPathCost,
-      NeverSeenRoomPathCost: this.NeverSeenRoomPathCost,
-      AllyRoomPathCost: this.AllyRoomPathCost,
-      RivalRoomPathCost: this.RivalRoomPathCost,
-      InvaderRoomPathCost: this.InvaderRoomPathCost,
-    });
-    this.finishCurrentTask();
-  }
 };
 
 Creep.prototype.DrawPathInRoom = function (this: Creep, room: Room): void {
@@ -881,43 +890,30 @@ Creep.prototype.FindPath = function (
   this: Creep,
   target: RoomPosition,
   range: number,
-  modeMode: MoveMode,
+  moveMode: MoveMode,
 ): MovePath | null {
-  this.MovePaths.delete(modeMode);
+  const ret: MovePath = {
+    time: Game.time,
+    goal: target,
+    origin: this.pos,
+    moveMode,
+    range,
 
-  const thisRoomCost = this.colony.RoomCostCallback(
-    this.pos.roomName,
-    this.OwnedRoomPathCost,
-    this.HighwayRoomPathCost,
-    this.NeutralRoomPathCost,
-    this.NeverSeenRoomPathCost,
-    this.AllyRoomPathCost,
-    this.RivalRoomPathCost,
-    this.InvaderRoomPathCost,
-  );
+    // To be filled out later
+    allowedRooms: [],
+    path: [],
+  };
 
-  if (thisRoomCost > MAX_PATHABLE_COST) {
-    if (this.LastPos.isEqualTo(this.pos)) return null;
-    const escapePath: MovePath = {
-      time: Game.time,
-      moveMode: modeMode,
-      goal: target,
-      origin: this.pos,
-      allowedRooms: [],
-      range,
-      path: [],
-      reversing: true,
-    };
-    this.MovePaths.set(modeMode, escapePath);
-    return escapePath;
-  }
+  // Either the invalid path was not provided, or we successfully made it back to the
+  // origin room so we can now attempt to find a new path.
 
-  const route = Game.map.findRoute(this.pos.roomName, target.roomName, {
+  const route = Game.map.findRoute(ret.origin.roomName, ret.goal.roomName, {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     routeCallback: (toRoomName, _fromRoomName) =>
       this.colony.RoomCostCallback(
         toRoomName,
         this.OwnedRoomPathCost,
+        this.ClaimedRoomPathCost,
         this.HighwayRoomPathCost,
         this.NeutralRoomPathCost,
         this.NeverSeenRoomPathCost,
@@ -927,39 +923,29 @@ Creep.prototype.FindPath = function (
       ),
   });
   if (route === ERR_NO_PATH) return null;
-  const allowedRooms = route.map(({ room }) => room);
+  ret.allowedRooms = [ret.origin.roomName].concat(route.map(({ room }) => room));
+  if (ret.allowedRooms.concat(ret.goal.roomName).some(roomName => !isRoomPathable(this, roomName))) return null;
 
-  const ret: MovePath = {
-    time: Game.time,
-    moveMode: modeMode,
-    goal: target,
-    origin: this.pos,
-    allowedRooms,
-    range,
-    path: [],
-    nextExit: route[0]?.exit,
-  };
+  ret.path = PathFinder.search(ret.origin, ret.goal, {
+    maxOps: 1000,
+    maxRooms: ret.allowedRooms.length,
+    maxCost: MAX_PATHABLE_COST,
 
-  const routeStep = route[0];
-  if (routeStep && EdgeStoodOn(this.pos) === routeStep.exit) {
-    ret.path = [this.pos];
-    this.MovePaths.set(modeMode, ret);
-    return ret;
-  }
+    plainCost: moveMode === 'long' ? RoomPathCosts.SwampCost : RoomPathCosts.PlainCost,
+    swampCost: RoomPathCosts.SwampCost,
 
-  const goals = routeStep ? this.room.find(routeStep.exit).map(pos => ({ pos, range: 0 })) : [{ pos: target, range }];
-  if (goals.length === 0) return null;
-
-  const searchedPath = PathFinder.search(this.pos, goals, {
-    maxOps: 10000,
-    roomCallback: name => (name === this.pos.roomName ? this.colony.RoomCostMatrixGenerator(name) : false),
-  });
-
-  ret.path = searchedPath.path;
+    roomCallback: name => {
+      if (!ret.allowedRooms.includes(name)) return false;
+      return this.colony.RoomCostMatrixGenerator(
+        name,
+        moveMode === 'avoidCreeps',
+        this.NeverSeenRoomPathCost > MAX_PATHABLE_COST,
+      );
+    },
+  }).path;
 
   if (ret.path.length === 0) return null;
-
-  this.MovePaths.set(modeMode, ret);
+  if (ret.path.some(position => !ret.allowedRooms.includes(position.roomName))) return null;
   return ret;
 };
 
@@ -967,9 +953,19 @@ const defaultPathTtl = (path: RoomPosition[]): number => path.length * 2;
 
 Creep.prototype.IsPathStillValid = function (this: Creep, movePath: MovePath | null, pathTtl?: number): boolean {
   if (!movePath) return false;
+  if (movePath.path.length === 0) return false;
   if (pathTtl === undefined) pathTtl = defaultPathTtl(movePath.path);
   if (Game.time - movePath.time > pathTtl) return false;
-  return some(movePath.path, (pos: RoomPosition) => this.pos.isEqualTo(pos));
+
+  // If the path goes through any rooms that are now too costly, it's no longer valid.
+  if (some(movePath.allowedRooms.concat(movePath.goal.roomName), (roomName: string) => !isRoomPathable(this, roomName)))
+    return false;
+
+  // The path is still valid if the creep is currently on any position in the path.
+  if (this.pos.isEqualTo(movePath.origin) || some(movePath.path, (pos: RoomPosition) => this.pos.isEqualTo(pos)))
+    return true;
+  this.log.crit('Creep position is no longer on path', { creepPos: this.pos, path: movePath.path });
+  return false;
 };
 
 export {};

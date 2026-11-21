@@ -146,10 +146,11 @@ async function run(opts = {}) {
         `${CREEP_NAME} remained at ${scoutPosition} for ${stationaryTicks + 1} ticks`,
       );
 
-      if (task?.action !== '\ud83d\udc63' && !isInTargetRange(scout)) {
+      if (task?.action !== '👣' && !isInTargetRange(scout)) {
         assert.fail(
           `${CREEP_NAME} no longer has a move task and is outside range 5 of the target at ${scoutPosition}; ` +
             `memory ${JSON.stringify({
+              currentTask: memory.creeps?.[CREEP_NAME]?.currentTask,
               intendedToMove: memory.creeps?.[CREEP_NAME]?.intendedToMove,
               moveMode: memory.creeps?.[CREEP_NAME]?.moveMode,
               stuckTicks: memory.creeps?.[CREEP_NAME]?.stuckTicks,
@@ -158,7 +159,7 @@ async function run(opts = {}) {
         );
       }
 
-      if (task?.action === '\ud83d\udc63' && task.isCompleteFlag === true) {
+      if (task?.action === '👣' && task.isCompleteFlag === true) {
         assert.ok(isInTargetRange(scout), 'move task completed outside range 5 of the target');
         succeeded = true;
       }

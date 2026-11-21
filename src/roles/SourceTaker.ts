@@ -4,15 +4,14 @@ import { Colony } from 'Colony';
 import { any, some, sum } from 'lodash';
 import { Dismantle, Move, Transfer } from 'tasks';
 import { CreepTask } from 'tasks/types';
+import { MakeBody, Filters } from 'utils/Collections';
+import { BodyCost, FromEdgeIntoRoom, InvertDirection } from 'utils/CreepUtils';
 import {
-  DeserializeRoomPosition,
-  Filters,
-  MakeBody,
-  PositionsAreAdjacent,
   RoomPositionString,
   SerializeRoomPosition,
-} from 'utils/Collections';
-import { BodyCost, FromEdgeIntoRoom, InvertDirection } from 'utils/CreepUtils';
+  DeserializeRoomPosition,
+  PositionsAreAdjacent,
+} from 'utils/Position';
 import { AddDirectionToPosition, FindClosestOfRoom, IsWalkable } from 'utils/RoomUtils';
 import { CreepRole, CreepRoleBase } from './Role';
 

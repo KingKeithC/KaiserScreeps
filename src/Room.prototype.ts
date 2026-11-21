@@ -1,6 +1,6 @@
 import { flatten, range, unique } from 'lodash';
 import type { Colony } from 'Colony';
-import { Colours, INVADER_USERNAME } from 'Data';
+import { Colours, INVADER_USERNAME, RoomPathCosts } from 'Data';
 import type { CreepRole } from 'roles/Role';
 import { Mine, UpgradeController } from 'tasks';
 import type { CreepTask, TaskClass } from 'tasks/types';
@@ -59,18 +59,6 @@ interface RoomQueryCache {
   spawnBlocked: boolean;
 }
 
-const PATHFINDING_PARAMS = {
-  RoadCost: 1,
-  WalkableCost: 2,
-  SwampCost: 3,
-  ExitCost: 5,
-  SourceRadius: 3, // The radius around each source to apply a bias
-  SourceBiasMax: 5, // Start biasing at Sources with this cost (since sources are unwalkable so only applies for Radius >= 1 )
-  SourceBiasMin: 3, // Do not bias lower than this cost around Sources
-  SourceBiasFalloff: 1, // Decrease the cost by this much per additional radius
-  Unwalkable: 0xff,
-};
-
 interface SpawnableRoleDetails {
   role: CreepRole;
   name: string;
@@ -111,7 +99,6 @@ declare global {
     readonly HostilesByRoom: [string | Room, Creep[]][];
     readonly StructuresCostMatrix: CostMatrix;
     readonly CreepsCostMatrix: CostMatrix;
-    readonly PathfindingParams: typeof PATHFINDING_PARAMS;
     CostMatrixIsStale: boolean;
     readonly WorkableClaimedMiningPositions: [Room | string, MiningPosition[]][];
     readonly WorkableClaimedSources: (Id<Source> | Id<StructureExtractor>)[];
@@ -716,16 +703,10 @@ Object.defineProperties(Room.prototype, {
       const matrix = (state.creepsCostMatrix = this.StructuresCostMatrix.clone());
 
       // Blot out the positions of all creeps in the room
-      for (const creep of this.find(FIND_CREEPS)) matrix.set(creep.pos.x, creep.pos.y, PATHFINDING_PARAMS.Unwalkable);
+      for (const creep of this.find(FIND_CREEPS)) matrix.set(creep.pos.x, creep.pos.y, RoomPathCosts.Unwalkable);
 
       // Don't bother saving the matrix since it's only valid for this tick
       return matrix;
-    },
-  },
-  PathfindingParams: {
-    configurable: true,
-    get(): typeof PATHFINDING_PARAMS {
-      return PATHFINDING_PARAMS;
     },
   },
   CostMatrixIsStale: {
@@ -907,7 +888,7 @@ function updateStructuresCostMatrix(room: Room): void {
 
   // Set roads to cheapest cost
   for (const s of room.find(FIND_STRUCTURES, { filter: Filters.StructureRoad }))
-    matrix.set(s.pos.x, s.pos.y, PATHFINDING_PARAMS.RoadCost);
+    matrix.set(s.pos.x, s.pos.y, RoomPathCosts.RoadCost);
 
   // Blot out pathing around sources, since they tend to crowd
   sources.forEach(source => {
@@ -949,11 +930,11 @@ function updateStructuresCostMatrix(room: Room): void {
     */
 
     // For each 'ring' in the radii
-    for (let r = 0; r < PATHFINDING_PARAMS.SourceRadius; r++) {
+    for (let r = 0; r < RoomPathCosts.SourceRadius; r++) {
       // Determine a bias weight for this ring
       const weight = Math.max(
-        PATHFINDING_PARAMS.SourceBiasMin,
-        PATHFINDING_PARAMS.SourceBiasMax - r * PATHFINDING_PARAMS.SourceBiasFalloff,
+        RoomPathCosts.SourceBiasMin,
+        RoomPathCosts.SourceBiasMax - r * RoomPathCosts.SourceBiasFalloff,
       );
 
       // Set weight of Origin Point
@@ -982,17 +963,17 @@ function updateStructuresCostMatrix(room: Room): void {
 
   // Blot out unwalkable structures
   for (const s of room.find(FIND_STRUCTURES, { filter: Filters.NonWalkableStructure }))
-    matrix.set(s.pos.x, s.pos.y, PATHFINDING_PARAMS.Unwalkable);
+    matrix.set(s.pos.x, s.pos.y, RoomPathCosts.Unwalkable);
 
   // Blot out unwalkable construction sites
   for (const s of room.find(FIND_CONSTRUCTION_SITES, { filter: Filters.NonWalkableStructure }))
-    matrix.set(s.pos.x, s.pos.y, PATHFINDING_PARAMS.Unwalkable);
+    matrix.set(s.pos.x, s.pos.y, RoomPathCosts.Unwalkable);
 
   // Blot out exits
-  for (const s of room.find(FIND_EXIT)) matrix.set(s.x, s.y, PATHFINDING_PARAMS.ExitCost);
+  for (const s of room.find(FIND_EXIT)) matrix.set(s.x, s.y, RoomPathCosts.ExitCost);
 
   // Blot out sources
-  for (const s of sources) matrix.set(s.pos.x, s.pos.y, PATHFINDING_PARAMS.Unwalkable);
+  for (const s of sources) matrix.set(s.pos.x, s.pos.y, RoomPathCosts.Unwalkable);
 
   // Cache
   roomQueryCache(room).structuresCostMatrix = room.colony.SetStructureCostMatrix(room.name, matrix);
