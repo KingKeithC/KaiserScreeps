@@ -27,6 +27,7 @@ import {
   GetMinesForRoom,
   GetMiningPositions,
   HostileInfo,
+  IsWalkable,
   MiningPosition,
   RefreshRoomSnapshot,
 } from 'utils/RoomUtils';
@@ -882,6 +883,77 @@ Room.prototype.ClearStructureDependentData = function (this: Room): void {
   this.memory.mines = undefined;
 };
 
+/*
+  "Ring Search" Algorithm
+  -----------------------
+
+  Given the origin point (`x`, `y`), and radius `r` find the positions at `O`
+
+   - <- x -> +
+  -
+  ^
+  |          r=0
+  y    O     H=1
+  |          W=1
+  v          T=1
+  +
+      OOO    r=1
+      OxO    H=3
+      OOO    W=1
+             T=8
+     OOOOO
+     OxxxO   r=2
+     OxxxO   H=5
+     OxxxO   W=3
+     OOOOO   T=16
+
+    OOOOOOO
+    OxxxxxO
+    OxxxxxO   r=3
+    OxxxxxO   H=7
+    OxxxxxO   W=5
+    OxxxxxO   T=24
+    OOOOOOO
+
+  r=0,H=1,W=1,T=1;pos=[(x, y)]
+  r=1,H=3,W=1,T=8;pos=[HPosL=(x-1, y-1),(x-1, y-0),(x-1, y+1),    HPosR=(x+1, y-1),(x+1, y-0), (x+1, y+1)    WTop=(x-0, y-1),    WBot=(x-0, y+1)]
+  r=2,H=5,W=3,T=16;pos=[HPosL=(x-2, y-1),(x-2, y-0),(x-2, y+1),(x-2, y-2),(x-2, y+2),   HPosR=...   WTop=(x-1, y-2),(x-0, y-2),(x+1, y-2),  WBot=...]
+*/
+function* RingSearch(
+  room: Room,
+  originX: number,
+  originY: number,
+  radius: number,
+  minWeight: number,
+  maxWeight: number,
+  falloff: number,
+  includeOrigin = true,
+): IterableIterator<[number, number, number]> {
+  // Blot out pathing around sources, since they tend to crowd
+  // For each 'ring' in the radii
+  for (let r = 0; r < radius; r++) {
+    // Determine a bias weight for this ring
+    const weight = Math.max(minWeight, maxWeight - r * falloff);
+
+    // Set weight of Origin Point
+    if (r === 0 && includeOrigin) yield [originX, originY, weight];
+    else {
+      // Set weight of ascending left and right columns
+      for (const yOff of range(-r, r + 1)) {
+        yield [originX - r, originY + yOff, weight]; // Left side
+        yield [originX + r, originY + yOff, weight]; // Right side
+      }
+
+      // Set weight of ascending top and bottom rows (except the corners)
+      const xOffs = r === 1 ? [0] : range(-(r - 1), r);
+      for (const xOff of xOffs) {
+        yield [originX + xOff, originY - r, weight]; // Top side
+        yield [originX + xOff, originY + r, weight]; // Bottom Side
+      }
+    }
+  }
+}
+
 function updateStructuresCostMatrix(room: Room): void {
   room.log.info('Updating cost matrix.');
   const matrix = new PathFinder.CostMatrix();
@@ -892,76 +964,33 @@ function updateStructuresCostMatrix(room: Room): void {
   for (const s of room.find(FIND_STRUCTURES, { filter: Filters.StructureRoad }))
     matrix.set(s.pos.x, s.pos.y, RoomPathCosts.RoadCost);
 
-  // Blot out pathing around sources, since they tend to crowd
-  sources.forEach(source => {
-    /*
-      "Ring Search" Algorithm
-      -----------------------
+  // Bias pathing to avoid sources
+  for (const source of sources)
+    for (const [sx, sy, sw] of RingSearch(
+      room,
+      source.pos.x,
+      source.pos.y,
+      RoomPathCosts.SourceRadius,
+      RoomPathCosts.SourceBiasMin,
+      RoomPathCosts.SourceBiasMax,
+      RoomPathCosts.SourceBiasFalloff,
+      false, // includeOrigin
+    ))
+      if (IsWalkable(sx, sy, room, terrain)) matrix.set(sx, sy, sw);
 
-      Given the origin point (`x`, `y`), and radius `r` find the positions at `O`
-
-       - <- x -> +
-      -
-      ^
-      |          r=0
-      y    O     H=1
-      |          W=1
-      v          T=1
-      +
-          OOO    r=1
-          OxO    H=3
-          OOO    W=1
-                 T=8
-         OOOOO
-         OxxxO   r=2
-         OxxxO   H=5
-         OxxxO   W=3
-         OOOOO   T=16
-
-        OOOOOOO
-        OxxxxxO
-        OxxxxxO   r=3
-        OxxxxxO   H=7
-        OxxxxxO   W=5
-        OxxxxxO   T=24
-        OOOOOOO
-
-      r=0,H=1,W=1,T=1;pos=[(x, y)]
-      r=1,H=3,W=1,T=8;pos=[HPosL=(x-1, y-1),(x-1, y-0),(x-1, y+1),    HPosR=(x+1, y-1),(x+1, y-0), (x+1, y+1)    WTop=(x-0, y-1),    WBot=(x-0, y+1)]
-      r=2,H=5,W=3,T=16;pos=[HPosL=(x-2, y-1),(x-2, y-0),(x-2, y+1),(x-2, y-2),(x-2, y+2),   HPosR=...   WTop=(x-1, y-2),(x-0, y-2),(x+1, y-2),  WBot=...]
-    */
-
-    // For each 'ring' in the radii
-    for (let r = 0; r < RoomPathCosts.SourceRadius; r++) {
-      // Determine a bias weight for this ring
-      const weight = Math.max(
-        RoomPathCosts.SourceBiasMin,
-        RoomPathCosts.SourceBiasMax - r * RoomPathCosts.SourceBiasFalloff,
-      );
-
-      // Set weight of Origin Point
-      if (r === 0 && terrain.get(source.pos.x, source.pos.y) !== TERRAIN_MASK_WALL)
-        matrix.set(source.pos.x, source.pos.y, weight);
-      else {
-        // Set weight of ascending left and right columns
-        for (const yOff of range(-r, r + 1)) {
-          if (terrain.get(source.pos.x - r, source.pos.y + yOff) !== TERRAIN_MASK_WALL)
-            matrix.set(source.pos.x - r, source.pos.y + yOff, weight); // Left side
-          if (terrain.get(source.pos.x + r, source.pos.y + yOff) !== TERRAIN_MASK_WALL)
-            matrix.set(source.pos.x + r, source.pos.y + yOff, weight); // Right side
-        }
-
-        // Set weight of ascending top and bottom rows (except the corners)
-        const xOffs = r === 1 ? [0] : range(-(r - 1), r);
-        for (const xOff of xOffs) {
-          if (terrain.get(source.pos.x + xOff, source.pos.y - r) !== TERRAIN_MASK_WALL)
-            matrix.set(source.pos.x + xOff, source.pos.y - r, weight); // Top side
-          if (terrain.get(source.pos.x + xOff, source.pos.y + r) !== TERRAIN_MASK_WALL)
-            matrix.set(source.pos.x + xOff, source.pos.y + r, weight); // Bottom Side
-        }
-      }
-    }
-  });
+  // Bias pathing to avoid controller
+  if (room.controller)
+    for (const [cx, cy, cw] of RingSearch(
+      room,
+      room.controller.pos.x,
+      room.controller.pos.y,
+      RoomPathCosts.ControllerBiasRadius,
+      RoomPathCosts.ControllerBiasMin,
+      RoomPathCosts.ControllerBiasMax,
+      RoomPathCosts.ControllerBiasFalloff,
+      false, // includeOrigin
+    ))
+      if (IsWalkable(cx, cy, room, terrain)) matrix.set(cx, cy, cw);
 
   // Blot out unwalkable structures
   for (const s of room.find(FIND_STRUCTURES, { filter: Filters.NonWalkableStructure }))

@@ -391,14 +391,8 @@ export class Colony {
       this.log.report('Details of Watched Order', { watchedOrder });
   }
 
-  RegenerateCostMatrixes(): void {
-    this.MyRooms.forEach(r => {
-      r.ClearStructureDependentData();
-      this.log.report('Regenerated pathfinding cost matrix.', {
-        '<room>': r,
-        generated: r.StructuresCostMatrix !== null,
-      });
-    });
+  ClearStructureDependentData(): void {
+    this.Rooms.forEach(r => r.ClearStructureDependentData());
   }
 
   get AllClaimedNearby(): string[] {

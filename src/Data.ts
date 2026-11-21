@@ -155,5 +155,10 @@ export const RoomPathCosts = {
   SourceBiasMax: 5, // Start biasing at Sources with this cost (since sources are unwalkable so only applies for Radius >= 1 )
   SourceBiasMin: 3, // Do not bias lower than this cost around Sources
   SourceBiasFalloff: 1, // Decrease the cost by this much per additional radius
+
+  ControllerBiasRadius: 2, // The radius around the controller to apply a bias
+  ControllerBiasMax: 5, // Start biasing at the controller with this cost (since controller is unwalkable so only applies for Radius >= 1 )
+  ControllerBiasMin: 3, // Do not bias lower than this cost around the controller
+  ControllerBiasFalloff: 1, // Decrease the cost by this much per additional radius
   Unwalkable: 0xff,
 } as const;

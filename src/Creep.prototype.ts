@@ -1020,7 +1020,7 @@ Creep.prototype.IsPathStillValid = function (this: Creep, movePath: MovePath | n
   // The path is still valid if the creep is currently on any position in the path.
   if (this.pos.isEqualTo(movePath.origin) || some(movePath.path, (pos: RoomPosition) => this.pos.isEqualTo(pos)))
     return true;
-  this.log.warn('Creep position is no longer on path', { creepPos: this.pos, path: movePath.path });
+  this.log.debug('Creep position is no longer on path', { creepPos: this.pos, path: movePath.path });
   return false;
 };
 
