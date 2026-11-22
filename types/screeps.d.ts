@@ -60,6 +60,7 @@ declare global {
     profitableAboveUnits?: number;
     lowCostFullfill?: number;
     tradeLockoutDuration?: number;
+    enableStructuredLogs?: boolean;
     allies?: string[];
     rivals?: string[];
   }

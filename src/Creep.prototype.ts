@@ -144,7 +144,7 @@ declare global {
     MoveCreep(target: RoomPosition | { pos: RoomPosition }, opts?: MoveToOpts): ScreepsReturnCode | typeof OK_MOVE_DONE;
     DoTasks(maxAttempts?: number): void;
     MoveIntoRoomIfOnEdge(): void;
-    FindPath(target: RoomPosition, range: number, modeMode: MoveMode): MovePath | null;
+    FindPath(origin: RoomPosition, goal: RoomPosition, range: number, modeMode: MoveMode): MovePath | null;
     IsPathStillValid(path: MovePath): boolean;
     DrawPathInRoom(room: Room): void;
   }
@@ -649,7 +649,7 @@ Creep.prototype.MoveCreep = function (
   if (!this.MovePath) {
     if (EdgeStoodOn(this.pos) !== null && !isRoomPathable(this, this.pos.roomName)) return OK;
     this.log.debug('MoveCreep: finding a new path...', { targetPos, range, moveMode: this.MoveMode });
-    this.MovePath = this.FindPath(targetPos, range, this.MoveMode);
+    this.MovePath = this.FindPath(this.pos, targetPos, range, this.MoveMode);
     if (!this.MovePath) return ERR_NO_PATH;
   } else if (!this.IsPathStillValid(this.MovePath)) {
     if (EdgeStoodOn(this.pos) !== null && !isRoomPathable(this, this.pos.roomName)) {
@@ -658,24 +658,7 @@ Creep.prototype.MoveCreep = function (
         range,
         moveMode: this.MoveMode,
       });
-      const currentPathIndex = this.MovePath.path.findIndex(position => position.isEqualTo(this.pos));
-      const previousPositions = currentPathIndex < 0 ? [] : this.MovePath.path.slice(0, currentPathIndex).reverse();
-      previousPositions.push(this.MovePath.origin);
-
-      const safePositionIndex = previousPositions.findIndex(position => isRoomPathable(this, position.roomName));
-      if (safePositionIndex < 0) return ERR_NO_PATH;
-
-      const retreatPositions = previousPositions.slice(0, safePositionIndex + 1);
-      this.MovePath = {
-        ...this.MovePath,
-        origin: this.pos,
-        goal: retreatPositions[safePositionIndex],
-        path: retreatPositions,
-        time: Game.time,
-        range: 0,
-        allowedRooms: Array.from(new Set([this.pos.roomName, ...retreatPositions.map(position => position.roomName)])),
-        reversed: true,
-      };
+      this.MovePath = this.FindPath(this.LastPos, targetPos, range, this.MoveMode);
       return OK;
     } else if (this.pos.roomName === this.MovePath.origin.roomName) {
       this.log.debug('MoveCreep: path no longer valid, able to find new path', {
@@ -683,7 +666,7 @@ Creep.prototype.MoveCreep = function (
         range,
         moveMode: this.MoveMode,
       });
-      this.MovePath = this.FindPath(targetPos, range, this.MoveMode);
+      this.MovePath = this.FindPath(this.pos, targetPos, range, this.MoveMode);
       if (!this.MovePath) return ERR_NO_PATH;
     } else if (EdgeStoodOn(this.pos) !== null && this.pos.roomName !== this.MovePath.origin.roomName) {
       this.log.debug('MoveCreep: path no longer valid, not in origin but on edge, finding a new path', {
@@ -691,7 +674,7 @@ Creep.prototype.MoveCreep = function (
         range,
         moveMode: this.MoveMode,
       });
-      this.MovePath = this.FindPath(targetPos, range, this.MoveMode);
+      this.MovePath = this.FindPath(this.pos, targetPos, range, this.MoveMode);
       if (!this.MovePath) return ERR_NO_PATH;
     } else if (this.pos.roomName !== this.MovePath.origin.roomName) {
       this.log.info('MoveCreep: path no longer valid, not on edge, returning to origin', {
@@ -699,7 +682,12 @@ Creep.prototype.MoveCreep = function (
         range,
         moveMode: this.MoveMode,
       });
-      this.MovePath = this.FindPath(new RoomPosition(25, 25, this.MovePath.origin.roomName), 20, this.MoveMode);
+      this.MovePath = this.FindPath(
+        this.pos,
+        new RoomPosition(25, 25, this.MovePath.origin.roomName),
+        20,
+        this.MoveMode,
+      );
       if (!this.MovePath) return ERR_NO_PATH;
     }
   }
@@ -714,7 +702,7 @@ Creep.prototype.MoveCreep = function (
       range,
       currentPath: this.MovePath,
     });
-    this.MovePath = this.FindPath(targetPos, range, this.MoveMode);
+    this.MovePath = this.FindPath(this.pos, targetPos, range, this.MoveMode);
     if (!this.MovePath) return ERR_NO_PATH;
   }
 
@@ -894,14 +882,15 @@ Creep.prototype.DrawPathInRoom = function (this: Creep, room: Room): void {
 
 Creep.prototype.FindPath = function (
   this: Creep,
-  target: RoomPosition,
+  origin: RoomPosition,
+  goal: RoomPosition,
   range: number,
   moveMode: MoveMode,
 ): MovePath | null {
   const ret: MovePath = {
     time: Game.time,
-    goal: target,
-    origin: this.pos,
+    goal,
+    origin,
     moveMode,
     range,
 

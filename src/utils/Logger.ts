@@ -79,6 +79,14 @@ export class Logger<T extends Loggable> {
     }
   }
 
+  private cachedEnabledStructuredLogs?: boolean;
+  get EnableStructuredLogs(): boolean {
+    if (this.cachedEnabledStructuredLogs === undefined) {
+      this.cachedEnabledStructuredLogs = Memory.enableStructuredLogs ??= true;
+    }
+    return this.cachedEnabledStructuredLogs;
+  }
+
   constructor(wrapped: T, opts?: LoggerOptions) {
     this._wrapped = wrapped;
     this._level = opts?.level ?? Logger.NameToLevel(Memory.logLevelName) ?? LogLevel.DEBUG;
@@ -109,7 +117,6 @@ export class Logger<T extends Loggable> {
     else console.log(msg);
   }
 
-  EnableStructuredLogs = true;
   log(level: LogLevel, msg: string, ...args: LogArg[]): void {
     // Checked before formatting, since logStructured does not filter by level.
     if (level < this._level) return;
