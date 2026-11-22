@@ -81,7 +81,7 @@ export class Logger<T extends Loggable> {
 
   constructor(wrapped: T, opts?: LoggerOptions) {
     this._wrapped = wrapped;
-    this._level = opts?.level ?? Logger.NameToLevel(Memory.logLevelName) ?? LogLevel.INFO;
+    this._level = opts?.level ?? Logger.NameToLevel(Memory.logLevelName) ?? LogLevel.DEBUG;
     this._fmt = opts?.format ?? Memory.logFormat ?? Logger.DefaultLogFormat;
     this._commonArgs = opts?.formatArgs ?? {};
   }

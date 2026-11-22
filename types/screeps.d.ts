@@ -12,7 +12,7 @@ declare global {
     lastPos?: RoomPositionString;
     lastRoom?: string | null;
     moveMode?: MoveMode;
-    movePaths?: { [moveMode in MoveMode]: SerializedMovePath };
+    movePath?: SerializedMovePath;
     successfulAvoidMoves?: number;
     spawning?: boolean;
     lifetimeIdle?: number;

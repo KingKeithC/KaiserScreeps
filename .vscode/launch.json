@@ -27,6 +27,56 @@
       "autoAttachChildProcesses": true,
       "skipFiles": ["<node_internals>/**", "${workspaceFolder}/node_modules/**"],
       "preLaunchTask": "install"
+    },
+    {
+      "name": "Scenario runner only (no bot source breakpoints)",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "--require",
+        "${workspaceFolder}/.vscode/bot-debug-preload.cjs",
+        "--dns-result-order=ipv4first",
+        "./node_modules/screeps-integration-tests/bin/screeps-integration-tests.js",
+        "--build",
+        "--only",
+        "${input:scenario}",
+        "--jobs",
+        "1"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "autoAttachChildProcesses": true,
+      "skipFiles": ["<node_internals>/**", "${workspaceFolder}/node_modules/**"],
+      "env": { "KAISER_DEBUG": "1" },
+      "preLaunchTask": "install"
+    },
+    {
+      "name": "Bot isolate attach (source maps)",
+      "type": "node",
+      "request": "attach",
+      "address": "127.0.0.1",
+      "port": 9230,
+      "timeout": 60000,
+      "sourceMaps": true,
+      "outFiles": ["${workspaceFolder}/dist/**/*.js"],
+      "sourceMapPathOverrides": { "../src/*": "${workspaceFolder}/src/*" },
+      "resolveSourceMapLocations": ["${workspaceFolder}/dist/**", "!**/node_modules/**"]
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Run scenario with bot source breakpoints",
+      "configurations": ["Scenario runner only (no bot source breakpoints)", "Bot isolate attach (source maps)"],
+      "stopAll": false
+    }
+  ],
+  "inputs": [
+    {
+      "id": "scenario",
+      "type": "promptString",
+      "description": "Scenario name (without .scenario.js)",
+      "default": "blocked-long-move"
     }
   ]
 }

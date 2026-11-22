@@ -8,14 +8,7 @@ import { CreepTask, DeserializeTask } from 'tasks/types';
 import { DeserializeRoomPosition, Filters, SerializeRoomPosition, Sorts } from 'utils/Collections';
 import { FromEdgeIntoRoom as DirectionIntoRoomFromEdge, EdgeStoodOn } from 'utils/CreepUtils';
 import { Logger } from 'utils/Logger';
-import {
-  MoveMode,
-  MovePath,
-  OK_MOVE_DONE,
-  DeserializeMovePath,
-  SerializedMovePath,
-  SerializeMovePath,
-} from 'utils/Position';
+import { MoveMode, MovePath, OK_MOVE_DONE, DeserializeMovePath, SerializeMovePath } from 'utils/Position';
 
 declare const global: { Colony: Colony };
 
@@ -41,7 +34,7 @@ interface CreepState {
   log?: Logger<Creep>;
   currentTask?: CreepTask | null;
   assignedRoom?: Room;
-  movePaths?: Map<MoveMode, MovePath>;
+  movePath?: MovePath;
   movedBetweenTicks: boolean;
   movedBetweenRooms: boolean;
   actedThisTick: boolean;
@@ -116,9 +109,8 @@ declare global {
     readonly IsEmpty: boolean;
     readonly IsFull: boolean;
     readonly EnergyRatio: number;
-    readonly MovePaths: Map<MoveMode, MovePath>;
     readonly IsStuck: boolean;
-    CurrentPath: MovePath | null;
+    MovePath: MovePath | null;
     MoveMode: MoveMode;
     StuckTicks: number;
     SuccessfulAvoidMoves: number;
@@ -152,7 +144,6 @@ declare global {
     MoveCreep(target: RoomPosition | { pos: RoomPosition }, opts?: MoveToOpts): ScreepsReturnCode | typeof OK_MOVE_DONE;
     DoTasks(maxAttempts?: number): void;
     MoveIntoRoomIfOnEdge(): void;
-    ClearMovePath(pathName?: string): void;
     FindPath(target: RoomPosition, range: number, modeMode: MoveMode): MovePath | null;
     IsPathStillValid(path: MovePath): boolean;
     DrawPathInRoom(room: Room): void;
@@ -343,52 +334,31 @@ Object.defineProperties(Creep.prototype, {
       return this.UsedCapacity(RESOURCE_ENERGY) / this.store.getCapacity(RESOURCE_ENERGY);
     },
   },
-  MovePaths: {
-    configurable: true,
-    get(this: Creep): Map<MoveMode, MovePath> {
-      const existing = creepState(this).movePaths;
-      if (existing) return existing;
-      if (!this.memory.movePaths) return (creepState(this).movePaths = new Map<MoveMode, MovePath>());
-      const serializedPaths = this.memory.movePaths;
-      const restoredPaths: [MoveMode, MovePath][] = [];
-      for (const [mode, path] of Object.entries(serializedPaths)) {
-        if (
-          !path ||
-          typeof path !== 'object' ||
-          typeof path.origin !== 'string' ||
-          typeof path.goal !== 'string' ||
-          typeof path.path !== 'string'
-        ) {
-          delete serializedPaths[mode as MoveMode];
-          continue;
-        }
-        restoredPaths.push([mode as MoveMode, DeserializeMovePath(path)]);
-      }
-      return (creepState(this).movePaths = new Map<MoveMode, MovePath>(restoredPaths));
-    },
-  },
-  CurrentPath: {
+  MovePath: {
     configurable: true,
     get(this: Creep): MovePath | null {
-      const existingPath = this.MovePaths.get(this.MoveMode);
-      return existingPath ?? null;
+      const existing = creepState(this).movePath;
+      if (existing) return existing;
+      if (!this.memory.movePath) return null;
+      const serializedPath = this.memory.movePath;
+      if (
+        !serializedPath ||
+        typeof serializedPath !== 'object' ||
+        typeof serializedPath.origin !== 'string' ||
+        typeof serializedPath.goal !== 'string' ||
+        typeof serializedPath.path !== 'string'
+      ) {
+        creepState(this).movePath = undefined;
+        return null;
+      }
+      return (creepState(this).movePath = DeserializeMovePath(serializedPath));
     },
     set(this: Creep, value: MovePath | null) {
-      if (value) {
-        this.MovePaths.set(value.moveMode, value);
-        this.MoveMode = value.moveMode;
-      } else {
-        this.MovePaths.delete(this.MoveMode);
+      if (!value) {
+        creepState(this).movePath = undefined;
+        return null;
       }
-    },
-  },
-  MoveMode: {
-    configurable: true,
-    get(this: Creep): MoveMode {
-      return (this.memory.moveMode ??= 'long');
-    },
-    set(this: Creep, value: MoveMode) {
-      this.memory.moveMode = value;
+      return (creepState(this).movePath = value);
     },
   },
   StuckTicks: {
@@ -645,11 +615,11 @@ Creep.prototype.MoveCreep = function (
     return OK_MOVE_DONE;
   }
 
-  if (this.CurrentPath?.reversed) {
-    if (this.pos.roomName === this.CurrentPath.goal.roomName) this.CurrentPath = null;
+  if (this.MovePath?.reversed) {
+    if (this.pos.roomName === this.MovePath.goal.roomName) this.MovePath = null;
     else {
       if (this.fatigue > 0) return ERR_TIRED;
-      return this.moveByPath([this.CurrentPath.origin, ...this.CurrentPath.path]);
+      return this.moveByPath([this.MovePath.origin, ...this.MovePath.path]);
     }
   }
 
@@ -676,28 +646,28 @@ Creep.prototype.MoveCreep = function (
   }
 
   // Pathfind
-  if (!this.CurrentPath) {
+  if (!this.MovePath) {
     if (EdgeStoodOn(this.pos) !== null && !isRoomPathable(this, this.pos.roomName)) return OK;
     this.log.debug('MoveCreep: finding a new path...', { targetPos, range, moveMode: this.MoveMode });
-    this.CurrentPath = this.FindPath(targetPos, range, this.MoveMode);
-    if (!this.CurrentPath) return ERR_NO_PATH;
-  } else if (!this.IsPathStillValid(this.CurrentPath)) {
+    this.MovePath = this.FindPath(targetPos, range, this.MoveMode);
+    if (!this.MovePath) return ERR_NO_PATH;
+  } else if (!this.IsPathStillValid(this.MovePath)) {
     if (EdgeStoodOn(this.pos) !== null && !isRoomPathable(this, this.pos.roomName)) {
       this.log.debug('MoveCreep: path invalid in unpathable room, pausing at edge before retreat', {
         targetPos,
         range,
         moveMode: this.MoveMode,
       });
-      const currentPathIndex = this.CurrentPath.path.findIndex(position => position.isEqualTo(this.pos));
-      const previousPositions = currentPathIndex < 0 ? [] : this.CurrentPath.path.slice(0, currentPathIndex).reverse();
-      previousPositions.push(this.CurrentPath.origin);
+      const currentPathIndex = this.MovePath.path.findIndex(position => position.isEqualTo(this.pos));
+      const previousPositions = currentPathIndex < 0 ? [] : this.MovePath.path.slice(0, currentPathIndex).reverse();
+      previousPositions.push(this.MovePath.origin);
 
       const safePositionIndex = previousPositions.findIndex(position => isRoomPathable(this, position.roomName));
       if (safePositionIndex < 0) return ERR_NO_PATH;
 
       const retreatPositions = previousPositions.slice(0, safePositionIndex + 1);
-      this.CurrentPath = {
-        ...this.CurrentPath,
+      this.MovePath = {
+        ...this.MovePath,
         origin: this.pos,
         goal: retreatPositions[safePositionIndex],
         path: retreatPositions,
@@ -707,34 +677,34 @@ Creep.prototype.MoveCreep = function (
         reversed: true,
       };
       return OK;
-    } else if (this.pos.roomName === this.CurrentPath.origin.roomName) {
+    } else if (this.pos.roomName === this.MovePath.origin.roomName) {
       this.log.debug('MoveCreep: path no longer valid, able to find new path', {
         targetPos,
         range,
         moveMode: this.MoveMode,
       });
-      this.CurrentPath = this.FindPath(targetPos, range, this.MoveMode);
-      if (!this.CurrentPath) return ERR_NO_PATH;
-    } else if (EdgeStoodOn(this.pos) !== null && this.pos.roomName !== this.CurrentPath.origin.roomName) {
+      this.MovePath = this.FindPath(targetPos, range, this.MoveMode);
+      if (!this.MovePath) return ERR_NO_PATH;
+    } else if (EdgeStoodOn(this.pos) !== null && this.pos.roomName !== this.MovePath.origin.roomName) {
       this.log.debug('MoveCreep: path no longer valid, not in origin but on edge, finding a new path', {
         targetPos,
         range,
         moveMode: this.MoveMode,
       });
-      this.CurrentPath = this.FindPath(targetPos, range, this.MoveMode);
-      if (!this.CurrentPath) return ERR_NO_PATH;
-    } else if (this.pos.roomName !== this.CurrentPath.origin.roomName) {
+      this.MovePath = this.FindPath(targetPos, range, this.MoveMode);
+      if (!this.MovePath) return ERR_NO_PATH;
+    } else if (this.pos.roomName !== this.MovePath.origin.roomName) {
       this.log.info('MoveCreep: path no longer valid, not on edge, returning to origin', {
         targetPos,
         range,
         moveMode: this.MoveMode,
       });
-      this.CurrentPath = this.FindPath(new RoomPosition(25, 25, this.CurrentPath.origin.roomName), 20, this.MoveMode);
-      if (!this.CurrentPath) return ERR_NO_PATH;
+      this.MovePath = this.FindPath(new RoomPosition(25, 25, this.MovePath.origin.roomName), 20, this.MoveMode);
+      if (!this.MovePath) return ERR_NO_PATH;
     }
   }
 
-  const pathEnd = this.CurrentPath.path[this.CurrentPath.path.length - 1];
+  const pathEnd = this.MovePath.path[this.MovePath.path.length - 1];
   if (
     pathEnd?.isEqualTo(this.pos) &&
     (this.pos.roomName !== targetPos.roomName || this.pos.getRangeTo(targetPos) > range)
@@ -742,17 +712,17 @@ Creep.prototype.MoveCreep = function (
     this.log.debug('MoveCreep: reached the end of a partial path, finding a continuation', {
       targetPos,
       range,
-      currentPath: this.CurrentPath,
+      currentPath: this.MovePath,
     });
-    this.CurrentPath = this.FindPath(targetPos, range, this.MoveMode);
-    if (!this.CurrentPath) return ERR_NO_PATH;
+    this.MovePath = this.FindPath(targetPos, range, this.MoveMode);
+    if (!this.MovePath) return ERR_NO_PATH;
   }
 
   // If tired, we can't move, so return
   if (this.fatigue > 0) return ERR_TIRED;
 
   // Execute the move along the path
-  const result = this.moveByPath([this.CurrentPath.origin, ...this.CurrentPath.path]);
+  const result = this.moveByPath([this.MovePath.origin, ...this.MovePath.path]);
   return result;
 };
 
@@ -780,9 +750,8 @@ Creep.prototype.EndOfTick = function (this: Creep): void {
     this.memory.lifetimeIdle = this.LifetimeIdle + 1;
 
   // Write the cached move paths to memory
-  this.memory.movePaths ??= {} as { [key in MoveMode]: SerializedMovePath };
-  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-  this.MovePaths.forEach((path, mode) => (this.memory.movePaths![mode] = SerializeMovePath(path)));
+  if (this.MovePath) this.memory.movePath = SerializeMovePath(this.MovePath);
+  else this.memory.movePath = undefined;
 };
 
 function changeTask(creep: Creep, newTask = creep.role.SelectNextTask(creep)): CreepTask | null {
@@ -907,7 +876,7 @@ Creep.prototype.MoveIntoRoomIfOnEdge = function (this: Creep): void {
 Creep.prototype.DrawPathInRoom = function (this: Creep, room: Room): void {
   if (this.pos.roomName !== room.name) return;
   if (!this.memory.moveMode) return;
-  const path = this.MovePaths.get(this.memory.moveMode);
+  const path = this.MovePath;
   if (!path) return;
   const standingPosIndex = path?.path.findIndex(p => p.isEqualTo(this.pos));
   if (standingPosIndex === -1) return;
@@ -920,18 +889,6 @@ Creep.prototype.DrawPathInRoom = function (this: Creep, room: Room): void {
     room.visual.line(curr.x, curr.y, next.x, next.y, {
       color: this.memory.moveMode === 'long' ? Colours.PATH_LONG : Colours.PATH_STUCK,
     });
-  }
-};
-
-Creep.prototype.ClearMovePath = function (this: Creep, moveMode?: MoveMode): void {
-  // eslint-disable-next-line no-underscore-dangle
-  if (this.memory._move) delete this.memory._move;
-  if (moveMode) {
-    this.MovePaths.delete(moveMode);
-    if (this.memory.movePaths) delete this.memory.movePaths[moveMode];
-  } else {
-    this.MovePaths.clear();
-    if (this.memory.movePaths) delete this.memory.movePaths;
   }
 };
 
@@ -977,7 +934,7 @@ Creep.prototype.FindPath = function (
 
   ret.path = PathFinder.search(
     ret.origin,
-    { pos: ret.goal, range: ret.range > 1 ? ret.range - 1 : ret.range },
+    { pos: ret.goal, range: ret.range },
     {
       maxRooms: ret.allowedRooms.length,
       plainCost: moveMode === 'long' ? RoomPathCosts.SwampCost : RoomPathCosts.PlainCost,
@@ -1001,7 +958,7 @@ Creep.prototype.FindPath = function (
   ).path;
 
   if (ret.path.length === 0) return null;
-  if (ret.path.some(position => !ret.allowedRooms.includes(position.roomName))) return null;
+  // if (ret.path.some(position => !ret.allowedRooms.includes(position.roomName))) return null;
   return ret;
 };
 

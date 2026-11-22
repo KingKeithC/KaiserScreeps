@@ -54,6 +54,7 @@ async function run(opts = {}) {
     ],
     bots: [{ username: USERNAME, rooms: [HOME] }],
     memoryOverrides: {
+      logLevelName: 'DEBUG',
       creeps: {
         [CREEP_NAME]: {
           role: 'Worker',
@@ -66,26 +67,60 @@ async function run(opts = {}) {
   });
 
   try {
+    // Assertions at T=0
+    const botMem0 = await world.readMemory(USERNAME);
+    const blockedCreepMem0 = botMem0.creeps[CREEP_NAME];
+    assert.equal(blockedCreepMem0.moveMode, undefined, 'the move mode must start uninitialized');
+    assert.ok(!Number.isInteger(blockedCreepMem0.stuckTicks), 'the stuck counter must start uninitialized');
+    assert.equal(botMem0.clearTasksOnReset, undefined, 'clearTasksOnReset must start uninitialized');
+    assert.equal(blockedCreepMem0.intendedToMove, undefined, 'intendedToMove must start uninitialized');
+
+    // Do the first tick, which should find a path in the long move mode
     await world.tick(1);
+
+    // Assertions at T=1
     assertBotWorked(world.report);
-    assert.equal((await world.readMemory(USERNAME)).clearTasksOnReset, false);
-    const before = (await world.readMemory(USERNAME)).creeps[CREEP_NAME];
-    const blockedCreep = await world.findOne({ room: HOME, type: 'creep', name: CREEP_NAME });
-    const blocker = await world.findOne({ room: HOME, type: 'creep', name: BLOCKER_NAME });
-    assert.equal(before.moveMode, 'long', 'the blocked creep should start in long mode');
-    assert.equal(before.intendedToMove, true, `the bot must register a move intent; memory: ${JSON.stringify(before)}`);
-    assert.ok(Number.isInteger(before.stuckTicks), 'the stuck counter must be initialized');
-    assert.deepEqual({ x: blockedCreep.x, y: blockedCreep.y }, { x: 20, y: 20 }, 'the first move must be blocked');
-    assert.deepEqual({ x: blocker.x, y: blocker.y }, { x: 21, y: 20 });
+    const botMem1 = await world.readMemory(USERNAME);
+    assert.equal(botMem1.clearTasksOnReset, false, 'clearTasksOnReset must set a default value of false');
+    const blockedCreepMem1 = botMem1.creeps[CREEP_NAME];
+    const blockedCreep1 = await world.findOne({ room: HOME, type: 'creep', name: CREEP_NAME });
+    const blocker1 = await world.findOne({ room: HOME, type: 'creep', name: BLOCKER_NAME });
+    assert.ok(
+      blockedCreepMem1.movePath && blockedCreepMem1.movePath.length > 1,
+      'the blocked creep should be able to find a path that ignores the blocker creep' +
+        `blockedCreepMem1.movePath: ${JSON.stringify(blockedCreepMem1.movePath)}`,
+    );
+    assert.equal(
+      blockedCreepMem1.moveMode,
+      'long',
+      'the blocked creep should set move mode to long on the first tick.' +
+        ` creepMemory: ${JSON.stringify(blockedCreepMem1)}`,
+    );
+    assert.equal(
+      blockedCreepMem1.intendedToMove,
+      true,
+      'the bot must register a move intent on the first tick.' + ` creepMemory: ${JSON.stringify(blockedCreepMem1)}`,
+    );
+    assert.ok(Number.isInteger(blockedCreepMem1.stuckTicks), 'the stuck counter must be initialized');
+    assert.deepEqual({ x: blockedCreep1.x, y: blockedCreep1.y }, { x: 20, y: 20 }, 'the first move must be blocked');
+    assert.deepEqual({ x: blocker1.x, y: blocker1.y }, { x: 21, y: 20 });
 
     await world.tick(1);
     assertBotWorked(world.report);
-    const after = (await world.readMemory(USERNAME)).creeps[CREEP_NAME];
-    const stillBlocked = await world.findOne({ room: HOME, type: 'creep', name: CREEP_NAME });
-    assert.deepEqual({ x: stillBlocked.x, y: stillBlocked.y }, { x: 20, y: 20 });
-    assert.equal(after.moveMode, 'long', 'the blocked creep should still be in long mode after one 1 stuck tick');
-    assert.equal(after.stuckTicks, Number(before.stuckTicks) + 1, 'a blocked long move must increment stuckTicks once');
-    assert.equal(after.intendedToMove, true, 'the restored path must register another blocked move intent');
+    const blockedCreepMem2 = (await world.readMemory(USERNAME)).creeps[CREEP_NAME];
+    const blockedCreep2 = await world.findOne({ room: HOME, type: 'creep', name: CREEP_NAME });
+    assert.deepEqual({ x: blockedCreep2.x, y: blockedCreep2.y }, { x: 20, y: 20 });
+    assert.equal(
+      blockedCreepMem2.moveMode,
+      'long',
+      'the blocked creep should still be in long mode after one 1 stuck tick',
+    );
+    assert.equal(
+      blockedCreepMem2.stuckTicks,
+      Number(blockedCreepMem1.stuckTicks) + 1,
+      'a blocked long move must increment stuckTicks once',
+    );
+    assert.equal(blockedCreepMem2.intendedToMove, true, 'the restored path must register another blocked move intent');
     return world.report;
   } finally {
     await world.dispose();
