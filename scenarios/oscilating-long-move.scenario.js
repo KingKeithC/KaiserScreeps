@@ -162,8 +162,9 @@ async function run(opts = {}) {
       world.report.ticksRun > 10,
       'the test cannot complete in under 10 ticks due to movement' + ` ticksRun = ${world.report.ticksRun}`,
     );
-    const blocked = await world.find({ name: BLOCKED_CREEP, type: 'creep', user: world.botId(USERNAME) });
-    const blocker = await world.find({ name: BLOCKER_CREEP, type: 'creep', user: world.botId(USERNAME) });
+    const ownedCreeps = await world.find({ type: 'creep', user: world.botId(USERNAME) });
+    const blocked = ownedCreeps.find(c => c.name === BLOCKED_CREEP);
+    const blocker = ownedCreeps.find(c => c.name === BLOCKER_CREEP);
     assert.ok(blocked, 'the blocked creep should be visible');
     assert.ok(blocked, 'the blocker creep should be visible');
     assert.deepEqual(posOf(blocked), TARGET_POS, 'the blocked creep should have made it to the target');
