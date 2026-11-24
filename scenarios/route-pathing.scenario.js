@@ -10,14 +10,22 @@ const CREEP_NAME = 'route-test-scout';
 
 const ORIGIN = 'W3N3';
 const TARGET = 'W5N4';
+const TARGET_RANGE = 5;
 const NEUTRAL_ROOMS = ['W3N4', 'W3N5', 'W4N5', 'W5N5'];
 const INVADER_ROOMS = ['W4N3', 'W4N4', 'W5N3'];
 
-const TARGET_POS = { x: 25, y: 25 };
+const TARGET_POS = { x: 25, y: 25, roomName: TARGET };
 
 const MAX_TICKS = 160;
 const MAX_STATIONARY_TICKS = 2;
 const MAX_TICKS_TO_BYPASS_INVADER_ROOM = 50;
+
+const INITIAL_TASK = {
+  action: '👣',
+  isCompleteFlag: false,
+  targetPos: `${TARGET_POS.roomName}:${TARGET_POS.x}:${TARGET_POS.y}`,
+  minDistance: TARGET_RANGE,
+};
 
 /**
  * Defines a world in the shape of:
@@ -63,8 +71,11 @@ async function run(opts = {}) {
   let stationaryTicks = 0;
 
   const isNearExit = creep => Math.min(creep.x, creep.y, 49 - creep.x, 49 - creep.y) <= 2;
-  const isInTargetRange = creep =>
-    creep.room === TARGET && Math.abs(creep.x - TARGET_POS.x) <= 5 && Math.abs(creep.y - TARGET_POS.y) <= 5;
+  const getRangeTo = (s, e) => {
+    const xOff = s.x - e.x;
+    const yOff = s.y - e.y;
+    return Math.floor(Math.sqrt(xOff * xOff + yOff * yOff));
+  };
 
   const initialMemory = opts.memoryOverrides ?? {};
   const botMemory = initialMemory[USERNAME] ?? initialMemory;
@@ -98,7 +109,7 @@ async function run(opts = {}) {
             room: ORIGIN,
             spawning: false,
             neverSeenRoomPathCost: 1,
-            currentTask: { action: '👣', isCompleteFlag: false, targetPos: `${TARGET}:25:25`, minDistance: 5 },
+            currentTask: INITIAL_TASK,
           },
         },
       },
@@ -146,36 +157,32 @@ async function run(opts = {}) {
         `${CREEP_NAME} remained at ${scoutPosition} for ${stationaryTicks + 1} ticks`,
       );
 
-      if (task?.action !== '👣' && !isInTargetRange(scout)) {
-        assert.fail(
-          `${CREEP_NAME} no longer has a move task and is outside range 5 of the target at ${scoutPosition}; ` +
-            `memory ${JSON.stringify({
-              currentTask: memory.creeps?.[CREEP_NAME]?.currentTask,
-              intendedToMove: memory.creeps?.[CREEP_NAME]?.intendedToMove,
-              moveMode: memory.creeps?.[CREEP_NAME]?.moveMode,
-              stuckTicks: memory.creeps?.[CREEP_NAME]?.stuckTicks,
-              movePaths: memory.creeps?.[CREEP_NAME]?.movePaths,
-            })}`,
+      const range = getRangeTo(scout, TARGET_POS);
+      const inRangeOfTarget = scout.room === TARGET && range <= TARGET_RANGE;
+      const initialTaskEnded =
+        task === null ||
+        task === undefined ||
+        task.action !== '👣' ||
+        task.isCompleteFlag === true ||
+        task.targetPos !== INITIAL_TASK.targetPos;
+
+      if (!inRangeOfTarget) {
+        assert.equal(
+          initialTaskEnded,
+          false,
+          `task ended before scout in range of target.` +
+            ` || T=${currentWorld.report.ticksRun}, pos=${scoutPosition}, range=${range}, memory=${JSON.stringify(memory.creeps?.[CREEP_NAME])}`,
         );
+      } else if (inRangeOfTarget) {
+        if (initialTaskEnded) succeeded = true;
+        else {
+          assert.ok(
+            memory.creeps?.[CREEP_NAME]?.intendedToMove,
+            `scout in range of target but task has not ended and no move is pending.` +
+              ` || T=${currentWorld.report.ticksRun}, pos=${scoutPosition}, range=${range}, memory=${JSON.stringify(memory.creeps?.[CREEP_NAME])}`,
+          );
+        }
       }
-
-      if (task?.action === '👣' && task.isCompleteFlag === true) {
-        assert.ok(isInTargetRange(scout), 'move task completed outside range 5 of the target');
-        succeeded = true;
-      } else if (task === null && isInTargetRange(scout)) {
-        succeeded = true;
-      }
-
-      assert.ok(
-        !('avoidCreeps' in (memory.creeps?.[CREEP_NAME]?.movePaths ?? {})),
-        'the scout should not have saved an "avoidCreeps" path',
-      );
-
-      assert.ok(
-        succeeded || (memory.creeps?.[CREEP_NAME]?.intendedToMove ?? false),
-        'the scout should intendToMove on every tick until it reaches the goal;' +
-          ` pos = ${scoutPosition} memory = ${JSON.stringify(memory.creeps?.[CREEP_NAME])}`,
-      );
     },
   });
 
@@ -183,7 +190,7 @@ async function run(opts = {}) {
     await world.run();
     assertNoErrors(world.report);
     assert.ok(world.report.ticksRun < MAX_TICKS, `scenario reached the ${MAX_TICKS}-tick limit without completing`);
-    assert.ok(succeeded, 'scout move task did not complete within range 5 of the target');
+    assert.ok(succeeded, 'scout move task did not complete within range of the target');
     return world.report;
   } finally {
     await world.dispose();

@@ -47,7 +47,7 @@
     { "type": "npm", "script": "watch-sim", "problemMatcher": [], "label": "watch-sim", "dependsOn": "install" },
     {
       "type": "shell",
-      "command": "nix-shell -p docker-compose --run 'npm run ui'",
+      "command": "nix-shell -p docker-compose --run 'npm run ui -- --agent'",
       "options": { "cwd": "${workspaceFolder}/../screeps-dojo" },
       "label": "start-dojo"
     },
