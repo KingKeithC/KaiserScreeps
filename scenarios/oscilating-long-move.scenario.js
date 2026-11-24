@@ -119,8 +119,11 @@ async function run(opts = {}) {
     },
     until: {
       maxTicks: MAX_TICKS,
-      predicate: async state => {
-        const blocked = await state.find({ name: BLOCKED_CREEP, type: 'creep', user: state.botId(USERNAME) });
+      predicate: async ({ server, bots }) => {
+        const { db } = server.common.storage;
+        const user = bots[USERNAME].id;
+        const ownedCreeps = await db['rooms.objects'].find({ type: 'creep', user });
+        const blocked = ownedCreeps.find(c => c.name === BLOCKED_CREEP);
         // Task ends if blocked creep dies.
         if (blocked) {
           const blockedPos = posOf(blocked);
@@ -128,7 +131,7 @@ async function run(opts = {}) {
           if (posEqual(blockedPos, TARGET_POS)) return true;
         }
 
-        const blocker = await state.find({ name: BLOCKER_CREEP, type: 'creep', user: state.botId(USERNAME) });
+        const blocker = ownedCreeps.find(c => c.name === BLOCKER_CREEP);
         // Task ends if blocker creep dies.
         if (blocker) {
           const blockerPos = posOf(blocker);
@@ -141,8 +144,10 @@ async function run(opts = {}) {
       },
     },
     onTick: async state => {
+      const user = state.botId(USERNAME);
+      const ownedCreeps = await state.find({ type: 'creep', user });
       // Check if the blocked creep hit a checkpoint
-      const blocked = await state.find({ name: BLOCKED_CREEP, type: 'creep', user: state.botId(USERNAME) });
+      const blocked = ownedCreeps.find(c => c.name === BLOCKED_CREEP);
       if (!blocked) return;
       const blockedPos = posOf(blocked);
       if (posEqual(blockedPos, CHECKPOINT1_POS)) checkpoint1Hit = true;
