@@ -113,7 +113,7 @@ export class Colony {
     Memory.logLevelName = value;
   }
   get GlobalEnableProfiling() {
-    return (Memory.globalEnableProfiling ??= true);
+    return (Memory.globalEnableProfiling ??= false);
   }
   set GlobalEnableProfiling(value) {
     Memory.globalEnableProfiling = value;

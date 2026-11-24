@@ -5,31 +5,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "ViewerTests",
-      "type": "node",
-      "request": "launch",
-      "runtimeExecutable": "yarn",
-      "runtimeArgs": ["run", "test:viewer"],
-      "cwd": "${workspaceFolder}",
-      "console": "integratedTerminal",
-      "autoAttachChildProcesses": true,
-      "skipFiles": ["<node_internals>/**", "${workspaceFolder}/node_modules/**"],
-      "preLaunchTask": "install"
-    },
-    {
-      "name": "Tests",
-      "type": "node",
-      "request": "launch",
-      "runtimeExecutable": "yarn",
-      "runtimeArgs": ["run", "test"],
-      "cwd": "${workspaceFolder}",
-      "console": "integratedTerminal",
-      "autoAttachChildProcesses": true,
-      "skipFiles": ["<node_internals>/**", "${workspaceFolder}/node_modules/**"],
-      "preLaunchTask": "install"
-    },
-    {
-      "name": "Scenario runner only (no bot source breakpoints)",
+      "name": "All Scenarios runner",
       "type": "node",
       "request": "launch",
       "runtimeExecutable": "node",
@@ -39,43 +15,39 @@
         "--dns-result-order=ipv4first",
         "./node_modules/screeps-integration-tests/bin/screeps-integration-tests.js",
         "--build",
-        "--only",
-        "${input:scenario}",
         "--jobs",
         "1"
       ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "autoAttachChildProcesses": true,
-      "skipFiles": ["<node_internals>/**", "${workspaceFolder}/node_modules/**"],
-      "env": { "KAISER_DEBUG": "1" },
-      "preLaunchTask": "install"
-    },
-    {
-      "name": "Scenario runner (wait for bot debugger)",
-      "type": "node",
-      "request": "launch",
-      "runtimeExecutable": "node",
-      "runtimeArgs": [
-        "--require",
-        "${workspaceFolder}/.vscode/bot-debug-preload.cjs",
-        "--dns-result-order=ipv4first",
-        "./node_modules/screeps-integration-tests/bin/screeps-integration-tests.js",
-        "--build",
-        "--only",
-        "${input:scenario}",
-        "--jobs",
-        "1"
-      ],
-      "cwd": "${workspaceFolder}",
-      "console": "integratedTerminal",
-      "autoAttachChildProcesses": true,
-      "skipFiles": ["<node_internals>/**", "${workspaceFolder}/node_modules/**"],
       "env": { "KAISER_DEBUG": "1", "KAISER_WAIT_FOR_BOT_DEBUGGER": "1", "KAISER_DEBUG_VM_TIMEOUT_MS": "unlimited" },
       "preLaunchTask": "install"
     },
     {
-      "name": "Bot isolate attach (source maps)",
+      "name": "Specific Scenario runner",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "--require",
+        "${workspaceFolder}/.vscode/bot-debug-preload.cjs",
+        "--dns-result-order=ipv4first",
+        "./node_modules/screeps-integration-tests/bin/screeps-integration-tests.js",
+        "--build",
+        "--only",
+        "${input:scenario}",
+        "--jobs",
+        "1"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "autoAttachChildProcesses": true,
+      "env": { "KAISER_DEBUG": "1", "KAISER_WAIT_FOR_BOT_DEBUGGER": "1", "KAISER_DEBUG_VM_TIMEOUT_MS": "unlimited" },
+      "preLaunchTask": "install"
+    },
+    {
+      "name": "Bot attach",
       "type": "node",
       "request": "attach",
       "address": "127.0.0.1",
@@ -85,15 +57,16 @@
       "pauseForSourceMap": true,
       "outFiles": ["${workspaceFolder}/dist/**/*.js"],
       "sourceMapPathOverrides": { "../src/*": "${workspaceFolder}/src/*" },
-      "resolveSourceMapLocations": ["${workspaceFolder}/**", "!**/node_modules/**"]
+      "resolveSourceMapLocations": ["${workspaceFolder}/**", "**/node_modules/**"]
     }
   ],
   "compounds": [
     {
-      "name": "Run scenario with bot source breakpoints",
-      "configurations": ["Scenario runner (wait for bot debugger)", "Bot isolate attach (source maps)"],
-      "stopAll": false
-    }
+      "name": "Debug Specific Scenario",
+      "configurations": ["Specific Scenario runner", "Bot attach"],
+      "stopAll": true
+    },
+    { "name": "Debug All Scenarios", "configurations": ["All Scenarios runner", "Bot attach"], "stopAll": true }
   ],
   "inputs": [
     {

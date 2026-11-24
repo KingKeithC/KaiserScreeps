@@ -24,7 +24,7 @@ const BLOCKED_POS = { roomName: ROOM, x: 20, y: 20 };
 const BLOCKER_POS = { roomName: ROOM, x: 21, y: 20 };
 const TARGET_POS = { roomName: ROOM, x: 22, y: 20 };
 
-const posOf = hasPos => ({ roomName: hasPos.roomName, x: hasPos.x, y: hasPos.y });
+const posOf = hasPos => ({ roomName: hasPos.room, x: hasPos.x, y: hasPos.y });
 
 /**
  *  Defines a room with walls as follows:
@@ -117,10 +117,10 @@ async function run(opts = {}) {
     const blockedCreepMem1 = botMem1.creeps[BLOCKED_CREEP];
     const blockedCreep1 = await world.findOne({ room: ROOM, type: 'creep', name: BLOCKED_CREEP });
     const blocker1 = await world.findOne({ room: ROOM, type: 'creep', name: BLOCKER_CREEP });
-    assert.ok(
-      blockedCreepMem1.movePath && blockedCreepMem1.movePath.length > 1,
-      'the blocked creep should be able to find a path that ignores the blocker creep' +
-        `blockedCreepMem1.movePath: ${JSON.stringify(blockedCreepMem1.movePath)}`,
+    assert.equal(
+      blockedCreepMem1.movePath.path,
+      'W0N1:20:20|33',
+      'the blocked creep should be able to find a path to the target',
     );
     assert.equal(
       blockedCreepMem1.moveMode,

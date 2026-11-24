@@ -144,7 +144,7 @@ declare global {
     MoveCreep(target: RoomPosition | { pos: RoomPosition }, opts?: MoveToOpts): ScreepsReturnCode | typeof OK_MOVE_DONE;
     DoTasks(maxAttempts?: number): void;
     MoveIntoRoomIfOnEdge(): void;
-    FindPath(origin: RoomPosition, goal: RoomPosition, range: number, modeMode: MoveMode): MovePath | null;
+    FindPath(goal: RoomPosition, range: number): MovePath | null;
     IsPathStillValid(path: MovePath): boolean;
     DrawPathInRoom(room: Room): void;
   }
@@ -332,6 +332,15 @@ Object.defineProperties(Creep.prototype, {
     configurable: true,
     get(this: Creep): number {
       return this.UsedCapacity(RESOURCE_ENERGY) / this.store.getCapacity(RESOURCE_ENERGY);
+    },
+  },
+  MoveMode: {
+    configurable: true,
+    get(this: Creep): MoveMode {
+      return (this.memory.moveMode ??= 'long');
+    },
+    set(this: Creep, value: MoveMode) {
+      this.memory.moveMode = value;
     },
   },
   MovePath: {
@@ -649,7 +658,7 @@ Creep.prototype.MoveCreep = function (
   if (!this.MovePath) {
     if (EdgeStoodOn(this.pos) !== null && !isRoomPathable(this, this.pos.roomName)) return OK;
     this.log.debug('MoveCreep: finding a new path...', { targetPos, range, moveMode: this.MoveMode });
-    this.MovePath = this.FindPath(this.pos, targetPos, range, this.MoveMode);
+    this.MovePath = this.FindPath(targetPos, range);
     if (!this.MovePath) return ERR_NO_PATH;
   } else if (!this.IsPathStillValid(this.MovePath)) {
     if (EdgeStoodOn(this.pos) !== null && !isRoomPathable(this, this.pos.roomName)) {
@@ -658,7 +667,6 @@ Creep.prototype.MoveCreep = function (
         range,
         moveMode: this.MoveMode,
       });
-      this.MovePath = this.FindPath(this.LastPos, targetPos, range, this.MoveMode);
       return OK;
     } else if (this.pos.roomName === this.MovePath.origin.roomName) {
       this.log.debug('MoveCreep: path no longer valid, able to find new path', {
@@ -666,7 +674,7 @@ Creep.prototype.MoveCreep = function (
         range,
         moveMode: this.MoveMode,
       });
-      this.MovePath = this.FindPath(this.pos, targetPos, range, this.MoveMode);
+      this.MovePath = this.FindPath(targetPos, range);
       if (!this.MovePath) return ERR_NO_PATH;
     } else if (EdgeStoodOn(this.pos) !== null && this.pos.roomName !== this.MovePath.origin.roomName) {
       this.log.debug('MoveCreep: path no longer valid, not in origin but on edge, finding a new path', {
@@ -674,7 +682,7 @@ Creep.prototype.MoveCreep = function (
         range,
         moveMode: this.MoveMode,
       });
-      this.MovePath = this.FindPath(this.pos, targetPos, range, this.MoveMode);
+      this.MovePath = this.FindPath(targetPos, range);
       if (!this.MovePath) return ERR_NO_PATH;
     } else if (this.pos.roomName !== this.MovePath.origin.roomName) {
       this.log.info('MoveCreep: path no longer valid, not on edge, returning to origin', {
@@ -682,12 +690,7 @@ Creep.prototype.MoveCreep = function (
         range,
         moveMode: this.MoveMode,
       });
-      this.MovePath = this.FindPath(
-        this.pos,
-        new RoomPosition(25, 25, this.MovePath.origin.roomName),
-        20,
-        this.MoveMode,
-      );
+      this.MovePath = this.FindPath(new RoomPosition(25, 25, this.MovePath.origin.roomName), 20);
       if (!this.MovePath) return ERR_NO_PATH;
     }
   }
@@ -702,7 +705,7 @@ Creep.prototype.MoveCreep = function (
       range,
       currentPath: this.MovePath,
     });
-    this.MovePath = this.FindPath(this.pos, targetPos, range, this.MoveMode);
+    this.MovePath = this.FindPath(targetPos, range);
     if (!this.MovePath) return ERR_NO_PATH;
   }
 
@@ -710,7 +713,7 @@ Creep.prototype.MoveCreep = function (
   if (this.fatigue > 0) return ERR_TIRED;
 
   // Execute the move along the path
-  const result = this.moveByPath([this.MovePath.origin, ...this.MovePath.path]);
+  const result = this.moveByPath(this.MovePath.path);
   return result;
 };
 
@@ -791,6 +794,9 @@ function canStillAct(creep: Creep, maxAttempts: number): boolean {
       });
       return false;
     }
+
+    // Can't act if already tried and we're stuck
+    if (creep.IsStuck) return false;
   }
 
   // If we have done less than the limit of tasks, then we're ok to keep trying
@@ -863,7 +869,6 @@ Creep.prototype.MoveIntoRoomIfOnEdge = function (this: Creep): void {
 
 Creep.prototype.DrawPathInRoom = function (this: Creep, room: Room): void {
   if (this.pos.roomName !== room.name) return;
-  if (!this.memory.moveMode) return;
   const path = this.MovePath;
   if (!path) return;
   const standingPosIndex = path?.path.findIndex(p => p.isEqualTo(this.pos));
@@ -875,23 +880,17 @@ Creep.prototype.DrawPathInRoom = function (this: Creep, room: Room): void {
     if (curr.roomName !== room.name) continue;
     if (next.roomName !== room.name) continue;
     room.visual.line(curr.x, curr.y, next.x, next.y, {
-      color: this.memory.moveMode === 'long' ? Colours.PATH_LONG : Colours.PATH_STUCK,
+      color: this.MoveMode === 'long' ? Colours.PATH_LONG : Colours.PATH_STUCK,
     });
   }
 };
 
-Creep.prototype.FindPath = function (
-  this: Creep,
-  origin: RoomPosition,
-  goal: RoomPosition,
-  range: number,
-  moveMode: MoveMode,
-): MovePath | null {
+Creep.prototype.FindPath = function (this: Creep, goal: RoomPosition, range: number): MovePath | null {
   const ret: MovePath = {
     time: Game.time,
     goal,
-    origin,
-    moveMode,
+    origin: this.pos,
+    moveMode: this.MoveMode,
     range,
 
     // To be filled out later
@@ -926,7 +925,7 @@ Creep.prototype.FindPath = function (
     { pos: ret.goal, range: ret.range },
     {
       maxRooms: ret.allowedRooms.length,
-      plainCost: moveMode === 'long' ? RoomPathCosts.SwampCost : RoomPathCosts.PlainCost,
+      plainCost: this.MoveMode === 'long' ? RoomPathCosts.SwampCost : RoomPathCosts.PlainCost,
       swampCost: RoomPathCosts.SwampCost,
 
       roomCallback: name => {
@@ -941,13 +940,16 @@ Creep.prototype.FindPath = function (
             ? PathFinder.CostMatrix.deserialize(mem.pathfindingCostMatrix)
             : new PathFinder.CostMatrix();
         }
-        return moveMode === 'long' ? visibleRoom.StructuresCostMatrix : visibleRoom.CreepsCostMatrix;
+        return this.MoveMode === 'long' ? visibleRoom.StructuresCostMatrix : visibleRoom.CreepsCostMatrix;
       },
     },
   ).path;
-
   if (ret.path.length === 0) return null;
-  // if (ret.path.some(position => !ret.allowedRooms.includes(position.roomName))) return null;
+
+  // At this point path contains the positions we need to moveTo,
+  // but that doesn't include the origin, so prepend it here
+  ret.path.unshift(ret.origin);
+
   return ret;
 };
 

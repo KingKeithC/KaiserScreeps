@@ -157,7 +157,7 @@ async function run(opts = {}) {
     assertBotWorked(world.report);
     assert.ok(
       world.report.ticksRun > 10,
-      'the test cannot complete in under 10 ticks due to movement' + ` tickRun = ${world.report.ticksRun}`,
+      'the test cannot complete in under 10 ticks due to movement' + ` ticksRun = ${world.report.ticksRun}`,
     );
     const blocked = await world.find({ name: BLOCKED_CREEP, type: 'creep', user: world.botId(USERNAME) });
     const blocker = await world.find({ name: BLOCKER_CREEP, type: 'creep', user: world.botId(USERNAME) });
