@@ -1,5 +1,6 @@
 import { Filters } from 'utils/Collections';
 import { IterRing } from 'utils/Position';
+import { IsWalkable } from 'utils/RoomUtils';
 import { TargetTask } from './TargetTask';
 import { RegisterTask, CreepTask } from './types';
 
@@ -15,7 +16,7 @@ export class SignController extends TargetTask<StructureController> implements C
   constructor(target: StructureController, range = SignController.minRangeToAct) {
     const possiblePositions = Array.from(IterRing(target.room, target.pos, 1, false))
       .map(([_r, pos]) => pos)
-      .filter(Filters.IsWalkable);
+      .filter(p => IsWalkable(p.x, p.y, target.room));
     const offRoadPositions = possiblePositions.filter(pos => !Filters.OverlapsRoad(pos));
     const best = offRoadPositions.length > 0 ? offRoadPositions[0] : possiblePositions[0];
     if (!best) throw new Error('No valid position found for signing the controller.');
@@ -43,7 +44,7 @@ export class SignController extends TargetTask<StructureController> implements C
     if (!pos) return true;
 
     // If there are other creeps on the target position, the intent is blocked.
-    return Filters.IsWalkable(pos) && pos.lookFor(LOOK_CREEPS).some(c => c.id !== creep.id);
+    return IsWalkable(pos.x, pos.y, creep.room) && pos.lookFor(LOOK_CREEPS).some(c => c.id !== creep.id);
   }
 
   extraToString(target: StructureController): string {
