@@ -27,6 +27,13 @@ const INITIAL_TASK = {
   minDistance: TARGET_RANGE,
 };
 
+const isNearExit = creep => Math.min(creep.x, creep.y, 49 - creep.x, 49 - creep.y) <= 2;
+const getRangeTo = (s, e) => {
+  const xOff = s.x - e.x;
+  const yOff = s.y - e.y;
+  return Math.floor(Math.sqrt(xOff * xOff + yOff * yOff));
+};
+
 /**
  * Defines a world in the shape of:
  *
@@ -69,13 +76,6 @@ async function run(opts = {}) {
   let enteredW3N4AfterExit = false;
   let ticksSinceW4N3Exit = 0;
   let stationaryTicks = 0;
-
-  const isNearExit = creep => Math.min(creep.x, creep.y, 49 - creep.x, 49 - creep.y) <= 2;
-  const getRangeTo = (s, e) => {
-    const xOff = s.x - e.x;
-    const yOff = s.y - e.y;
-    return Math.floor(Math.sqrt(xOff * xOff + yOff * yOff));
-  };
 
   const initialMemory = opts.memoryOverrides ?? {};
   const botMemory = initialMemory[USERNAME] ?? initialMemory;

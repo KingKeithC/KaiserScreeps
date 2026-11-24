@@ -14,19 +14,43 @@ const RIGHT = 3;
 // const LEFT = 7;
 // const TOP_LEFT = 8;
 
-const HOME = 'W0N1';
+const ROOM = 'W0N1';
 const USERNAME = 'bot';
 
-const CREEP_NAME = 'blocked-move-creep';
-const BLOCKER_NAME = 'stationary-blocker';
+const BLOCKED_CREEP = 'blocked';
+const BLOCKER_CREEP = 'blocker';
 
+const BLOCKED_POS = { roomName: ROOM, x: 20, y: 20 };
+const BLOCKER_POS = { roomName: ROOM, x: 21, y: 20 };
+const TARGET_POS = { roomName: ROOM, x: 22, y: 20 };
+
+const posOf = hasPos => ({ roomName: hasPos.roomName, x: hasPos.x, y: hasPos.y });
+
+/**
+ *  Defines a room with walls as follows:
+ *
+ *    # # # .
+ *    # C B T
+ *    # # # .
+ *
+ * # = Wall, . = Empty space
+ * C = BLOCKED_CREEP
+ * B = BLOCKER_CREEP
+ * T = target
+ *
+ * The creep starts with a move task to T, and no move mode set.
+ *
+ * The creep is expected to set moveMode=long, and successfully find a path to the target.
+ * It should try to move along the path, fail, and increment it's stuck counter.
+ *
+ */
 async function run(opts = {}) {
   const world = await createWorld({
     ...opts,
     ticks: 5,
     rooms: [
       {
-        name: HOME,
+        name: ROOM,
         roomFixture: 'rcl1-2source-owned-bare',
         roomOverrides: {
           terrain: {
@@ -41,26 +65,34 @@ async function run(opts = {}) {
             ],
           },
           creeps: [
-            spec.creep(20, 20, { name: CREEP_NAME, roomName: HOME, body: [{ type: MOVE, hits: 100 }] }),
-            spec.creep(21, 20, {
-              name: BLOCKER_NAME,
+            spec.creep(BLOCKED_POS.x, BLOCKED_POS.y, {
+              name: BLOCKED_CREEP,
+              roomName: ROOM,
+              body: [{ type: MOVE, hits: 100 }],
+            }),
+            spec.creep(BLOCKER_POS.x, BLOCKER_POS.y, {
+              name: BLOCKER_CREEP,
               userId: INVADER_USER_ID,
-              roomName: HOME,
+              roomName: ROOM,
               body: [{ type: MOVE, hits: 100 }],
             }),
           ],
         },
       },
     ],
-    bots: [{ username: USERNAME, rooms: [HOME] }],
+    bots: [{ username: USERNAME, rooms: [ROOM] }],
     memoryOverrides: {
-      logLevelName: 'DEBUG',
       creeps: {
-        [CREEP_NAME]: {
+        [BLOCKED_CREEP]: {
           role: 'Worker',
-          room: HOME,
+          room: ROOM,
           spawning: false,
-          currentTask: { action: '👣', isCompleteFlag: false, targetPos: `${HOME}:22:20`, minDistance: 0 },
+          currentTask: {
+            action: '👣',
+            isCompleteFlag: false,
+            targetPos: `${TARGET_POS.roomName}:${TARGET_POS.x}:${TARGET_POS.y}`,
+            minDistance: 0,
+          },
         },
       },
     },
@@ -69,7 +101,7 @@ async function run(opts = {}) {
   try {
     // Assertions at T=0
     const botMem0 = await world.readMemory(USERNAME);
-    const blockedCreepMem0 = botMem0.creeps[CREEP_NAME];
+    const blockedCreepMem0 = botMem0.creeps[BLOCKED_CREEP];
     assert.equal(blockedCreepMem0.moveMode, undefined, 'the move mode must start uninitialized');
     assert.ok(!Number.isInteger(blockedCreepMem0.stuckTicks), 'the stuck counter must start uninitialized');
     assert.equal(botMem0.clearTasksOnReset, undefined, 'clearTasksOnReset must start uninitialized');
@@ -82,9 +114,9 @@ async function run(opts = {}) {
     assertBotWorked(world.report);
     const botMem1 = await world.readMemory(USERNAME);
     assert.equal(botMem1.clearTasksOnReset, false, 'clearTasksOnReset must set a default value of false');
-    const blockedCreepMem1 = botMem1.creeps[CREEP_NAME];
-    const blockedCreep1 = await world.findOne({ room: HOME, type: 'creep', name: CREEP_NAME });
-    const blocker1 = await world.findOne({ room: HOME, type: 'creep', name: BLOCKER_NAME });
+    const blockedCreepMem1 = botMem1.creeps[BLOCKED_CREEP];
+    const blockedCreep1 = await world.findOne({ room: ROOM, type: 'creep', name: BLOCKED_CREEP });
+    const blocker1 = await world.findOne({ room: ROOM, type: 'creep', name: BLOCKER_CREEP });
     assert.ok(
       blockedCreepMem1.movePath && blockedCreepMem1.movePath.length > 1,
       'the blocked creep should be able to find a path that ignores the blocker creep' +
@@ -102,14 +134,14 @@ async function run(opts = {}) {
       'the bot must register a move intent on the first tick.' + ` creepMemory: ${JSON.stringify(blockedCreepMem1)}`,
     );
     assert.ok(Number.isInteger(blockedCreepMem1.stuckTicks), 'the stuck counter must be initialized');
-    assert.deepEqual({ x: blockedCreep1.x, y: blockedCreep1.y }, { x: 20, y: 20 }, 'the first move must be blocked');
-    assert.deepEqual({ x: blocker1.x, y: blocker1.y }, { x: 21, y: 20 });
+    assert.deepEqual(posOf(blockedCreep1), BLOCKED_POS, 'the blocked creep should not have moved');
+    assert.deepEqual(posOf(blocker1), BLOCKER_POS, 'the blocker creep should not have moved');
 
     await world.tick(1);
     assertBotWorked(world.report);
-    const blockedCreepMem2 = (await world.readMemory(USERNAME)).creeps[CREEP_NAME];
-    const blockedCreep2 = await world.findOne({ room: HOME, type: 'creep', name: CREEP_NAME });
-    assert.deepEqual({ x: blockedCreep2.x, y: blockedCreep2.y }, { x: 20, y: 20 });
+    const blockedCreepMem2 = (await world.readMemory(USERNAME)).creeps[BLOCKED_CREEP];
+    const blockedCreep2 = await world.findOne({ room: ROOM, type: 'creep', name: BLOCKED_CREEP });
+    assert.deepEqual(posOf(blockedCreep2), BLOCKED_POS, 'the blocked creep should still not have moved');
     assert.equal(
       blockedCreepMem2.moveMode,
       'long',
