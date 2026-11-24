@@ -703,7 +703,7 @@ Creep.prototype.MoveCreep = function (
     this.log.debug('MoveCreep: reached the end of a partial path, finding a continuation', {
       targetPos,
       range,
-      currentPath: this.MovePath,
+      currentPath: SerializeMovePath(this.MovePath),
     });
     this.MovePath = this.FindPath(targetPos, range);
     if (!this.MovePath) return ERR_NO_PATH;
