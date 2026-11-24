@@ -7,13 +7,115 @@ const inspectorPort = Number(process.env.KAISER_BOT_INSPECTOR_PORT || 9230);
 const runnerProcess = process.env.KAISER_BOT_INSPECTOR === '1' && /(?:^|[\\/])runner\.js$/.test(process.argv[1] || '');
 
 if (runnerProcess) {
+  const fs = require('node:fs');
   const http = require('node:http');
+  const Module = require('node:module');
   const WebSocket = require('ws');
   const common = require('@screeps/common');
 
+  const rawVmTimeout = process.env.KAISER_DEBUG_VM_TIMEOUT_MS;
+  const debugVmTimeoutMs =
+    rawVmTimeout === undefined ? undefined : rawVmTimeout === 'unlimited' ? 0 : Number(rawVmTimeout);
+  if (debugVmTimeoutMs !== undefined && (!Number.isFinite(debugVmTimeoutMs) || debugVmTimeoutMs < 0))
+    throw new Error('KAISER_DEBUG_VM_TIMEOUT_MS must be a non-negative number or "unlimited"');
+  global.__kaiserDebugVmTimeoutMs = debugVmTimeoutMs;
+
+  const waitForDebugger = process.env.KAISER_WAIT_FOR_BOT_DEBUGGER === '1';
+  let resolveDebuggerAttached;
+  const debuggerAttached = waitForDebugger
+    ? new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error('Timed out waiting for the bot isolate debugger')), 60000);
+        timeout.unref();
+        resolveDebuggerAttached = () => {
+          clearTimeout(timeout);
+          resolve();
+        };
+      })
+    : Promise.resolve();
+  let activeIsolate;
+  let notifyIsolateReady;
+  const isolateReady = new Promise(resolve => {
+    notifyIsolateReady = resolve;
+  });
   const targetId = 'kaiserscreeps-bot';
   const webSocketPath = `/devtools/page/${targetId}`;
+  const driverPath = path.dirname(require.resolve('@screeps/driver'));
+  const userVmPath = path.join(driverPath, 'runtime/user-vm.js');
+  const runtimeMakePath = path.join(driverPath, 'runtime/make.js');
+  const originalJsLoader = Module._extensions['.js'];
+  const botBundlePath = path.resolve(process.cwd(), 'dist/main.js');
 
+  global.__kaiserSetBotIsolate = isolate => {
+    activeIsolate = isolate;
+    notifyIsolateReady(isolate);
+  };
+  global.__kaiserWaitForBotDebugger = () => debuggerAttached;
+
+  global.__kaiserDebugRuntimeBundle = code => {
+    const withBundleFilename = code.replace(
+      'var options = {filename: module.name};',
+      `var options = {filename: module.name === 'main' ? ${JSON.stringify(botBundlePath)} : module.name};`,
+    );
+    const withAlignedWrapper = withBundleFilename.replace(
+      `var code = '(function __module(module,exports){ ' + module.code + "\\n})(__module, __module.exports)";`,
+      `var code = '(function __module(module,exports){\\n' + module.code + "\\n})(__module, __module.exports)";`,
+    );
+
+    if (withBundleFilename === code || withAlignedWrapper === withBundleFilename)
+      throw new Error('Could not align the bot bundle with its source map');
+    return withAlignedWrapper;
+  };
+
+  Module._extensions['.js'] = function (module, filename) {
+    if (filename !== userVmPath && filename !== runtimeMakePath) return originalJsLoader(module, filename);
+
+    let source = fs.readFileSync(filename, 'utf8');
+    if (filename === runtimeMakePath) {
+      source = source.replace(
+        'timeout = setTimeout(() => {',
+        'if (global.__kaiserDebugVmTimeoutMs !== 0) timeout = setTimeout(() => {',
+      );
+      source = source.replace(
+        '}, Math.max(5000, config.engine.mainLoopResetInterval));',
+        '}, global.__kaiserDebugVmTimeoutMs > 0 ? global.__kaiserDebugVmTimeoutMs : Math.max(5000, config.engine.mainLoopResetInterval));',
+      );
+      if (
+        !source.includes('if (global.__kaiserDebugVmTimeoutMs !== 0) timeout = setTimeout(() => {') ||
+        !source.includes('global.__kaiserDebugVmTimeoutMs > 0 ? global.__kaiserDebugVmTimeoutMs')
+      )
+        throw new Error('Could not install the debug VM timeout override in @screeps/driver');
+
+      return module._compile(source, filename);
+    }
+
+    source = source.replace(
+      "snapshot = new ivm.ExternalCopy(fs.readFileSync(require.resolve('../../build/runtime.snapshot.bin')).buffer);",
+      'snapshot = undefined;',
+    );
+    source = source.replace(
+      'let isolate = new ivm.Isolate({inspector, snapshot, memoryLimit: 256 + staticTerrainDataSize/1024/1024});',
+      'let isolate = new ivm.Isolate({inspector: true, snapshot, memoryLimit: 256 + staticTerrainDataSize/1024/1024});\n        global.__kaiserSetBotIsolate(isolate);',
+    );
+    if (waitForDebugger)
+      source = source.replace(
+        'vm.promise = async function() {',
+        'vm.promise = async function() {\n            await global.__kaiserWaitForBotDebugger();',
+      );
+    source = source.replace(
+      "fs.readFileSync(require.resolve('../../build/runtime.bundle.js'), 'utf8')",
+      "global.__kaiserDebugRuntimeBundle(fs.readFileSync(require.resolve('../../build/runtime.bundle.js'), 'utf8'))",
+    );
+    if (
+      !source.includes('global.__kaiserSetBotIsolate(isolate)') ||
+      !source.includes('snapshot = undefined;') ||
+      (waitForDebugger && !source.includes('await global.__kaiserWaitForBotDebugger();'))
+    )
+      throw new Error('Could not install the bot VM inspector hook in @screeps/driver');
+
+    module._compile(source, filename);
+  };
+
+  const driver = require('@screeps/driver');
   driver.config.enableInspector = true;
   const originalLoad = common.configManager.load;
   common.configManager.load = function (...args) {
@@ -60,6 +162,13 @@ if (runnerProcess) {
   webSockets.on('connection', async client => {
     const pendingMessages = [];
     let session;
+    const dispatchProtocolMessage = protocolMessage => {
+      session.dispatchProtocolMessage(protocolMessage);
+      if (waitForDebugger && JSON.parse(protocolMessage).method === 'Debugger.enable') {
+        console.log('[bot-debug] Debugger attached; starting bot isolate');
+        resolveDebuggerAttached();
+      }
+    };
     client.on('message', message => {
       const protocolMessage = message.toString();
       if (!session) {
@@ -68,12 +177,15 @@ if (runnerProcess) {
       }
 
       try {
-        session.dispatchProtocolMessage(protocolMessage);
+        dispatchProtocolMessage(protocolMessage);
       } catch {
         client.close();
       }
     });
 
+    if (client.readyState !== WebSocket.OPEN) return;
+
+    const isolate = activeIsolate || (await isolateReady);
     if (client.readyState !== WebSocket.OPEN) return;
 
     session = isolate.createInspectorSession();
@@ -85,7 +197,7 @@ if (runnerProcess) {
     client.on('close', () => session.dispose());
     client.on('error', () => session.dispose());
 
-    for (const message of pendingMessages) session.dispatchProtocolMessage(message);
+    for (const message of pendingMessages) dispatchProtocolMessage(message);
   });
 
   server.listen(inspectorPort, '127.0.0.1', () => {
