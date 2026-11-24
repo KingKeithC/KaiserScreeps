@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { createWorld, spec } = require('screeps-integration-tests');
 const { assertBotWorked } = require('screeps-integration-tests/assertions');
 const { MOVE, INVADER_USER_ID } = require('screeps-integration-tests/constants');
+const { posOf } = require('./util');
 
 // const TOP = 1;
 // const TOP_RIGHT = 2;
@@ -23,8 +24,6 @@ const BLOCKER_CREEP = 'blocker';
 const BLOCKED_POS = { roomName: ROOM, x: 20, y: 20 };
 const BLOCKER_POS = { roomName: ROOM, x: 21, y: 20 };
 const TARGET_POS = { roomName: ROOM, x: 22, y: 20 };
-
-const posOf = hasPos => ({ roomName: hasPos.room, x: hasPos.x, y: hasPos.y });
 
 /**
  *  Defines a room with walls as follows:

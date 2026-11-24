@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { createWorld, spec } = require('screeps-integration-tests');
 const { assertNoErrors } = require('screeps-integration-tests/assertions');
 const { MOVE, INVADER_USER_ID } = require('screeps-integration-tests/constants');
+const { isNearExit, getRangeTo } = require('./util');
 
 const USERNAME = 'bot';
 const CREEP_NAME = 'route-test-scout';
@@ -25,13 +26,6 @@ const INITIAL_TASK = {
   isCompleteFlag: false,
   targetPos: `${TARGET_POS.roomName}:${TARGET_POS.x}:${TARGET_POS.y}`,
   minDistance: TARGET_RANGE,
-};
-
-const isNearExit = creep => Math.min(creep.x, creep.y, 49 - creep.x, 49 - creep.y) <= 2;
-const getRangeTo = (s, e) => {
-  const xOff = s.x - e.x;
-  const yOff = s.y - e.y;
-  return Math.floor(Math.sqrt(xOff * xOff + yOff * yOff));
 };
 
 /**
