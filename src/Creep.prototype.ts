@@ -40,6 +40,7 @@ interface CreepState {
   actedThisTick: boolean;
   jobsAvailable: boolean;
   isStuck: boolean;
+  movementAttempted: boolean;
   blockMovement: boolean;
   tasksAttempted: number;
   // Tasks that finished this tick; reselecting one would repeat the same attempt.
@@ -60,6 +61,7 @@ function creepState(creep: Creep): CreepState {
       movedBetweenTicks: false,
       movedBetweenRooms: false,
       isStuck: false,
+      movementAttempted: false,
       actedThisTick: false,
       jobsAvailable: true,
       blockMovement: false,
@@ -628,7 +630,10 @@ Creep.prototype.MoveCreep = function (
     if (this.pos.roomName === this.MovePath.goal.roomName) this.MovePath = null;
     else {
       if (this.fatigue > 0) return ERR_TIRED;
-      return this.moveByPath([this.MovePath.origin, ...this.MovePath.path]);
+      const reverseMoveResult = this.moveByPath([this.MovePath.origin, ...this.MovePath.path]);
+      creepState(this).movementAttempted = true;
+      if (reverseMoveResult === ERR_NOT_FOUND) this.MovePath = null;
+      return reverseMoveResult;
     }
   }
 
@@ -714,6 +719,8 @@ Creep.prototype.MoveCreep = function (
 
   // Execute the move along the path
   const result = this.moveByPath(this.MovePath.path);
+  creepState(this).movementAttempted = true;
+  if (result === ERR_NOT_FOUND) this.MovePath = null;
   return result;
 };
 
@@ -781,6 +788,7 @@ function canStillAct(creep: Creep, maxAttempts: number): boolean {
 
   // Don't act if we already enqueued a move
   if (creep.IntendedToMove) return false;
+  if (state.movementAttempted) return false;
 
   // Don't act if we are running low on CPU,
   // So long as we've acted at least once
@@ -861,7 +869,8 @@ Creep.prototype.DoTasks = function (this: Creep, maxAttempts = 5): void {
 };
 
 Creep.prototype.MoveIntoRoomIfOnEdge = function (this: Creep): void {
-  if (this.IntendedToMove) return;
+  const state = creepState(this);
+  if (this.IntendedToMove || state.movementAttempted) return;
   const awayFromEdge = DirectionIntoRoomFromEdge(EdgeStoodOn(this.pos));
   if (!awayFromEdge) return;
   if (this.move(awayFromEdge) === OK) this.IntendedToMove = true;
