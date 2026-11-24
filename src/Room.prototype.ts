@@ -1,4 +1,4 @@
-import { flatten, range, unique } from 'lodash';
+import { flatten, unique } from 'lodash';
 import type { Colony } from 'Colony';
 import { Colours, RoomPathCosts } from 'Data';
 import type { CreepRole } from 'roles/Role';
@@ -31,6 +31,7 @@ import {
   MiningPosition,
   RefreshRoomSnapshot,
 } from 'utils/RoomUtils';
+import { RingSearch } from 'utils/Position';
 
 declare const global: { Colony: Colony };
 
@@ -113,6 +114,7 @@ declare global {
     readonly PendingRepairGroup: ReturnType<typeof FindHighestPriorityRepairGroup>;
     readonly LinkReceivers: StructureLink[];
     readonly LinkSenders: StructureLink[];
+    readonly ControllerSign: string | undefined;
     GetAssignedCreepsOfRole(...roleNames: string[]): Creep[];
     GetAssignedCreepsOfRoleGroup(roleGroupName: string): Creep[];
     /** Pass `excluding` to omit a creep's own (possibly just-completed) task from the results. */
@@ -800,6 +802,15 @@ Object.defineProperties(Room.prototype, {
       return getLinks(this, 'Senders');
     },
   },
+  ControllerSign: {
+    configurable: true,
+    get(this: Room): string | undefined {
+      return this.memory.controllerSign;
+    },
+    set(this: Room, value: string | undefined) {
+      this.memory.controllerSign = value;
+    },
+  },
   EnablePathOverlay: {
     configurable: true,
     get(this: Room): boolean {
@@ -882,77 +893,6 @@ Room.prototype.ClearStructureDependentData = function (this: Room): void {
   // Also clear the list of mining positions
   this.memory.mines = undefined;
 };
-
-/*
-  "Ring Search" Algorithm
-  -----------------------
-
-  Given the origin point (`x`, `y`), and radius `r` find the positions at `O`
-
-   - <- x -> +
-  -
-  ^
-  |          r=0
-  y    O     H=1
-  |          W=1
-  v          T=1
-  +
-      OOO    r=1
-      OxO    H=3
-      OOO    W=1
-             T=8
-     OOOOO
-     OxxxO   r=2
-     OxxxO   H=5
-     OxxxO   W=3
-     OOOOO   T=16
-
-    OOOOOOO
-    OxxxxxO
-    OxxxxxO   r=3
-    OxxxxxO   H=7
-    OxxxxxO   W=5
-    OxxxxxO   T=24
-    OOOOOOO
-
-  r=0,H=1,W=1,T=1;pos=[(x, y)]
-  r=1,H=3,W=1,T=8;pos=[HPosL=(x-1, y-1),(x-1, y-0),(x-1, y+1),    HPosR=(x+1, y-1),(x+1, y-0), (x+1, y+1)    WTop=(x-0, y-1),    WBot=(x-0, y+1)]
-  r=2,H=5,W=3,T=16;pos=[HPosL=(x-2, y-1),(x-2, y-0),(x-2, y+1),(x-2, y-2),(x-2, y+2),   HPosR=...   WTop=(x-1, y-2),(x-0, y-2),(x+1, y-2),  WBot=...]
-*/
-function* RingSearch(
-  room: Room,
-  originX: number,
-  originY: number,
-  radius: number,
-  minWeight: number,
-  maxWeight: number,
-  falloff: number,
-  includeOrigin = true,
-): IterableIterator<[number, number, number]> {
-  // Blot out pathing around sources, since they tend to crowd
-  // For each 'ring' in the radii
-  for (let r = 0; r < radius; r++) {
-    // Determine a bias weight for this ring
-    const weight = Math.max(minWeight, maxWeight - r * falloff);
-
-    // Set weight of Origin Point
-    if (r === 0 && includeOrigin) yield [originX, originY, weight];
-    else {
-      // Set weight of ascending left and right columns
-      for (const yOff of range(-r, r + 1)) {
-        yield [originX - r, originY + yOff, weight]; // Left side
-        yield [originX + r, originY + yOff, weight]; // Right side
-      }
-
-      // Set weight of ascending top and bottom rows (except the corners)
-      const xOffs = r === 1 ? [0] : range(-(r - 1), r);
-      for (const xOff of xOffs) {
-        yield [originX + xOff, originY - r, weight]; // Top side
-        yield [originX + xOff, originY + r, weight]; // Bottom Side
-      }
-    }
-  }
-}
 
 function updateStructuresCostMatrix(room: Room): void {
   room.log.info('Updating cost matrix.');

@@ -1,0 +1,52 @@
+import { Filters } from 'utils/Collections';
+import { IterRing } from 'utils/Position';
+import { TargetTask } from './TargetTask';
+import { RegisterTask, CreepTask } from './types';
+
+export class SignController extends TargetTask<StructureController> implements CreepTask {
+  static readonly action = '✍️' as const;
+
+  static {
+    RegisterTask(this);
+  }
+
+  static override minRangeToAct = 1;
+
+  constructor(target: StructureController, range = SignController.minRangeToAct) {
+    const possiblePositions = Array.from(IterRing(target.room, target.pos, 1, false))
+      .map(([_r, pos]) => pos)
+      .filter(Filters.IsWalkable);
+    const offRoadPositions = possiblePositions.filter(pos => !Filters.OverlapsRoad(pos));
+    const best = offRoadPositions.length > 0 ? offRoadPositions[0] : possiblePositions[0];
+    if (!best) throw new Error('No valid position found for signing the controller.');
+    if (!target.room.ControllerSign) throw new Error('Controller has no sign.');
+    super(target, range, best);
+  }
+
+  protected registerIntent(creep: Creep, target: StructureController): number {
+    if (!target.room.ControllerSign) return ERR_INVALID_ARGS;
+    return creep.signController(target, target.room.ControllerSign);
+  }
+
+  isCreepAbleToContinue(): boolean {
+    return true;
+  }
+
+  isCompleteWhenTargetValid(creep: Creep, target: StructureController): boolean {
+    if (!target.room.controller) return false;
+    if (target.room.controller.sign?.text === target.room.ControllerSign) return true;
+    return false;
+  }
+
+  protected isIntentBlocked(creep: Creep): boolean {
+    const pos = this.targetRoomPosition;
+    if (!pos) return true;
+
+    // If there are other creeps on the target position, the intent is blocked.
+    return Filters.IsWalkable(pos) && pos.lookFor(LOOK_CREEPS).some(c => c.id !== creep.id);
+  }
+
+  extraToString(target: StructureController): string {
+    return `new: '${target.room.ControllerSign}'` ?? `old: '${target.room.controller?.sign?.text}'`;
+  }
+}

@@ -100,6 +100,7 @@ declare global {
     enableCostMatrixOverlay?: boolean;
     pathfindingCostMatrixDate?: number;
     pathfindingCostMatrix?: number[];
+    controllerSign?: string;
     storeOverUpgrade?: boolean;
     allowStorageDraw?: boolean;
     lastViewed?: number;

@@ -1,4 +1,5 @@
 import type { ResourceContainer } from './Position';
+import { IsWalkable } from './RoomUtils';
 
 export {
   AddDirectionToPosition,
@@ -174,6 +175,8 @@ export const Filters = {
     typeof structure.isActive === 'function' &&
     structure.isActive() &&
     structure.store.getUsedCapacity(RESOURCE_ENERGY) > minReserveCapacity,
+  IsWalkable: (pos: RoomPosition) => IsWalkable(pos.x, pos.y, Game.rooms[pos.roomName]),
+  OverlapsRoad: (pos: RoomPosition) => pos.lookFor(LOOK_STRUCTURES).some(s => s.structureType === STRUCTURE_ROAD),
 } as const;
 
 export function FormatStructureHits(s: AnyStructure, precision = 3, includeUnits = true): string {

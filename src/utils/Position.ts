@@ -1,3 +1,6 @@
+import { range } from 'lodash';
+import { Logger } from './Logger';
+
 export type RoomPositionString = string;
 
 export type StoreTargetable = _HasId & _HasRoomPosition & { store: GenericStoreBase };
@@ -183,4 +186,99 @@ export function DeserializeMovePath(input: SerializedMovePath): MovePath {
     allowedRooms: input.allowedRooms,
     reversed: input.reversed,
   };
+}
+
+export function* IterRing(
+  room: Room,
+  origin: RoomPosition,
+  radius: number,
+  includeOrigin = true,
+): IterableIterator<[number, RoomPosition]> {
+  if (room.name !== origin.roomName) {
+    Logger.crit(`Origin point not in given room.`, { '<room>': room, origin });
+    return;
+  }
+
+  for (let r = 0; r < radius; r++) {
+    // Set weight of Origin Point
+    if (r === 0 && includeOrigin) yield [r, origin];
+    else {
+      // Set weight of ascending left and right columns
+      for (const yOff of range(-r, r + 1)) {
+        const left = room.getPositionAt(origin.x - r, origin.y + yOff);
+        if (left) yield [r, left]; // Left side
+        const right = room.getPositionAt(origin.x + r, origin.y + yOff);
+        if (right) yield [r, right]; // Right side
+      }
+
+      // Set weight of ascending top and bottom rows (except the corners)
+      const xOffs = r === 1 ? [0] : range(-(r - 1), r);
+      for (const xOff of xOffs) {
+        const top = room.getPositionAt(origin.x + xOff, origin.y - r);
+        if (top) yield [r, top]; // Top side
+        const bottom = room.getPositionAt(origin.x + xOff, origin.y + r);
+        if (bottom) yield [r, bottom]; // Bottom Side
+      }
+    }
+  }
+}
+
+/**
+ *
+ * Given the origin point (`x`, `y`), and radius `r` yield the positions at `O` that form concentric rings around it, plus a weight based on the distance from the origin.
+ *
+ *  - <- x -> +
+ * -
+ * ^
+ * |          r=0
+ * y    O     H=1
+ * |          W=1
+ * v          T=1
+ * +
+ *     OOO    r=1
+ *     OxO    H=3
+ *     OOO    W=1
+ *            T=8
+ *    OOOOO
+ *    OxxxO   r=2
+ *    OxxxO   H=5
+ *    OxxxO   W=3
+ *    OOOOO   T=16
+ *   OOOOOOO
+ *   OxxxxxO
+ *   OxxxxxO   r=3
+ *   OxxxxxO   H=7
+ *   OxxxxxO   W=5
+ *   OxxxxxO   T=24
+ *   OOOOOOO
+ *
+ * @param room The room in which to perform the ring search.
+ * @param originX
+ * @param originY
+ * @param radius
+ * @param minWeight
+ * @param maxWeight
+ * @param falloff
+ * @param includeOrigin
+ */
+export function* RingSearch(
+  room: Room,
+  originX: number,
+  originY: number,
+  radius: number,
+  minWeight: number,
+  maxWeight: number,
+  falloff: number,
+  includeOrigin = true,
+): IterableIterator<[number, number, number]> {
+  const originPosition = room.getPositionAt(originX, originY);
+  if (!originPosition) {
+    Logger.crit(`Invalid origin position.`, { '<room>': room, originX, originY });
+    return;
+  }
+
+  for (const [r, pos] of IterRing(room, originPosition, radius, includeOrigin)) {
+    const weight = Math.max(minWeight, maxWeight - r * falloff);
+    yield [pos.x, pos.y, weight];
+  }
 }
