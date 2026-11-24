@@ -626,17 +626,6 @@ Creep.prototype.MoveCreep = function (
     return OK_MOVE_DONE;
   }
 
-  if (this.MovePath?.reversed) {
-    if (this.pos.roomName === this.MovePath.goal.roomName) this.MovePath = null;
-    else {
-      if (this.fatigue > 0) return ERR_TIRED;
-      const reverseMoveResult = this.moveByPath([this.MovePath.origin, ...this.MovePath.path]);
-      creepState(this).movementAttempted = true;
-      if (reverseMoveResult === ERR_NOT_FOUND) this.MovePath = null;
-      return reverseMoveResult;
-    }
-  }
-
   // Move is not complete
 
   // Increment counters
@@ -710,7 +699,7 @@ Creep.prototype.MoveCreep = function (
       range,
       currentPath: SerializeMovePath(this.MovePath),
     });
-    this.MovePath = this.FindPath(targetPos, range);
+    this.MovePath = this.FindPath(targetPos, range > 1 ? range - 1 : range);
     if (!this.MovePath) return ERR_NO_PATH;
   }
 
