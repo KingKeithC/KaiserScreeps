@@ -31,7 +31,8 @@ import {
   MiningPosition,
   RefreshRoomSnapshot,
 } from 'utils/RoomUtils';
-import { RingSearch } from 'utils/Position';
+import { RingWeight } from 'utils/Position';
+import { SignController } from 'tasks/SignController';
 
 declare const global: { Colony: Colony };
 
@@ -115,6 +116,8 @@ declare global {
     readonly LinkReceivers: StructureLink[];
     readonly LinkSenders: StructureLink[];
     readonly ControllerSign: string | undefined;
+    readonly IsWorkable: boolean;
+    SelectRoomTask(creep: Creep): CreepTask | null;
     GetAssignedCreepsOfRole(...roleNames: string[]): Creep[];
     GetAssignedCreepsOfRoleGroup(roleGroupName: string): Creep[];
     /** Pass `excluding` to omit a creep's own (possibly just-completed) task from the results. */
@@ -662,6 +665,12 @@ Object.defineProperties(Room.prototype, {
       return [this.name, ...this.WorkableClaimedRooms.map(room => room.name)];
     },
   },
+  IsWorkable: {
+    configurable: true,
+    get(this: Room): boolean {
+      return this.Owner === this.colony.username || this.Owner === undefined;
+    },
+  },
   ClaimedByOtherRoomsInThisColony: {
     configurable: true,
     get(this: Room): string[] {
@@ -906,7 +915,7 @@ function updateStructuresCostMatrix(room: Room): void {
 
   // Bias pathing to avoid sources
   for (const source of sources)
-    for (const [sx, sy, sw] of RingSearch(
+    for (const [sx, sy, sw] of RingWeight(
       room,
       source.pos.x,
       source.pos.y,
@@ -914,13 +923,12 @@ function updateStructuresCostMatrix(room: Room): void {
       RoomPathCosts.SourceBiasMin,
       RoomPathCosts.SourceBiasMax,
       RoomPathCosts.SourceBiasFalloff,
-      false, // includeOrigin
     ))
       if (IsWalkable(sx, sy, room, terrain)) matrix.set(sx, sy, sw);
 
   // Bias pathing to avoid controller
   if (room.controller)
-    for (const [cx, cy, cw] of RingSearch(
+    for (const [cx, cy, cw] of RingWeight(
       room,
       room.controller.pos.x,
       room.controller.pos.y,
@@ -928,7 +936,6 @@ function updateStructuresCostMatrix(room: Room): void {
       RoomPathCosts.ControllerBiasMin,
       RoomPathCosts.ControllerBiasMax,
       RoomPathCosts.ControllerBiasFalloff,
-      false, // includeOrigin
     ))
       if (IsWalkable(cx, cy, room, terrain)) matrix.set(cx, cy, cw);
 
@@ -1448,6 +1455,11 @@ Room.prototype.BuildRoads = function (this: Room): void {
       end.remove();
     }
   }
+};
+
+Room.prototype.SelectRoomTask = function (this: Room): CreepTask | null {
+  if (!(this.ControllerSign && this.controller)) return null;
+  return SignController.GetSigningTask(this.controller, this.ControllerSign);
 };
 
 Room.prototype.TickRoom = function (this: Room): void {

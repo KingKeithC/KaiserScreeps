@@ -13,10 +13,16 @@ export class SignController extends TargetTask<StructureController> implements C
 
   static override minRangeToAct = 1;
 
+  static GetSigningTask(controller: StructureController, sign: string): SignController | null {
+    const signNeedsChanging = controller.sign?.text !== sign;
+    if (!signNeedsChanging) return null;
+    if (!controller.room.IsWorkable) return null;
+    return new SignController(controller);
+  }
+
   constructor(target: StructureController, range = SignController.minRangeToAct) {
-    const possiblePositions = Array.from(IterRing(target.room, target.pos, 1, false))
-      .map(([_r, pos]) => pos)
-      .filter(p => IsWalkable(p.x, p.y, target.room));
+    const ring = Array.from(IterRing(target.room, target.pos, 1, 1));
+    const possiblePositions = ring.map(([_r, pos]) => pos).filter(p => IsWalkable(p.x, p.y, target.room));
     const offRoadPositions = possiblePositions.filter(pos => !Filters.OverlapsRoad(pos));
     const best = offRoadPositions.length > 0 ? offRoadPositions[0] : possiblePositions[0];
     if (!best) throw new Error('No valid position found for signing the controller.');

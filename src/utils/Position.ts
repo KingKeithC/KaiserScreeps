@@ -191,34 +191,46 @@ export function DeserializeMovePath(input: SerializedMovePath): MovePath {
 export function* IterRing(
   room: Room,
   origin: RoomPosition,
-  radius: number,
-  includeOrigin = true,
+  maxRadius: number,
+  minRadius = 0,
 ): IterableIterator<[number, RoomPosition]> {
   if (room.name !== origin.roomName) {
     Logger.crit(`Origin point not in given room.`, { '<room>': room, origin });
     return;
   }
 
-  for (let r = 0; r < radius; r++) {
-    // Set weight of Origin Point
-    if (r === 0 && includeOrigin) yield [r, origin];
-    else {
-      // Set weight of ascending left and right columns
-      for (const yOff of range(-r, r + 1)) {
-        const left = room.getPositionAt(origin.x - r, origin.y + yOff);
-        if (left) yield [r, left]; // Left side
-        const right = room.getPositionAt(origin.x + r, origin.y + yOff);
-        if (right) yield [r, right]; // Right side
-      }
+  if (minRadius < 0) {
+    Logger.crit(`Minimum radius cannot be negative.`, { '<room>': room, origin });
+    return;
+  }
 
-      // Set weight of ascending top and bottom rows (except the corners)
-      const xOffs = r === 1 ? [0] : range(-(r - 1), r);
-      for (const xOff of xOffs) {
-        const top = room.getPositionAt(origin.x + xOff, origin.y - r);
-        if (top) yield [r, top]; // Top side
-        const bottom = room.getPositionAt(origin.x + xOff, origin.y + r);
-        if (bottom) yield [r, bottom]; // Bottom Side
-      }
+  if (maxRadius < minRadius) {
+    Logger.crit(`Maximum radius cannot be smaller than minimum radius.`, { '<room>': room, origin });
+    return;
+  }
+
+  if (maxRadius === 0 && minRadius === 0) {
+    Logger.crit(`Radius is 0 and origin is not included.`, { '<room>': room, origin });
+    return;
+  } else if (minRadius === 0) return yield [0, origin];
+
+  for (let r = minRadius; r <= maxRadius; r++) {
+    // Set weight of ascending left and right columns
+    const yOffs = range(-r, r + 1);
+    for (const yOff of yOffs) {
+      const left = room.getPositionAt(origin.x - r, origin.y + yOff);
+      if (left) yield [r, left]; // Left side
+      const right = room.getPositionAt(origin.x + r, origin.y + yOff);
+      if (right) yield [r, right]; // Right side
+    }
+
+    // Set weight of ascending top and bottom rows (except the corners)
+    const xOffs = r === 1 ? [0] : range(-(r - 1), r);
+    for (const xOff of xOffs) {
+      const top = room.getPositionAt(origin.x + xOff, origin.y - r);
+      if (top) yield [r, top]; // Top side
+      const bottom = room.getPositionAt(origin.x + xOff, origin.y + r);
+      if (bottom) yield [r, bottom]; // Bottom Side
     }
   }
 }
@@ -261,7 +273,7 @@ export function* IterRing(
  * @param falloff
  * @param includeOrigin
  */
-export function* RingSearch(
+export function* RingWeight(
   room: Room,
   originX: number,
   originY: number,
@@ -269,7 +281,6 @@ export function* RingSearch(
   minWeight: number,
   maxWeight: number,
   falloff: number,
-  includeOrigin = true,
 ): IterableIterator<[number, number, number]> {
   const originPosition = room.getPositionAt(originX, originY);
   if (!originPosition) {
@@ -277,7 +288,7 @@ export function* RingSearch(
     return;
   }
 
-  for (const [r, pos] of IterRing(room, originPosition, radius, includeOrigin)) {
+  for (const [r, pos] of IterRing(room, originPosition, radius, radius)) {
     const weight = Math.max(minWeight, maxWeight - r * falloff);
     yield [pos.x, pos.y, weight];
   }
