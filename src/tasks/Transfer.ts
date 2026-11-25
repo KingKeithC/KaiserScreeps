@@ -140,13 +140,15 @@ export class Transfer extends TargetTask<ResourceContainer> {
     return null;
   }
 
-  /** Deposit one carried resource type into storage. */
-  public static stash(creep: Creep, storage?: StructureStorage): Transfer | null {
-    if (!storage) storage = creep.AssignedRoom.storage;
+  /** Deposit all carried resources into storage. */
+  public static stash(creep: Creep, storage = creep.AssignedRoom.storage): Transfer | null {
     if (!storage || storage.store.getFreeCapacity() === 0) return null;
-    for (const resourceType in creep.store)
-      if (creep.UsedCapacity(resourceType as ResourceConstant) > 0)
-        return new Transfer(storage, [resourceType as ResourceConstant, MAX_TRANSFER_QUANTITY]);
+    const legs: TransferEntry[] = [];
+    for (const resourceType in creep.store) {
+      const stored = creep.UsedCapacity(resourceType as ResourceConstant);
+      if (stored > 0) legs.push([resourceType as ResourceConstant, MAX_TRANSFER_QUANTITY]);
+    }
+    if (legs.length > 0) return new Transfer(storage, ...legs);
     return null;
   }
 
