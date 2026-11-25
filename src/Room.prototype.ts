@@ -1458,7 +1458,7 @@ Room.prototype.BuildRoads = function (this: Room): void {
 };
 
 Room.prototype.SelectRoomTask = function (this: Room): CreepTask | null {
-  if (!(this.ControllerSign && this.controller)) return null;
+  if (!this.controller) return null;
   return SignController.GetSigningTask(this.controller, this.ControllerSign);
 };
 
