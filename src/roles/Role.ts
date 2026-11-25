@@ -273,19 +273,17 @@ export abstract class CreepRoleBase {
     return null;
   }
 
-  SelectStorageStashTask(creep: Creep, storage = creep.AssignedRoom.storage): CreepTask | null {
+  SelectStashNonEnergyTask(creep: Creep, storage = creep.AssignedRoom.storage): CreepTask | null {
     if (!storage) return null;
-    if (creep.IsEmpty) return null;
+    if (!creep.HasNonEnergy || creep.IsEmpty) return null;
     if (storage.store.getFreeCapacity() === 0) return null;
     return Transfer.stash(creep, storage);
   }
 
   SelectHaulerTask(creep: Creep): CreepTask | null {
     // Store any non-energy resources first
-    if (creep.HasNonEnergy) {
-      const store = this.SelectStorageStashTask(creep);
-      if (store) return store;
-    }
+    const store = this.SelectStashNonEnergyTask(creep);
+    if (store) return store;
 
     if (creep.HasEnergy) {
       // Resupply the spawns/extensions
@@ -307,12 +305,12 @@ export abstract class CreepRoleBase {
       );
       for (const lab of labs) return new Transfer(lab);
 
-      // or transfer to a worker
-      const workerNeedingEnergy = Transfer.supply(
-        creep,
-        creep.AssignedRoom.GetAssignedCreepsOfRole('Worker').filter(c => c.FreeCapacity() > 0),
-      );
-      if (workerNeedingEnergy) return workerNeedingEnergy;
+      // // or transfer to a worker
+      // const workerNeedingEnergy = Transfer.supply(
+      //   creep,
+      //   creep.AssignedRoom.GetAssignedCreepsOfRole('Worker').filter(c => c.FreeCapacity() > 0),
+      // );
+      // if (workerNeedingEnergy) return workerNeedingEnergy;
 
       // Leftover energy or resources can be stored
       const storeTask = Transfer.stash(creep);
