@@ -1,3 +1,4 @@
+import { Transfer } from 'tasks';
 import { CreepTask } from 'tasks/types';
 import { MakeBody } from 'utils/Collections';
 import { TryTransferToAdjacent } from 'utils/CreepUtils';
@@ -37,7 +38,10 @@ export class Hauler extends CreepRoleBase implements CreepRole {
   }
 
   TickCreep(creep: Creep): void {
-    if (this.AmbientWorkerTransfers(creep)) return;
+    if (!creep.currentTask || creep.currentTask.action !== Transfer.action || !(creep.currentTask as Transfer).hasTake)
+      // Only do the ambient transfers if we are not currently doing a collect transfer task.
+      if (this.AmbientWorkerTransfers(creep)) return;
+
     if (
       TryTransferToAdjacent(
         creep,
