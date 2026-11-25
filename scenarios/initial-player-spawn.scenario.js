@@ -18,6 +18,7 @@ async function run(opts = {}) {
       { name: HOME, roomFixture: 'rcl1-2source-owned-bare' },
       { name: OTHER, roomFixture: 'rcl0-1source-neutral' },
     ],
+    memory: 'common',
     bots: [{ username: USERNAME, rooms: [HOME] }],
     logLevel: 'all',
   });

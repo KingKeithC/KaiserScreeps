@@ -80,6 +80,7 @@ async function run(opts = {}) {
       },
     ],
     bots: [{ username: USERNAME, rooms: [ROOM] }],
+    memory: 'common',
     memoryOverrides: {
       creeps: {
         [BLOCKED_CREEP]: {

@@ -15,6 +15,7 @@ async function run(opts = {}) {
     rooms: [spec.baseRoom(ROOM)],
     bots: [{ username: USERNAME, rooms: [ROOM] }],
     ticks: 10,
+    memory: 'common',
     memoryOverrides: { bot: { ...botMemory, frameworkSmoke: { ...botMemory.frameworkSmoke, started: true } } },
   });
 

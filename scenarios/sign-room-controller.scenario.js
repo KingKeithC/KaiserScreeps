@@ -45,6 +45,7 @@ async function run(opts = {}) {
       },
     ],
     bots: [{ username: USERNAME, rooms: [OWNED_ROOM] }],
+    memory: 'common',
     memoryOverrides: {
       creeps: { [CREEP_NAME]: { role: 'Scout', room: OWNED_ROOM, neverSeenRoomPathCost: 5 } },
       rooms: {

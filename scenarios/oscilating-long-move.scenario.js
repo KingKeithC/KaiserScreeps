@@ -101,6 +101,7 @@ async function run(opts = {}) {
       },
     ],
     bots: [{ username: USERNAME, rooms: [ROOM] }],
+    memory: 'common',
     memoryOverrides: {
       creeps: {
         [BLOCKER_CREEP]: { role: 'Defender', room: ROOM, spawning: false },

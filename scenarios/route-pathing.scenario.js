@@ -92,6 +92,7 @@ async function run(opts = {}) {
       { username: USERNAME, rooms: [ORIGIN] },
       { username: 'Invader', userId: INVADER_USER_ID },
     ],
+    memory: { [USERNAME]: { fixture: 'common' } },
     memoryOverrides: {
       [USERNAME]: {
         ...botMemory,

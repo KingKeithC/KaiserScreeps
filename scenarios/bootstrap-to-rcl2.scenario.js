@@ -32,6 +32,7 @@ async function run(opts = {}) {
       },
       { name: OTHER, roomFixture: 'rcl0-1source-neutral' },
     ],
+    memory: 'common',
     bots: [{ username: USERNAME, rooms: [HOME] }],
     metrics: { every: 10, rooms: true },
     until: { maxTicks: MAX_TICKS, predicate: ({ report }) => report.finalRcl[HOME] >= TARGET_RCL },

@@ -14,6 +14,7 @@ async function run(opts = {}) {
   const world = await createWorld({
     rooms: [spec.baseRoom(ROOM)],
     bots: [{ username: USERNAME, rooms: [ROOM] }],
+    memory: 'common',
     memoryOverrides: {
       creeps: { [CREEP_NAME]: { role: 'Worker', room: ROOM }, staleCreep: { role: 'Worker', room: ROOM } },
     },

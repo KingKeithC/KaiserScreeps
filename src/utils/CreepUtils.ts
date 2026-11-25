@@ -43,6 +43,15 @@ export function EdgeStoodOn(pos: RoomPosition | RoomPositionString): ExitConstan
   else return null;
 }
 
+export function EdgeStoodNextTo(pos: RoomPosition | RoomPositionString): ExitConstant | null {
+  if (typeof pos === 'string') pos = DeserializeRoomPosition(pos);
+  if (pos.y === 1) return FIND_EXIT_TOP;
+  else if (pos.x === 48) return FIND_EXIT_RIGHT;
+  else if (pos.y === 48) return FIND_EXIT_BOTTOM;
+  else if (pos.x === 1) return FIND_EXIT_LEFT;
+  else return null;
+}
+
 export function FromEdgeIntoRoom(exit: ExitConstant | null): DirectionConstant | null {
   if (!exit) return null;
   if (exit === FIND_EXIT_TOP) return BOTTOM;

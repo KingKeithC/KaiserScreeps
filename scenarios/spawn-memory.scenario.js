@@ -13,6 +13,7 @@ async function run(opts = {}) {
   const world = await createWorld({
     rooms: [spec.baseRoom(ROOM)],
     bots: [{ username: USERNAME, rooms: [ROOM] }],
+    memory: 'common',
     ticks: TICKS,
     ...opts,
   });

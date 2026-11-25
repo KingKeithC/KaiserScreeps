@@ -44,6 +44,7 @@ async function run(opts = {}) {
       { name: CLAIMABLE2, roomFixture: 'rcl0-1source-neutral' },
       { name: CLAIMABLE3, roomFixture: 'rcl0-2source-neutral' },
     ],
+    memory: 'common',
     memoryOverrides: {
       creeps: {
         Worker1: { role: 'Worker', room: ORIGIN, spawning: false },

@@ -33,6 +33,7 @@ async function run(opts = {}) {
       { name: OTHER, roomFixture: 'rcl0-1source-neutral' },
     ],
     bots: [{ username: USERNAME, rooms: [HOME] }],
+    memory: 'common',
     memoryOverrides: {
       [USERNAME]: {
         ...botMemory,
