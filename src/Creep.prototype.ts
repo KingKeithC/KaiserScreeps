@@ -741,16 +741,9 @@ Creep.prototype.EndOfTick = function (this: Creep): void {
   else this.memory.movePath = undefined;
 };
 
-function changeTask(creep: Creep, newTask?: CreepTask | null): CreepTask | null {
-  if (!newTask) {
-    let standingRoomTask: CreepTask | null;
-    let assignedRoomTask: CreepTask | null;
-    let roleTask: CreepTask | null;
-    if ((standingRoomTask = creep.room.SelectRoomTask(creep))) newTask = standingRoomTask;
-    if (!newTask && (assignedRoomTask = creep.AssignedRoom.SelectRoomTask(creep))) newTask = assignedRoomTask;
-    if (!newTask && (roleTask = creep.role.SelectNextTask(creep))) newTask = roleTask;
-    if (newTask === undefined) newTask = null;
-  }
+function changeTask(creep: Creep, newTask = creep.role.SelectNextTask(creep)): CreepTask | null {
+  newTask ??= creep.room.SelectRoomTask(creep);
+  newTask ??= creep.AssignedRoom.SelectRoomTask(creep);
 
   const state = creepState(creep);
   if (newTask !== null && state.completedTasks.includes(newTask.toString())) {

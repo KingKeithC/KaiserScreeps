@@ -1457,8 +1457,12 @@ Room.prototype.BuildRoads = function (this: Room): void {
   }
 };
 
-Room.prototype.SelectRoomTask = function (this: Room): CreepTask | null {
+Room.prototype.SelectRoomTask = function (this: Room, creep: Creep): CreepTask | null {
   if (!this.controller) return null;
+
+  // Dispatch a controller signing task if there isn't already one
+  for (const [_c, t] of this.colony.AssignedTasksWithCreep(SignController, creep))
+    if (t.targetId === this.controller.id) return null;
   return SignController.GetSigningTask(this.controller, this.ControllerSign);
 };
 

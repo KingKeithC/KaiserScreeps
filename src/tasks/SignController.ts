@@ -14,7 +14,8 @@ export class SignController extends TargetTask<StructureController> implements C
   static override minRangeToAct = 1;
 
   static GetSigningTask(controller: StructureController, content?: string): SignController | null {
-    const signNeedsChanging = (controller.sign && !content) || controller.sign !== content;
+    const signNeedsChanging =
+      (content && (!controller.sign || controller.sign.text !== content)) || (!content && controller.sign);
     if (!signNeedsChanging) return null;
     if (!controller.room.IsWorkable) return null;
     return new SignController(controller);
