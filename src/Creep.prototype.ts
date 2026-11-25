@@ -8,7 +8,14 @@ import { CreepTask, DeserializeTask } from 'tasks/types';
 import { DeserializeRoomPosition, Filters, SerializeRoomPosition, Sorts } from 'utils/Collections';
 import { FromEdgeIntoRoom as DirectionIntoRoomFromEdge, EdgeStoodOn, EdgeStoodNextTo } from 'utils/CreepUtils';
 import { Logger } from 'utils/Logger';
-import { MoveMode, MovePath, OK_MOVE_DONE, DeserializeMovePath, SerializeMovePath } from 'utils/Position';
+import {
+  MoveMode,
+  MovePath,
+  OK_MOVE_DONE,
+  DeserializeMovePath,
+  SerializeMovePath,
+  SerializePath,
+} from 'utils/Position';
 
 declare const global: { Colony: Colony };
 
@@ -651,8 +658,8 @@ Creep.prototype.MoveCreep = function (
   // Move is not complete
 
   // Pathfind
-  if (!this.IsPathStillValid(this.MovePath)) {
-    this.MovePath = this.FindPath(targetPos, range);
+  if (!this.IsPathStillValid(this.MovePath) && (this.MovePath = this.FindPath(targetPos, range))) {
+    this.log.debug('MoveCreep: found a new path.', { movePath: SerializeMovePath(this.MovePath) });
   }
 
   // If we don't have a valid move path, return an error
@@ -663,7 +670,11 @@ Creep.prototype.MoveCreep = function (
 
   // Execute the move along the path
   const result = this.moveByPath(this.MovePath.path);
+
+  // If the moveByPath call returned ERR_NOT_FOUND, the path is no longer valid, so clear it.
   if (result === ERR_NOT_FOUND) this.MovePath = null;
+
+  // Return the move result
   return result;
 };
 
@@ -773,41 +784,39 @@ function doTask(creep: Creep, currentTask: CreepTask | null): CreepTask | null {
     return null;
   }
 
-  const outcome = task.handleOutcome(creep, task.act(creep));
+  const taskResult = task.handleOutcome(creep, task.act(creep));
   state.tasksAttempted++;
 
   // Handle error / movement
 
   if (
-    outcome === null ||
-    outcome === undefined ||
-    outcome.result === ERR_NOT_ENOUGH_ENERGY ||
-    outcome.result === ERR_NOT_ENOUGH_RESOURCES
+    taskResult === null ||
+    taskResult === undefined ||
+    taskResult.result === ERR_NOT_ENOUGH_ENERGY ||
+    taskResult.result === ERR_NOT_ENOUGH_RESOURCES
   ) {
     // Noop
-  } else if (task.isCompleteFlag || outcome.result === OK) {
+  } else if (task.isCompleteFlag || taskResult.result === OK) {
     // Update non-idle flag since we acted successfully
     state.actedThisTick = true;
-  } else if (outcome.result === ERR_NOT_IN_RANGE && !state.blockMovement) {
+  } else if (taskResult.result === ERR_NOT_IN_RANGE && !state.blockMovement) {
     // We have to move
-    const moveResult = creep.MoveCreep(outcome.target.pos, { range: outcome.range });
-    if (moveResult === OK_MOVE_DONE) {
-      creep.log.debug('Move completed successfully.', { task, outcome });
+    const moveResult = creep.MoveCreep(taskResult.target.pos, { range: taskResult.range });
+    if (moveResult === ERR_NO_PATH) {
+      creep.log.debug('Cancelled task due to no path.', { task, taskResult });
       task.isCompleteFlag = true;
-    } else if (moveResult === OK) {
-      // Noop
-    } else if (moveResult === ERR_NO_PATH) {
-      creep.log.debug('No path found for move.', { task, outcome });
-      task.isCompleteFlag = true;
-    } else if (moveResult !== ERR_TIRED) {
-      creep.log.debug('Unhandled move result.', { moveResult, task, outcome });
+    } else if (moveResult !== ERR_TIRED && moveResult !== OK && moveResult !== OK_MOVE_DONE) {
+      creep.log.debug('Unhandled move result.', { moveResult, task, taskResult });
     }
-  } else {
-    creep.log.debug('DoTask result was not ok and not a move.', { task, thisPos: creep.pos, outcome });
+  } else if (!state.blockMovement) {
+    creep.log.debug('Task result was not ok and not a move.', { task, taskResult });
     task.isCompleteFlag = true;
   }
 
+  // Record completed task if it is marked as complete
   if (task.isCompleteFlag) state.completedTasks.push(task.toString());
+
+  // Return the task we just attempted
   return task;
 }
 
@@ -856,7 +865,6 @@ Creep.prototype.FindPath = function (this: Creep, goal: RoomPosition, range: num
     allowedRooms: [],
     path: [],
   };
-  this.log.debug('MoveCreep: finding a new path...', { retInit: ret });
 
   // Either the invalid path was not provided, or we successfully made it back to the
   // origin room so we can now attempt to find a new path.
@@ -921,21 +929,21 @@ Creep.prototype.IsPathStillValid = function (this: Creep, movePath: MovePath | n
   // If the path has expired based on its TTL, it's no longer valid.
   if (maxTtl === undefined) maxTtl = defaultPathTtl(movePath.path);
   if (Game.time - movePath.time > maxTtl) {
-    this.log.debug('Path has expired based on TTL', { movePath, maxTtl });
+    this.log.debug('Path has expired based on TTL', { movePath: SerializeMovePath(movePath), maxTtl });
     return false;
   }
 
   // If we are no longer on the path, the path is no longer valid.
   const posOnPath = movePath.path.find(pos => this.pos.isEqualTo(pos));
   if (!posOnPath) {
-    this.log.debug('Creep position is no longer on path', { movePath });
+    this.log.debug('Creep position is no longer on path', { movePath: SerializeMovePath(movePath) });
     return false;
   }
 
   // If there are no remaining positions on the path after the current position, the path is no longer valid.
   const remainingPath = movePath.path.slice(movePath.path.indexOf(posOnPath) + 1);
   if (remainingPath.length === 0) {
-    this.log.debug('No remaining path to follow', { movePath, remainingPath });
+    // this.log.debug('No remaining path to follow', { movePath: SerializeMovePath(movePath) });
     return false;
   }
 
@@ -945,7 +953,8 @@ Creep.prototype.IsPathStillValid = function (this: Creep, movePath: MovePath | n
   );
   if (unpathableRemainingRooms.length > 0) {
     this.log.debug('Remaining path goes through rooms that are no longer pathable', {
-      remainingPath,
+      movePath: SerializeMovePath(movePath),
+      remainingPath: SerializePath(remainingPath),
       unpathableRemainingRooms,
     });
     return false;
