@@ -31,7 +31,7 @@ export class SignController extends TargetTask<StructureController> implements C
   }
 
   protected registerIntent(creep: Creep, target: StructureController): number {
-    if (!target.room.ControllerSign) return ERR_INVALID_ARGS;
+    if (!target.room.ControllerSign) return creep.signController(target, '');
     return creep.signController(target, target.room.ControllerSign);
   }
 
