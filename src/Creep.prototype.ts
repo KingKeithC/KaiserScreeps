@@ -131,7 +131,6 @@ declare global {
     HighwayRoomPathCost: number;
     NeverSeenRoomPathCost: number;
     InvaderRoomPathCost: number;
-    MaxUnpathableStepsToClearPath: number;
     LifetimeIdle: number;
     LifetimeStuck: number;
     BlockMovement: boolean;
@@ -475,15 +474,6 @@ Object.defineProperties(Creep.prototype, {
     },
     set(this: Creep, value: number) {
       this.memory.invaderRoomPathCost = value;
-    },
-  },
-  MaxUnpathableStepsToClearPath: {
-    configurable: true,
-    get(this: Creep): number {
-      return (this.memory.maxUnpathableStepsToClearPath ??= 3);
-    },
-    set(this: Creep, value: number) {
-      this.memory.maxUnpathableStepsToClearPath = value;
     },
   },
   LifetimeIdle: {

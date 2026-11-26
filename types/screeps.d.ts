@@ -27,7 +27,6 @@ declare global {
     neverSeenRoomPathCost?: number;
     invaderRoomPathCost?: number;
     claimedRoomPathCost?: number;
-    maxUnpathableStepsToClearPath?: number;
     _move?: { dest: { x: number; y: number; room: string }; time: number; path: string; room: string };
   }
 
