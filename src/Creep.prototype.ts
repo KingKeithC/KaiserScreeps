@@ -373,6 +373,7 @@ Object.defineProperties(Creep.prototype, {
     set(this: Creep, value: MovePath | null) {
       if (!value) {
         creepState(this).movePath = undefined;
+        this.memory.movePath = undefined;
         return null;
       }
       return (creepState(this).movePath = value);
