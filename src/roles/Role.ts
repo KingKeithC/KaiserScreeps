@@ -266,7 +266,10 @@ export abstract class CreepRoleBase {
     let gather: CreepTask | null = Transfer.supply(creep, { collect: [RESOURCE_ENERGY], minAmount: minSearchAmount });
     gather ??= Transfer.supply(creep, { collect: [RESOURCE_ENERGY] });
     gather ??= Transfer.supply(creep, { collect: RESOURCES_NON_ENERGY });
-    gather ??= Transfer.fromStorage(creep.AssignedRoom, 0);
+
+    // Haulers already check this separately, so don't check it again
+    if (creep.role.roleName !== 'Hauler') gather ??= Transfer.fromStorage(creep.AssignedRoom, 0);
+
     gather ??= this.CollectFromMiner(creep);
     if (creep.getActiveBodyparts(WORK) > 0) gather ??= Mine.anyUnfilled(creep.AssignedRoom);
     if (gather) return gather;
