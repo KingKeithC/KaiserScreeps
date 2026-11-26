@@ -647,7 +647,7 @@ Creep.prototype.MoveCreep = function (
 
   // Pathfind
   if (!this.IsPathStillValid(this.MovePath) && (this.MovePath = this.FindPath(targetPos, range))) {
-    this.log.debug('MoveCreep: found a new path.', { movePath: SerializeMovePath(this.MovePath) });
+    // this.log.debug('MoveCreep: found a new path.', { movePath: SerializeMovePath(this.MovePath) });
   }
 
   // If we don't have a valid move path, return an error
@@ -921,14 +921,20 @@ Creep.prototype.IsPathStillValid = function (this: Creep, movePath: MovePath | n
     return false;
   }
 
-  // If the current move mode differs from the path's move mode, the path is no longer valid.
-  if (movePath.moveMode !== this.MoveMode) {
-    this.log.debug('Path move mode differs from creep move mode', {
-      movePath: SerializeMovePath(movePath),
-      currentMoveMode: this.MoveMode,
-    });
-    return false;
-  }
+  // If the move mode changed from long to avoid, then the path is no longer valid.
+  if (movePath.moveMode !== this.MoveMode)
+    if (movePath.moveMode === 'long') {
+      this.log.debug('Path move mode changed from long to avoid', {
+        movePath: SerializeMovePath(movePath),
+        currentMoveMode: this.MoveMode,
+      });
+      return false;
+    } else {
+      // this.log.debug('Path move mode changed from avoid to long', {
+      //   movePath: SerializeMovePath(movePath),
+      //   currentMoveMode: this.MoveMode,
+      // });
+    }
 
   // If we are no longer on the path, the path is no longer valid.
   const posOnPath = movePath.path.find(pos => this.pos.isEqualTo(pos));
