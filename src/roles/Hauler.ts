@@ -10,7 +10,7 @@ export class Hauler extends CreepRoleBase implements CreepRole {
   override priority = 12;
 
   GetMinQuota() {
-    return 3;
+    return 2;
   }
 
   PossibleBodies = [
