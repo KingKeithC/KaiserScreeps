@@ -133,6 +133,8 @@ export class TradingSystem {
     if (o === undefined) return;
     this.WatchedOrders.delete(o.order.id);
 
+    const lowCostDeal = o.costToTransact < this.LowCostFullfill;
+
     if (
       o.isProfitable &&
       terminal.store.getUsedCapacity(RESOURCE_ENERGY) >= o.fulfillableQty + o.costToTransact &&
@@ -141,7 +143,8 @@ export class TradingSystem {
       const deal = Game.market.deal(o.order.id, o.fulfillableQty, room.name);
       if (deal === OK) {
         Logger.crit('Market deal completed.', { '<room>': room, deal: o, remaining: this.WatchedOrders.size });
-        this.tradeLockout[terminal.id] = Game.time + this.TradeLockoutDuration;
+        // Lock out the terminal if this was not a low-cost deal.
+        if (!lowCostDeal) this.tradeLockout[terminal.id] = Game.time + this.TradeLockoutDuration;
         return;
       } else
         Logger.warn('Market deal failed.', {
