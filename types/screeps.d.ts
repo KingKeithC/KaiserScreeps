@@ -62,6 +62,8 @@ declare global {
     enableStructuredLogs?: boolean;
     allies?: string[];
     rivals?: string[];
+    maxStuckTicks?: number;
+    maxAvoidTicks?: number;
   }
 
   interface RoomMemory {

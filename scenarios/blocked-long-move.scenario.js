@@ -82,6 +82,8 @@ async function run(opts = {}) {
     bots: [{ username: USERNAME, rooms: [ROOM] }],
     memory: 'common',
     memoryOverrides: {
+      maxStuckTicks: 2,
+      maxAvoidTicks: 3,
       creeps: {
         [BLOCKED_CREEP]: {
           role: 'Worker',

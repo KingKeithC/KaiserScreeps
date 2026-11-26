@@ -133,6 +133,12 @@ export class Colony {
   get ClearTasksOnReset(): boolean {
     return (Memory.clearTasksOnReset ??= false);
   }
+  get MaxStuckTicks(): number {
+    return (Memory.maxStuckTicks ??= 5);
+  }
+  get MaxAvoidTicks(): number {
+    return (Memory.maxAvoidTicks ??= 5);
+  }
 
   get IsSimulation(): boolean {
     return 'sim' in Game.rooms;

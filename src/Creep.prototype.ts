@@ -157,9 +157,6 @@ declare global {
   }
 }
 
-const MAX_STUCK_TICKS = 2;
-const MAX_AVOID_TICKS = 4;
-
 Object.defineProperties(Creep.prototype, {
   colony: {
     configurable: true,
@@ -581,7 +578,7 @@ Creep.prototype.StartOfTick = function (this: Creep): void {
     state.movedBetweenTicks = false;
     state.movedBetweenRooms = false;
     state.isStuck = this.memory.intendedToMove === true && this.fatigue === 0;
-    if (this.MoveMode === 'long' && state.isStuck) this.StuckTicks = this.StuckTicks + 1;
+    if (state.isStuck) this.StuckTicks = this.StuckTicks + 1;
   } else {
     state.movedBetweenTicks = true;
     state.movedBetweenRooms = this.LastPos.roomName !== this.pos.roomName;
@@ -592,11 +589,11 @@ Creep.prototype.StartOfTick = function (this: Creep): void {
   }
 
   // Switch move mode
-  if (this.MoveMode === 'long' && this.StuckTicks > MAX_STUCK_TICKS) {
+  if (this.MoveMode === 'long' && this.StuckTicks > this.colony.MaxStuckTicks) {
     this.MoveMode = 'avoidCreeps';
     this.StuckTicks = 0;
     this.SuccessfulAvoidMoves = 0;
-  } else if (this.MoveMode === 'avoidCreeps' && this.SuccessfulAvoidMoves >= MAX_AVOID_TICKS) {
+  } else if (this.MoveMode === 'avoidCreeps' && this.SuccessfulAvoidMoves >= this.colony.MaxAvoidTicks) {
     this.MoveMode = 'long';
     this.StuckTicks = 0;
     this.SuccessfulAvoidMoves = 0;
@@ -921,6 +918,15 @@ Creep.prototype.IsPathStillValid = function (this: Creep, movePath: MovePath | n
   if (maxTtl === undefined) maxTtl = defaultPathTtl(movePath.path);
   if (Game.time - movePath.time > maxTtl) {
     this.log.debug('Path has expired based on TTL', { movePath: SerializeMovePath(movePath), maxTtl });
+    return false;
+  }
+
+  // If the current move mode differs from the path's move mode, the path is no longer valid.
+  if (movePath.moveMode !== this.MoveMode) {
+    this.log.debug('Path move mode differs from creep move mode', {
+      movePath: SerializeMovePath(movePath),
+      currentMoveMode: this.MoveMode,
+    });
     return false;
   }
 
