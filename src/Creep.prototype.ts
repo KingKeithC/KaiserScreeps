@@ -719,10 +719,13 @@ function changeTask(creep: Creep, newTask: CreepTask | null = null): CreepTask |
     // If both old and new tasks are Transfer actions, ignore logging the transition
   } else if (oldTask && newTask) creep.log.info('Task reassigned.', { oldTask, newTask });
 
-  if (newTask)
+  if (newTask) {
     // If the transition ended with a new task, speak its action
     creep.say(newTask.action);
-  else
+
+    // And clear the move path since we have a new task
+    creep.MovePath = null;
+  } else
     // If the transition was to nothing, set no jobs available
     // flag to prevent further task selecting
     state.jobsAvailable = false;

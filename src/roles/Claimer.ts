@@ -35,7 +35,7 @@ export class Claimer extends CreepRoleBase implements CreepRole {
   }
 
   override GetMinQuota(room: Room): number {
-    return this.UnworkedClaims(room).length + room.ClaimedNearby.length;
+    return this.UnworkedClaims(room).length;
   }
 
   get ClaimFlags(): Flag[] {
@@ -50,10 +50,12 @@ export class Claimer extends CreepRoleBase implements CreepRole {
     const unworked = [];
     for (const nearbyClaim of unique(this.colony.AllClaimedNearby)) {
       if (room.ClaimedByOtherRoomsInThisColony.includes(nearbyClaim)) continue;
+      if (claimsByThisRoomBeingWorked.includes(nearbyClaim)) continue;
 
       const claimedRoom = Game.rooms[nearbyClaim];
-      if (claimsByThisRoomBeingWorked.includes(nearbyClaim)) continue;
-      else if (
+      if (claimedRoom && this.colony.MyRooms.has(claimedRoom)) continue;
+
+      if (
         GetValueByName(this.dontSpawnBefore, room, () => Game.time) <= Game.time &&
         this.colony.username !== undefined &&
         claimedRoom &&
@@ -69,7 +71,7 @@ export class Claimer extends CreepRoleBase implements CreepRole {
 
     for (const flag of this.ClaimFlags) {
       if (room.ClaimedByOtherRoomsInThisColony.includes(flag.pos.roomName)) continue;
-      if (claimsByThisRoomBeingWorked.includes(flag.pos.roomName)) continue;
+      // if (claimsByThisRoomBeingWorked.includes(flag.pos.roomName)) continue;
       unworked.push({ roomName: flag.pos.roomName, tryToClaim: flag.name.endsWith('!!!') });
     }
 
