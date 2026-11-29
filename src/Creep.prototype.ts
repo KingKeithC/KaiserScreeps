@@ -152,7 +152,7 @@ declare global {
     DoTasks(maxAttempts?: number): void;
     MoveIntoRoomIfOnEdge(): void;
     FindPath(goal: RoomPosition, range: number): MovePath | null;
-    IsPathStillValid(path: MovePath | null, maxTtl?: number): boolean;
+    IsPathStillValid(path: MovePath | null, targetPos?: RoomPosition, maxTtl?: number): boolean;
     DrawPathInRoom(room: Room): void;
   }
 }
@@ -646,7 +646,7 @@ Creep.prototype.MoveCreep = function (
   // Move is not complete
 
   // Pathfind
-  if (!this.IsPathStillValid(this.MovePath) && (this.MovePath = this.FindPath(targetPos, range))) {
+  if (!this.IsPathStillValid(this.MovePath, targetPos) && (this.MovePath = this.FindPath(targetPos, range))) {
     // this.log.debug('MoveCreep: found a new path.', { movePath: SerializeMovePath(this.MovePath) });
   }
 
@@ -911,7 +911,12 @@ Creep.prototype.FindPath = function (this: Creep, goal: RoomPosition, range: num
 
 const defaultPathTtl = (path: RoomPosition[]): number => path.length * 2;
 
-Creep.prototype.IsPathStillValid = function (this: Creep, movePath: MovePath | null, maxTtl?: number): boolean {
+Creep.prototype.IsPathStillValid = function (
+  this: Creep,
+  movePath: MovePath | null,
+  targetPos?: RoomPosition,
+  maxTtl?: number,
+): boolean {
   if (!movePath) return false;
 
   // If the path has expired based on its TTL, it's no longer valid.
@@ -919,6 +924,23 @@ Creep.prototype.IsPathStillValid = function (this: Creep, movePath: MovePath | n
   if (Game.time - movePath.time > maxTtl) {
     this.log.debug('Path has expired based on TTL', { movePath: SerializeMovePath(movePath), maxTtl });
     return false;
+  }
+
+  // If the targetPos is not reachable via the current path, the path is no longer valid.
+  if (targetPos) {
+    const closestPathStepToTarget = movePath.path.reduce(
+      (closest, step) => {
+        const dist = step.getRangeTo(targetPos);
+        if (closest === null || dist < closest.dist) return { step, dist };
+        return closest;
+      },
+      null as { step: RoomPosition; dist: number } | null,
+    );
+
+    if (!closestPathStepToTarget || closestPathStepToTarget.dist > movePath.range) {
+      // this.log.debug('Path no longer leads to target.', { movePath: SerializeMovePath(movePath), targetPos });
+      return false;
+    }
   }
 
   // If the move mode changed from long to avoid, then the path is no longer valid.
