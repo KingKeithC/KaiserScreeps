@@ -283,66 +283,6 @@ export abstract class CreepRoleBase {
     return Transfer.stash(creep, storage);
   }
 
-  SelectHaulerTask(creep: Creep): CreepTask | null {
-    // Store any non-energy resources first
-    const store = this.SelectStashNonEnergyTask(creep);
-    if (store) return store;
-
-    if (creep.HasEnergy) {
-      // Resupply the spawns/extensions
-      const spawnSupply = Transfer.supply(creep, creep.AssignedRoom.SpawnsOrExtensions);
-      if (spawnSupply) return spawnSupply;
-
-      // Or refill towers needing energy that aren't next to a miner
-      const tower = this.TowerNotNearMinersAndNeedingEnergy(creep);
-      if (tower) return tower;
-
-      // Or refill the terminal with a base amount of energy
-      const terminal = creep.AssignedRoom.terminal;
-      if (terminal && terminal.isActive() && terminal.store.getUsedCapacity(RESOURCE_ENERGY) <= 20_000)
-        return new Transfer(terminal);
-
-      // Or refill lab energy
-      const labs = creep.AssignedRoom.Labs.filter(
-        lab => lab.isActive() && lab.store.getFreeCapacity(RESOURCE_ENERGY) > 0,
-      );
-      for (const lab of labs) return new Transfer(lab);
-
-      // // or transfer to a worker
-      // const workerNeedingEnergy = Transfer.supply(
-      //   creep,
-      //   creep.AssignedRoom.GetAssignedCreepsOfRole('Worker').filter(c => c.FreeCapacity() > 0),
-      // );
-      // if (workerNeedingEnergy) return workerNeedingEnergy;
-
-      // Leftover energy or resources can be stored
-      const storeTask = Transfer.stash(creep);
-      if (storeTask) return storeTask;
-    }
-
-    if (!creep.IsFull) {
-      let gather;
-
-      // Prioritize gathering from storage when spawns need energy
-      if (creep.AssignedRoom.energyAvailable < creep.AssignedRoom.energyCapacityAvailable)
-        gather = Transfer.fromStorage(creep.AssignedRoom, 0);
-
-      // Otherwise, prioritize LinkReceivers
-      if (!gather) {
-        const linkReceiver = creep.AssignedRoom.LinkReceivers.find(
-          link => link.isActive() && link.store.getFreeCapacity(RESOURCE_ENERGY) > 0,
-        );
-        if (linkReceiver) gather = Transfer.collect(creep, linkReceiver);
-      }
-
-      // Or the generic gathering task if nothing else
-      gather ??= this.SelectGatherTask(creep);
-      if (gather) return gather;
-    }
-
-    return null;
-  }
-
   NearestConstruction(creep: Creep): Build | null {
     return Build.nearestPriority(
       creep,
