@@ -28,6 +28,14 @@
       "options": { "cwd": "${workspaceFolder}" }
     },
     {
+      "type": "shell",
+      "label": "test-ff",
+      "command": "yarn",
+      "args": ["test", "--build", "--bail"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "dependsOn": "install"
+    },
+    {
       "type": "npm",
       "label": "test",
       "script": "test",
