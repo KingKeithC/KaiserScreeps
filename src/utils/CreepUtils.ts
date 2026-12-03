@@ -1,29 +1,6 @@
 import { countBy, Dictionary } from 'lodash';
 import { DeserializeRoomPosition, RoomPositionString } from './Position';
 
-/** Closest target by path, ignoring creeps as obstacles so the search doesn't stall on traffic. */
-export function ClosestByPath<T extends _HasRoomPosition>(creep: Creep, targets: T[]): T | null {
-  return creep.pos.findClosestByPath(targets, {
-    costCallback: (roomName: string, matrix: CostMatrix) => creep.colony.RoomCostMatrixMapper(roomName, matrix, false),
-  });
-}
-
-export function PickByLocation<T extends _HasRoomPosition>(
-  creep: Creep,
-  items: T[],
-  rankRemote: (tier: T[]) => T | undefined,
-): T | null {
-  const claims = creep.AssignedRoom.WorkableAreaRoomNames;
-  const tiers: T[][] = [[], [], [], []];
-  for (const item of items) {
-    const roomName = item.pos.roomName;
-    const tier =
-      roomName === creep.room.name ? 0 : roomName === creep.AssignedRoom.name ? 1 : claims.includes(roomName) ? 2 : 3;
-    tiers[tier].push(item);
-  }
-  return ClosestByPath(creep, tiers[0]) ?? rankRemote(tiers[1]) ?? rankRemote(tiers[2]) ?? rankRemote(tiers[3]) ?? null;
-}
-
 export function BodyCost(body: (BodyPartConstant | BodyPartDefinition)[]): number {
   let cost = 0;
   for (const p of body) cost += BODYPART_COST[p instanceof Object ? p.type : p];

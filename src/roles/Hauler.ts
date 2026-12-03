@@ -41,7 +41,7 @@ export class Hauler extends CreepRoleBase implements CreepRole {
 
     if (creep.HasEnergy) {
       // Resupply the spawns/extensions
-      const spawnSupply = Transfer.supply(creep, creep.AssignedRoom.SpawnsOrExtensions);
+      const spawnSupply = Transfer.Find(creep, { supplyCandidates: creep.AssignedRoom.SpawnsOrExtensions });
       if (spawnSupply) return spawnSupply;
 
       // Or refill towers needing energy that aren't next to a miner
@@ -79,7 +79,7 @@ export class Hauler extends CreepRoleBase implements CreepRole {
         const linkReceiver = creep.AssignedRoom.LinkReceivers.find(
           link => link.isActive() && link.store.getFreeCapacity(RESOURCE_ENERGY) > 0,
         );
-        if (linkReceiver) gather = Transfer.collect(creep, linkReceiver);
+        if (linkReceiver) gather = Transfer.Find(creep, { supplyCandidates: [linkReceiver] });
       }
 
       // Or the generic gathering task if nothing else

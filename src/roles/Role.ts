@@ -257,36 +257,15 @@ export abstract class CreepRoleBase implements CreepRole {
     const towers = FilterActive(room, room.Towers).filter(
       st => !(st.pos.findInRange(room.GetAssignedCreepsOfRoleGroup('Miners') ?? [], 1).length > 0),
     );
-    const towerSupply = Transfer.supply(
-      creep,
-      towers.filter(st => st.store.getFreeCapacity(RESOURCE_ENERGY) >= minFreepCapacity),
-    );
+    const towerSupply = Transfer.Find(creep, { supplyCandidates: towers });
     if (towerSupply) return towerSupply;
     return null;
   }
 
   CollectFromMiner(creep: Creep): CreepTask | null {
     const miners = creep.AssignedRoom.GetAssignedCreepsOfRole('Miner').filter(m => m.UsedCapacity() > 0);
-    for (const miner of miners) {
-      const task = Transfer.collect(creep, miner);
-      if (task) return task;
-    }
-    return null;
-  }
-
-  SelectGatherTask(creep: Creep): CreepTask | null {
-    if (creep.IsFull) return null;
-    const minSearchAmount = Math.min(creep.FreeCapacity(), 250);
-    let gather: CreepTask | null = Transfer.supply(creep, { collect: [RESOURCE_ENERGY], minAmount: minSearchAmount });
-    gather ??= Transfer.supply(creep, { collect: [RESOURCE_ENERGY] });
-    gather ??= Transfer.supply(creep, { collect: RESOURCES_NON_ENERGY });
-
-    // Haulers already check this separately, so don't check it again
-    if (creep.role.roleName !== 'Hauler') gather ??= Transfer.fromStorage(creep.AssignedRoom, 0);
-
-    gather ??= this.CollectFromMiner(creep);
-    if (creep.getActiveBodyparts(WORK) > 0) gather ??= Mine.anyUnfilled(creep.AssignedRoom);
-    if (gather) return gather;
+    const task = Transfer.Find(creep, { supplyCandidates: miners });
+    if (task) return task;
     return null;
   }
 
