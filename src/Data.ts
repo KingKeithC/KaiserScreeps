@@ -151,6 +151,8 @@ export const RoomPathCosts = {
   PlainCost: 2,
   SwampCost: 3,
   ExitCost: 5,
+  MaxCostLong: 200,
+  MaxCostAvoid: 25,
   SourceRadius: 3, // The radius around each source to apply a bias
   SourceBiasMax: 5, // Start biasing at Sources with this cost (since sources are unwalkable so only applies for Radius >= 1 )
   SourceBiasMin: 3, // Do not bias lower than this cost around Sources
