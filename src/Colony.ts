@@ -185,8 +185,7 @@ export class Colony {
     if (mem && mem.owner && mem.owner === this.username) return ownedRoomCost;
 
     // Return the cost for a claimed room, if we claim it via memory or claim flags.
-    if (this.AllClaimedNearby.includes(roomName)) return claimedRoomCost;
-    if ((this.Roles.Claimer as Claimer).ClaimFlags.map(f => f.pos.roomName).includes(roomName)) return claimedRoomCost;
+    if (this.AllClaimedNearby.has(roomName)) return claimedRoomCost;
 
     // Check from most ideal to least ideal.
     if (mem && mem.owner && this.IsAlly(mem.owner)) return allyRoomCost;
@@ -423,10 +422,10 @@ export class Colony {
     this.Rooms.forEach(r => r.ClearStructureDependentData());
   }
 
-  get AllClaimedNearby(): string[] {
+  get AllClaimedNearby(): Set<string> {
     const claimedRooms = new Set<string>();
     for (const room of this.MyRooms) for (const claimedRoom of room.ClaimedNearby) claimedRooms.add(claimedRoom);
-    return Array.from(claimedRooms);
+    return claimedRooms;
   }
 
   *AssignedTasks<Task extends CreepTask = CreepTask>(
@@ -446,7 +445,7 @@ export class Colony {
   StakeClaimOnRoom(claimer: Creep): void {
     if (claimer.AssignedRoom.ClaimedNearby.includes(claimer.room.name)) return;
 
-    if (this.AllClaimedNearby.includes(claimer.room.name)) {
+    if (this.AllClaimedNearby.has(claimer.room.name)) {
       this.log.info('Room is already claimed elsewhere.', { '<creep>': claimer, targetRoom: claimer.room.name });
       return;
     }

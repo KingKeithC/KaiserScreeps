@@ -1,9 +1,8 @@
 import { flatten, unique } from 'lodash';
 import type { Colony } from 'Colony';
 import { Colours, RoomPathCosts } from 'Data';
-import type { ClaimCandidateCache } from 'roles/Claimer';
 import type { CreepRole } from 'roles/Role';
-import { Mine, UpgradeController } from 'tasks';
+import { Claim, Mine, UpgradeController } from 'tasks';
 import type { CreepTask, TaskClass } from 'tasks/types';
 import {
   AssignedTasksWithEntity,
@@ -61,8 +60,9 @@ interface RoomTickCache extends TickCacheBase {
   pendingRepairs?: PendingRepairCollection;
   eventsAccumulated: boolean;
   spawnBlocked: boolean;
-  claimCandidates?: ClaimCandidateCache;
+  claimFlags?: Flag[];
   tryToClaim?: boolean;
+  tryToReserve?: boolean;
 }
 
 interface SpawnableRoleDetails {
@@ -82,12 +82,12 @@ declare global {
   interface Room {
     readonly colony: Colony;
     readonly log: Logger<Room>;
+    readonly My: boolean;
     readonly TickCache: RoomTickCache;
     readonly AssignedCreeps: Creep[];
     readonly WorkableClaimedRooms: Room[];
     // This room plus the claimed rooms it works, by name.
     readonly WorkableAreaRoomNames: string[];
-    readonly ClaimedByOtherRoomsInThisColony: string[];
     readonly HostilesByRoom: [string | Room, Creep[]][];
     readonly StructuresCostMatrix: CostMatrix;
     readonly CreepsCostMatrix: CostMatrix;
@@ -105,6 +105,9 @@ declare global {
     readonly LinkSenders: StructureLink[];
     readonly ControllerSign: string | undefined;
     readonly IsWorkable: boolean;
+    readonly TryToReserve: boolean;
+    readonly TryToClaim: boolean;
+    readonly ClaimFlags: Flag[];
     SelectRoomTask(creep: Creep): CreepTask | null;
     GetAssignedCreepsOfRole(...roleNames: string[]): Creep[];
     GetAssignedCreepsOfRoleGroup(roleGroupName: string): Creep[];
@@ -158,6 +161,7 @@ declare global {
     readonly Ramparts: StructureRampart[];
     readonly Roads: StructureRoad[];
     readonly UsableStorage: StructureStorage | null;
+    readonly UnworkedClaims: Room['name'][];
     LastSpawnTick(roleName: string): number;
     SetLastSpawnTick(roleName: string, value: number): void;
     Mines: NonNullable<RoomMemory['mines']>;
@@ -194,6 +198,12 @@ declare global {
 }
 
 Object.defineProperties(Room.prototype, {
+  My: {
+    configurable: true,
+    get(this: Room): boolean {
+      return this.controller?.my ?? false;
+    },
+  },
   TickCache: {
     configurable: true,
     get(this: Room): RoomTickCache {
@@ -205,6 +215,24 @@ Object.defineProperties(Room.prototype, {
         eventsAccumulated: false,
         spawnBlocked: false,
       }));
+    },
+  },
+  ClaimFlags: {
+    configurable: true,
+    get(this: Room): Flag[] {
+      return (this.TickCache.claimFlags ??= this.find(FIND_FLAGS).filter(f => f.name.startsWith('Claim')));
+    },
+  },
+  TryToReserve: {
+    configurable: true,
+    get(this: Room): boolean {
+      return (this.TickCache.tryToReserve ??= false);
+    },
+  },
+  TryToClaim: {
+    configurable: true,
+    get(this: Room): boolean {
+      return (this.TickCache.tryToClaim ??= false);
     },
   },
   ClaimedNearby: {
@@ -608,8 +636,8 @@ Object.defineProperties(Room.prototype, {
     get(this: Room): Room[] {
       const workable = this.TickCache.workableClaimedRooms;
       if (workable.length > 0) return workable;
-      const username = this.colony.username;
 
+      const username = this.colony.username;
       for (const name of this.ClaimedNearby) {
         const roomMemory = Memory.rooms[name];
 
@@ -672,14 +700,6 @@ Object.defineProperties(Room.prototype, {
     configurable: true,
     get(this: Room): boolean {
       return this.Owner === this.colony.username || this.Owner === undefined;
-    },
-  },
-  ClaimedByOtherRoomsInThisColony: {
-    configurable: true,
-    get(this: Room): string[] {
-      const ret = new Set(this.colony.AllClaimedNearby);
-      for (const claimed of this.ClaimedNearby) ret.delete(claimed);
-      return Array.from(ret.values());
     },
   },
   HostilesByRoom: {
@@ -754,6 +774,17 @@ Object.defineProperties(Room.prototype, {
         state.workableClaimedSources = unique(flatten(mineSources));
       }
       return state.workableClaimedSources;
+    },
+  },
+  UnworkedClaims: {
+    configurable: true,
+    get(this: Room): Room['name'][] {
+      const unworked = new Set<string>();
+      this.ClaimFlags.forEach(f => unworked.add(f.pos.roomName));
+      this.ClaimedNearby.forEach(rn => unworked.add(rn));
+      for (const [_c, claimTask] of this.colony.AssignedTasksWithCreep(Claim))
+        unworked.delete(claimTask.targetRoomPosition.roomName);
+      return Array.from(unworked);
     },
   },
   SpawnsOrExtensions: {
@@ -1470,12 +1501,9 @@ Room.prototype.SelectRoomTask = function (this: Room, creep: Creep): CreepTask |
 };
 
 Room.prototype.StartOfTick = function (this: Room): void {
-  this.TickCache.tryToClaim = this.find(FIND_FLAGS).some(f => f.name.startsWith('Claim') && f.name.endsWith('!!!'));
-};
-
-Room.prototype.EndOfTick = function (this: Room): void {
-  // Delete stale cost matrices
-  if (this.CostMatrixIsStale) this.ClearStructureDependentData();
+  if (this.My || !this.controller) return;
+  this.TickCache.tryToReserve = this.ClaimFlags.length > 0;
+  this.TickCache.tryToClaim = this.ClaimFlags.some(f => f.name.endsWith('!!!'));
 };
 
 Room.prototype.Main = function (this: Room): void {
@@ -1494,6 +1522,11 @@ Room.prototype.Main = function (this: Room): void {
       RefreshRoomSnapshot(this.colony.ScoutInterval, this);
   }
   this.DrawVisuals();
+};
+
+Room.prototype.EndOfTick = function (this: Room): void {
+  // Delete stale cost matrices
+  if (this.CostMatrixIsStale) this.ClearStructureDependentData();
 };
 
 export {};
