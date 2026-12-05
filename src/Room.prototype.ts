@@ -17,11 +17,6 @@ import {
 import { BodyCost } from 'utils/CreepUtils';
 import { Logger } from 'utils/Logger';
 import {
-  CreatePendingRepairs,
-  FindHighestPriorityRepairGroup,
-  PendingRepairs as PendingRepairCollection,
-} from 'utils/RepairUtils';
-import {
   FilterActive,
   FormatHostileInfos,
   GetHostileInfo,
@@ -35,6 +30,7 @@ import {
 import { RingWeight } from 'utils/Position';
 import { SignController } from 'tasks/SignController';
 import { GetOrCreateCache, TickCacheBase } from 'utils/TickCache';
+import { GetHighestRepairPriority } from 'utils/RepairUtils';
 
 declare const global: { Colony: Colony };
 
@@ -45,6 +41,7 @@ interface RoomTickCache extends TickCacheBase {
   hostiles?: Creep[];
   myConstructionSites?: ConstructionSite[];
   damagedStructures?: AnyStructure[];
+  repairPriority?: AnyStructure[] | null;
   towers?: StructureTower[];
   labs?: StructureLab[];
   assignedCreeps?: Creep[];
@@ -66,7 +63,6 @@ interface RoomTickCache extends TickCacheBase {
   linkReceivers?: StructureLink[];
   linkSenders?: StructureLink[];
   usableStorage?: StructureStorage | null;
-  pendingRepairs?: PendingRepairCollection;
   eventsAccumulated: boolean;
   spawnBlocked: boolean;
   claimFlags?: Flag[];
@@ -110,10 +106,6 @@ declare global {
     readonly Tombstones: Tombstone[];
     readonly MyCreeps: Creep[];
     readonly ConstructionSites: ConstructionSite[];
-    readonly ClaimedContainers: StructureContainer[];
-    readonly ClaimedRepairs: AnyStructure[];
-    readonly PendingRepairs: PendingRepairCollection;
-    readonly PendingRepairGroup: ReturnType<typeof FindHighestPriorityRepairGroup>;
     readonly LinkReceivers: StructureLink[];
     readonly LinkSenders: StructureLink[];
     readonly ControllerSign: string | undefined;
@@ -141,7 +133,6 @@ declare global {
     /** Unoccupied positions next to Sources/Extractors. Positions may already have miners allocated to them. */
     UnfilledMiningPositions(): MiningPosition[];
     MapWithRoomsInClaimedArea<T>(mapper: (r: Room | string) => T, includeMainRoom?: boolean): [Room | string, T][];
-    FlatMapOverRoomsInClaimedArea<E>(mapper: (r: Room | string) => E[], includeMainRoom?: boolean): E[];
     CleanupDeadCreeps(): void;
     AcumulateEvents(): void;
     StartOfTick(): void;
@@ -167,6 +158,7 @@ declare global {
     readonly Hostiles: Creep[];
     readonly MyConstructionSites: ConstructionSite[];
     readonly DamagedStructures: AnyStructure[];
+    readonly RepairPriority: AnyStructure[] | null;
     readonly Towers: StructureTower[];
     readonly Labs: StructureLab[];
     readonly HostileStructuresByOwner: Record<Owner['username'], AnyOwnedStructure[]>;
@@ -279,6 +271,12 @@ Object.defineProperties(Room.prototype, {
     configurable: true,
     get(this: Room): AnyStructure[] {
       return (this.TickCache.damagedStructures ??= this.find(FIND_STRUCTURES, { filter: Filters.Damaged }));
+    },
+  },
+  RepairPriority: {
+    configurable: true,
+    get(this: Room): AnyStructure[] | null {
+      return (this.TickCache.repairPriority ??= GetHighestRepairPriority(this, this.DamagedStructures));
     },
   },
   Towers: {
@@ -853,30 +851,6 @@ Object.defineProperties(Room.prototype, {
       return ret;
     },
   },
-  ClaimedContainers: {
-    configurable: true,
-    get(this: Room): StructureContainer[] {
-      return this.FlatMapOverRoomsInClaimedArea(r => (typeof r === 'string' ? [] : r.Containers));
-    },
-  },
-  ClaimedRepairs: {
-    configurable: true,
-    get(this: Room): AnyStructure[] {
-      return this.FlatMapOverRoomsInClaimedArea(r => (r instanceof Room ? CreatePendingRepairs(r).candidates : []));
-    },
-  },
-  PendingRepairs: {
-    configurable: true,
-    get(this: Room): PendingRepairCollection {
-      return (this.TickCache.pendingRepairs ??= CreatePendingRepairs(this));
-    },
-  },
-  PendingRepairGroup: {
-    configurable: true,
-    get(this: Room) {
-      return FindHighestPriorityRepairGroup(this, this.PendingRepairs);
-    },
-  },
   LinkReceivers: {
     configurable: true,
     get(this: Room): StructureLink[] {
@@ -1093,14 +1067,6 @@ Room.prototype.MapWithRoomsInClaimedArea = function <T>(
   }
 
   return ret;
-};
-
-Room.prototype.FlatMapOverRoomsInClaimedArea = function <E>(
-  this: Room,
-  mapper: (r: Room | string) => E[],
-  includeMainRoom = true,
-): E[] {
-  return flatten(this.MapWithRoomsInClaimedArea(mapper, includeMainRoom).map(r => r[1]));
 };
 
 Room.prototype.CleanupDeadCreeps = function (this: Room): void {
@@ -1447,7 +1413,7 @@ Room.prototype.RoomStateReport = function (this: Room): string {
 };
 
 Room.prototype.DrawRepairOverlay = function (this: Room): void {
-  for (const d of this.ClaimedRepairs)
+  for (const d of this.DamagedStructures)
     this.visual.rect(d.pos.x - 0.5, d.pos.y - 0.5, 1, 1, {
       fill: LerpColour('#ff0000', '#00ff00', d.hits / d.hitsMax),
     });
@@ -1520,11 +1486,11 @@ Room.prototype.TickTower = function (
     return;
   }
 
-  // If we have enough energy, repair the most damaged structure in the room
+  // Damaged structures repair
   if (supplyRatio >= this.TowerCriticalSupplyRatio) {
-    const repairGroup = FindHighestPriorityRepairGroup(this, this.PendingRepairs);
+    const repairGroup = this.RepairPriority;
     if (repairGroup) {
-      const target = repairGroup.repairs.sort(Sorts.StructureHitsRatioAsc)[0];
+      const target = repairGroup.sort(Sorts.StructureHitsRatioAsc)[0];
       if (target) tower.repair(target);
     }
   }

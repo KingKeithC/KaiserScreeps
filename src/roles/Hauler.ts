@@ -72,7 +72,7 @@ export class Hauler extends CreepRoleBase implements CreepRole {
 
       // Prioritize gathering from storage when spawns need energy
       if (creep.AssignedRoom.energyAvailable < creep.AssignedRoom.energyCapacityAvailable)
-        gather = Transfer.fromStorage(creep.AssignedRoom, 0);
+        gather = Transfer.FromStorage(creep.AssignedRoom, 0);
 
       // Otherwise, prioritize LinkReceivers
       if (!gather) {
@@ -82,8 +82,8 @@ export class Hauler extends CreepRoleBase implements CreepRole {
         if (linkReceiver) gather = Transfer.Find(creep, { supplyCandidates: [linkReceiver] });
       }
 
-      // Or the generic gathering task if nothing else
-      gather ??= this.SelectGatherTask(creep);
+      // Or look for any available containers to gather from
+      gather ??= Transfer.Find(creep, { supplyCandidates: creep.AssignedRoom.Containers });
       if (gather) return gather;
     }
 

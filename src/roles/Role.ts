@@ -1,13 +1,12 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { Colony } from 'Colony';
-import { GetRandomName, RESOURCES_NON_ENERGY } from 'Data';
-import { Build, Mine, Repair, Retire, TargetTask } from 'tasks';
+import { GetRandomName } from 'Data';
+import { Build, Repair, Retire } from 'tasks';
 import { Transfer } from 'tasks/Transfer';
 import { CreepTask } from 'tasks/types';
-import { Filters, MakeBody, Sorts } from 'utils/Collections';
+import { Filters, Sorts } from 'utils/Collections';
 import { TryCollectFromAdjacent, TryTransferToAdjacent } from 'utils/CreepUtils';
 import { Logger } from 'utils/Logger';
-import { CreatePendingRepairs, RepairPrioritySelection } from 'utils/RepairUtils';
 import { FilterActive, FirstBodyByEnergyCapacity } from 'utils/RoomUtils';
 
 export interface CreepRole {
@@ -284,27 +283,11 @@ export abstract class CreepRoleBase implements CreepRole {
   }
 
   NearestRepair(creep: Creep): Repair | null {
-    const groups: RepairPrioritySelection[] = [];
-    const pendingRooms = creep.colony.FlatMapOverWorkableRooms(room => {
-      if (room.controller?.my && room.Towers.length > 0) return [];
-      return [{ room, pending: CreatePendingRepairs(room) }];
-    });
-    for (const { room, pending } of pendingRooms) {
-      pending.priorities.forEach((priority, index) => {
-        const candidates = pending.candidates.filter(structure =>
-          priority.allowedStructures.includes(structure.structureType),
-        );
-        const selection = priority.callback(room, candidates);
-        groups[index] ??= { repairs: [], maxWorkers: selection.maxWorkers };
-        groups[index].repairs.push(...selection.repairs);
-      });
-    }
-    const inProgress = [...creep.colony.AssignedTasks(Repair, creep)];
-    for (const group of groups) {
-      const repair = Repair.nearestInGroup(creep, group, inProgress);
-      if (repair) return repair;
-    }
-    return null;
+    const currentRepairs = [...creep.colony.AssignedTasks(Repair, creep)];
+    const damagedStructures = creep.colony.FlatMapOverWorkableRooms(room => room.DamagedStructures);
+    const canRepair = damagedStructures.filter(structure => !currentRepairs.some(task => task.target === structure));
+    const nearest = creep.FindNearest(canRepair, 3);
+    return nearest ? new Repair(nearest) : null;
   }
 
   GetCreepsInRoleAbleToWork(room?: Room, excluding?: Creep): Creep[] {

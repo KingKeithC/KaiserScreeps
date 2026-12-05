@@ -1,7 +1,4 @@
 import { RegisterTask } from 'tasks/types';
-import { Sorts } from 'utils/Collections';
-import { PickByLocation } from 'utils/CreepUtils';
-import type { RepairPrioritySelection } from 'utils/RepairUtils';
 import { TargetTask } from './TargetTask';
 
 export class Repair extends TargetTask<AnyStructure> {
@@ -9,24 +6,6 @@ export class Repair extends TargetTask<AnyStructure> {
 
   static {
     RegisterTask(this);
-  }
-
-  /**
-   * The closest structure in `group` that has fewer than `maxWorkers` repairers already assigned.
-   */
-  public static nearestInGroup(
-    creep: Creep,
-    group: RepairPrioritySelection,
-    inProgress: Repair[] = [...creep.AssignedRoom.AssignedTasks(Repair, creep)],
-  ): Repair | null {
-    const repairersByTarget = new Map<string, number>();
-    for (const task of inProgress) {
-      repairersByTarget.set(task.targetId, (repairersByTarget.get(task.targetId) ?? 0) + 1);
-    }
-
-    const available = group.repairs.filter(s => (repairersByTarget.get(s.id) ?? 0) < group.maxWorkers);
-    const target = PickByLocation(creep, available, tier => [...tier].sort(Sorts.StructureHitsRatioAsc).shift());
-    return target ? new Repair(target) : null;
   }
 
   protected static override readonly requiredBodyPart = WORK;
