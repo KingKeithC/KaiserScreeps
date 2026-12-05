@@ -573,22 +573,29 @@ Creep.prototype.StartOfTick = function (this: Creep): void {
     if (this.role) this.role.OnSpawn(this);
   } else if (this.ticksToLive === 1) this.OnLastTickOfLife();
 
-  // Update state based on last tick's expectations.
+  // Check if we moved
   if (this.LastPos.isEqualTo(this.pos)) {
+    // Didn't move
     state.movedBetweenTicks = false;
     state.movedBetweenRooms = false;
     state.isStuck = this.memory.intendedToMove === true && this.fatigue === 0;
-    if (state.isStuck) this.StuckTicks = this.StuckTicks + 1;
   } else {
+    // Moved
     state.movedBetweenTicks = true;
     state.movedBetweenRooms = this.LastPos.roomName !== this.pos.roomName;
     state.isStuck = false;
     if (state.movedBetweenRooms) this.LastRoom = this.LastPos.roomName;
-    if (this.MoveMode === 'avoidCreeps') this.SuccessfulAvoidMoves = this.SuccessfulAvoidMoves + 1;
-    else this.StuckTicks = this.StuckTicks > 0 ? this.StuckTicks - 1 : 0;
   }
 
-  // Switch move mode
+  // Increment/Decrement movement counters
+  if (this.MoveMode === 'avoidCreeps') {
+    if (state.movedBetweenTicks) this.SuccessfulAvoidMoves = this.SuccessfulAvoidMoves + 1;
+  } else {
+    if (state.isStuck) this.StuckTicks = this.StuckTicks + 1;
+    else this.StuckTicks = Math.max(0, this.StuckTicks - 1);
+  }
+
+  // Switch move mode / reset move counters
   if (this.MoveMode === 'long' && this.StuckTicks > this.colony.MaxStuckTicks) {
     this.MoveMode = 'avoidCreeps';
     this.StuckTicks = 0;
@@ -600,6 +607,7 @@ Creep.prototype.StartOfTick = function (this: Creep): void {
   }
 
   // Reset move intention for this tick
+  // These should be set by creep.EndOfTick
   state.movementAttempted = false;
   this.memory.intendedToMove = false;
 };
@@ -879,14 +887,14 @@ Creep.prototype.FindPath = function (this: Creep, goal: RoomPosition, range: num
   ret.allowedRooms = [ret.origin.roomName].concat(route.map(({ room }) => room));
   if (ret.allowedRooms.concat(ret.goal.roomName).some(roomName => !isRoomPathable(this, roomName))) return null;
 
-  ret.path = PathFinder.search(
+  const search = PathFinder.search(
     ret.origin,
     { pos: ret.goal, range: ret.range },
     {
       maxRooms: ret.allowedRooms.length,
       plainCost: this.MoveMode === 'long' ? RoomPathCosts.SwampCost : RoomPathCosts.PlainCost,
       swampCost: RoomPathCosts.SwampCost,
-      maxCost: this.MoveMode === 'long' ? RoomPathCosts.MaxCostLong : RoomPathCosts.MaxCostAvoid,
+      maxCost: this.MoveMode === 'long' ? RoomPathCosts.MaxPathCostLong : RoomPathCosts.MaxPathCostAvoid,
 
       roomCallback: name => {
         if (!ret.allowedRooms.includes(name)) return false;
@@ -903,7 +911,9 @@ Creep.prototype.FindPath = function (this: Creep, goal: RoomPosition, range: num
         return this.MoveMode === 'long' ? visibleRoom.StructuresCostMatrix : visibleRoom.CreepsCostMatrix;
       },
     },
-  ).path;
+  );
+
+  ret.path = search.path;
   if (ret.path.length === 0) return null;
 
   // At this point path contains the positions we need to moveTo,
@@ -931,21 +941,21 @@ Creep.prototype.IsPathStillValid = function (
   }
 
   // If the targetPos is not reachable via the current path, the path is no longer valid.
-  if (targetPos) {
-    const closestPathStepToTarget = movePath.path.reduce(
-      (closest, step) => {
-        const dist = step.getRangeTo(targetPos);
-        if (closest === null || dist < closest.dist) return { step, dist };
-        return closest;
-      },
-      null as { step: RoomPosition; dist: number } | null,
-    );
+  // if (targetPos) {
+  //   const closestPathStepToTarget = movePath.path.reduce(
+  //     (closest, step) => {
+  //       const dist = step.getRangeTo(targetPos);
+  //       if (closest === null || dist < closest.dist) return { step, dist };
+  //       return closest;
+  //     },
+  //     null as { step: RoomPosition; dist: number } | null,
+  //   );
 
-    if (!closestPathStepToTarget || closestPathStepToTarget.dist > movePath.range) {
-      // this.log.debug('Path no longer leads to target.', { movePath: SerializeMovePath(movePath), targetPos });
-      return false;
-    }
-  }
+  //   if (!closestPathStepToTarget || closestPathStepToTarget.dist > movePath.range) {
+  //     // this.log.debug('Path no longer leads to target.', { movePath: SerializeMovePath(movePath), targetPos });
+  //     return false;
+  //   }
+  // }
 
   // If the move mode changed from long to avoid, then the path is no longer valid.
   if (movePath.moveMode !== this.MoveMode)

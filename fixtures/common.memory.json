@@ -1,1 +1,1 @@
-{ "enableStructuredLogs": false }
+{ "enableStructuredLogs": false, "maxStuckTicks": 2 }
