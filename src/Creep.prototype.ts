@@ -876,7 +876,7 @@ Creep.prototype.FindPath = function (this: Creep, goal: RoomPosition, range: num
     { pos: ret.goal, range: ret.range },
     {
       maxRooms: ret.allowedRooms.length,
-      plainCost: this.MoveMode === 'long' ? RoomPathCosts.SwampCost : RoomPathCosts.PlainCost,
+      plainCost: RoomPathCosts.PlainCost,
       swampCost: RoomPathCosts.SwampCost,
       maxCost: this.MoveMode === 'long' ? RoomPathCosts.MaxPathCostLong : RoomPathCosts.MaxPathCostAvoid,
 
