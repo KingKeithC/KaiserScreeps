@@ -16,7 +16,7 @@ const CLAIMABLE2_FLAG = 'Claim2';
 const CLAIMABLE3 = 'W1N2';
 const CLAIMABLE3_FLAG = 'Claim3';
 
-const MAX_TICKS = 650;
+const MAX_TICKS = 385;
 const CLAIMABLE_ROOMS = [CLAIMABLE1, CLAIMABLE2, CLAIMABLE3];
 const CLAIMABLE_FLAGS = [CLAIMABLE1_FLAG, CLAIMABLE2_FLAG, CLAIMABLE3_FLAG];
 
@@ -47,6 +47,7 @@ async function run(opts = {}) {
     ],
     memory: 'common',
     memoryOverrides: {
+      rooms: { [ORIGIN]: { roleLimits: { Miner: 2, Claimer: 3 } } },
       creeps: {
         Worker1: { role: 'Worker', room: ORIGIN, spawning: false },
         Worker2: { role: 'Worker', room: ORIGIN, spawning: false },
