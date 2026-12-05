@@ -24,7 +24,7 @@ export interface NamedEntity {
 }
 
 export interface CurrentTaskHolder<Task> {
-  readonly currentTask: Task | null;
+  readonly CurrentTask: Task | null;
 }
 
 export interface ActionNamedTask {
@@ -55,7 +55,7 @@ export function* AssignedTasksWithEntity<
 ): IterableIterator<[Entity, SelectedTask]> {
   for (const entity of entities) {
     if (entity === excluding) continue;
-    const task = entity.currentTask;
+    const task = entity.CurrentTask;
     if (task !== null && (taskClass === undefined || task.action === taskClass.action))
       yield [entity, task as SelectedTask];
   }
