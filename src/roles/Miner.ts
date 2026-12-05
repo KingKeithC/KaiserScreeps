@@ -65,8 +65,8 @@ export class Miner extends CreepRoleBase implements CreepRole {
 
     if (TryTransferToAdjacent(creep, creep.NearbyContainers) === OK) return;
 
-    if (!(creep.currentTask instanceof Mine && creep.currentTask.target instanceof Source)) return;
-    if (creep.currentTask.target.energy > 0) return;
+    if (!(creep.CurrentTask instanceof Mine && creep.CurrentTask.target instanceof Source)) return;
+    if (creep.CurrentTask.target.energy > 0) return;
 
     // Source is out of energy, so can't mine, repair whatever is around us
     for (const repair of creep.pos

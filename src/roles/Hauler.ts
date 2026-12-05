@@ -95,7 +95,7 @@ export class Hauler extends CreepRoleBase implements CreepRole {
 
   TickCreep(creep: Creep): void {
     const isCollecting =
-      creep.currentTask && creep.currentTask.action === Transfer.action && (creep.currentTask as Transfer).hasTake;
+      creep.CurrentTask && creep.CurrentTask.action === Transfer.action && (creep.CurrentTask as Transfer).hasTake;
 
     // Only do the ambient transfers if
     // - we are not currently doing a collect transfer task,

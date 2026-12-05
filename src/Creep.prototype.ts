@@ -82,7 +82,7 @@ declare global {
     readonly log: Logger<Creep>;
     readonly TickCache: CreepTickCache;
     readonly role: CreepRole;
-    currentTask: CreepTask | null;
+    CurrentTask: CreepTask | null;
     readonly NearbyContainers: StructureContainer[];
     readonly NearbyDroppedResources: Resource[];
     readonly NearbyTombstones: Tombstone[];
@@ -179,18 +179,17 @@ Object.defineProperties(Creep.prototype, {
       return this.colony.GetRole(this.memory.role);
     },
   },
-  currentTask: {
+  CurrentTask: {
     configurable: true,
     get(this: Creep): CreepTask | null {
-      const state = this.TickCache;
-      if (state.currentTask) return state.currentTask;
+      if (this.TickCache.currentTask) return this.TickCache.currentTask;
       try {
-        return (state.currentTask = DeserializeTask(this.memory.currentTask));
+        return (this.TickCache.currentTask = DeserializeTask(this.memory.currentTask));
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         this.log.crit('Failed to deserialize task; clearing it.', { errorMessage: message });
-        delete this.memory.currentTask;
-        return (state.currentTask = null);
+        this.memory.currentTask = undefined;
+        return (this.TickCache.currentTask = null);
       }
     },
     set(this: Creep, value: CreepTask | null) {
@@ -519,10 +518,10 @@ Object.defineProperties(Creep.prototype, {
 });
 
 Creep.prototype.finishCurrentTask = function (this: Creep): void {
-  const task = this.currentTask;
+  const task = this.CurrentTask;
   if (!task) return;
   task.isCompleteFlag = true;
-  this.currentTask = task;
+  this.CurrentTask = task;
 };
 
 Creep.prototype.UsedCapacity = function (this: Creep, resourceType?: ResourceConstant): number {
@@ -541,14 +540,14 @@ Creep.prototype.FreeCapacity = function (this: Creep, resourceType?: ResourceCon
 
 Creep.prototype.IsAMiningMiner = function (this: Creep): boolean {
   if (!Mine.isMiner(this)) return false;
-  if (this.currentTask?.action !== Mine.action) return false;
+  if (this.CurrentTask?.action !== Mine.action) return false;
   return true;
 };
 
 Creep.prototype.IsInAssignedMiningPosition = function (this: Creep): boolean {
   if (!this.IsAMiningMiner()) return false;
 
-  const miningTask = this.currentTask as Mine;
+  const miningTask = this.CurrentTask as Mine;
   return miningTask.movementRange === 0 && SerializeRoomPosition(this.pos) === miningTask.miningPosition.pos;
 };
 
@@ -718,8 +717,8 @@ function changeTask(creep: Creep, newTask: CreepTask | null = null): CreepTask |
     return null;
   }
 
-  const oldTask = creep.currentTask;
-  creep.currentTask = newTask;
+  const oldTask = creep.CurrentTask;
+  creep.CurrentTask = newTask;
 
   // Log the transition as long as it's not None -> None.
   if (!newTask && oldTask) creep.log.info('Task unassigned.', { oldTask });
@@ -825,8 +824,8 @@ function doTask(creep: Creep, currentTask: CreepTask | null): CreepTask | null {
 Creep.prototype.DoTasks = function (this: Creep, maxAttempts = 5): void {
   for (let i = 0; i < maxAttempts; i++) {
     if (!canStillAct(this, maxAttempts)) return;
-    const task = doTask(this, this.currentTask);
-    this.currentTask = task;
+    const task = doTask(this, this.CurrentTask);
+    this.CurrentTask = task;
     // Only a finished task chains into another; an unfinished one has already used this tick's intent.
     if (task !== null && !task.isCompleteFlag) return;
   }

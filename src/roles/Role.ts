@@ -295,7 +295,7 @@ export abstract class CreepRoleBase implements CreepRole {
 
   GetCreepsInRoleAbleToWork(room?: Room, excluding?: Creep): Creep[] {
     let creeps = this.GetGlobalCreepsInRole();
-    creeps = creeps.filter(c => c !== excluding && !c.spawning && !(c.currentTask instanceof Retire));
+    creeps = creeps.filter(c => c !== excluding && !c.spawning && !(c.CurrentTask instanceof Retire));
     if (room) creeps = creeps.filter(c => c.AssignedRoom === room);
     return creeps;
   }

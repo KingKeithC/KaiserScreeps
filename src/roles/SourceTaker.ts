@@ -213,10 +213,9 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
 
     if (
       this.Rallying &&
-      creep.currentTask &&
-      creep.currentTask instanceof Move &&
-      creep.currentTask
-        .toRoomPosition()
+      creep.CurrentTask &&
+      creep.CurrentTask instanceof Move &&
+      creep.CurrentTask.toRoomPosition()
         .lookFor(LOOK_CREEPS)
         .find(c => c.id !== creep.id) !== undefined
     )

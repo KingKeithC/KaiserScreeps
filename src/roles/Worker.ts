@@ -59,6 +59,13 @@ export class Worker extends CreepRoleBase implements CreepRole {
     if (!creep.IsFull) {
       let gather: CreepTask | null = Transfer.FromStorage(creep);
       gather ??= this.CollectFromMiner(creep);
+      gather ??= Transfer.Find(creep, {
+        collectCandidates: creep.colony.FlatMapOverWorkableRooms(r => [
+          ...r.Containers,
+          ...r.DroppedResources,
+          ...r.Tombstones,
+        ]),
+      });
       if (creep.getActiveBodyparts(WORK) > 0) gather ??= Mine.anyUnfilled(creep.AssignedRoom);
       if (gather) return gather;
     }

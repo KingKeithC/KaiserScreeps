@@ -205,11 +205,10 @@ export class Transfer extends TargetTask<ResourceContainer> {
     const source = collector.FindNearest(viable);
     if (!source) return null;
 
+    // Computed before reserving, which would otherwise count against this collection.
+    const entries = takeableFrom(source).map((resourceType): TransferEntry => [resourceType, -MAX_TRANSFER_QUANTITY]);
     logistics.Reserve(source.pos.roomName, source.id, collector.FreeCapacity());
-    return new Transfer(
-      source,
-      ...takeableFrom(source).map((resourceType): TransferEntry => [resourceType, -MAX_TRANSFER_QUANTITY]),
-    );
+    return new Transfer(source, ...entries);
   }
 
   /**
