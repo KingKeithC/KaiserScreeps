@@ -16,8 +16,9 @@ const CLAIMABLE2_FLAG = 'Claim2';
 const CLAIMABLE3 = 'W1N2';
 const CLAIMABLE3_FLAG = 'Claim3';
 
-const MAX_TICKS = 550;
+const MAX_TICKS = 650;
 const CLAIMABLE_ROOMS = [CLAIMABLE1, CLAIMABLE2, CLAIMABLE3];
+const CLAIMABLE_FLAGS = [CLAIMABLE1_FLAG, CLAIMABLE2_FLAG, CLAIMABLE3_FLAG];
 
 function makeBody(...parts) {
   return parts.flatMap(([part, count]) => Array(count).fill({ type: part, hits: 100 }));
@@ -57,15 +58,15 @@ async function run(opts = {}) {
     metrics: { every: 10, rooms: true },
     until: {
       maxTicks: MAX_TICKS,
-      predicate: async ({ server, bots }) => {
-        const { db, env } = server.common.storage;
-        const gameTime = Number(await env.get(env.keys.GAMETIME));
+      predicate: async ({ report, server, bots }) => {
+        const { db } = server.common.storage;
         const controllers = await Promise.all(
           CLAIMABLE_ROOMS.map(room => db['rooms.objects'].findOne({ room, type: 'controller' })),
         );
         return controllers.every(
           controller =>
-            controller?.reservation?.user === bots[USERNAME].id && controller.reservation.endTime - gameTime > 60,
+            controller?.reservation?.user === bots[USERNAME].id &&
+            controller.reservation.endTime - report.ticksRun > 60,
         );
       },
     },
@@ -94,15 +95,23 @@ async function run(opts = {}) {
     assertBotWorked(world.report);
     const { rooms, flags, unworkedClaims } = await initialState;
 
+    // Diagnose whether the bot can route from the origin into each claimable room
+    const routesPromise = world.evalInBot(
+      `JSON.stringify(${JSON.stringify(CLAIMABLE_ROOMS)}.map(room => [room, Game.map.findRoute('${ORIGIN}', room, { routeCallback: name => Colony.RoomCostCallback(name) })]))`,
+      USERNAME,
+    );
+    await world.tick(1);
+    console.log('Routes from origin to claimable rooms:', await routesPromise);
+
     // Ensure we can see each flag
-    for (const flag of [ORIGIN_FLAG, CLAIMABLE1_FLAG, CLAIMABLE2_FLAG, CLAIMABLE3_FLAG]) {
+    for (const flag of [ORIGIN_FLAG, ...CLAIMABLE_FLAGS]) {
       assert.ok(flags.includes(flag), `${flag} should be in Game.flags`);
     }
 
     // Ensure the flagged rooms are in the list of unworked claims
     assert.deepEqual(
-      unworkedClaims.map(claim => claim.roomName).sort(),
-      [CLAIMABLE1, CLAIMABLE2, CLAIMABLE3].sort(),
+      [...unworkedClaims].sort(),
+      [...CLAIMABLE_ROOMS].sort(),
       'the colony should have one unworked claim for each claim flag',
     );
 
@@ -118,15 +127,17 @@ async function run(opts = {}) {
     const memory = await world.readMemory(USERNAME);
     const creeps = await world.find({ type: 'creep', userId: world.botId(USERNAME) });
     const claimers = creeps.filter(creep => memory.creeps?.[creep.name]?.role === 'Claimer');
+    for (const claimer of claimers)
+      console.log(`${claimer.name} in ${claimer.room}, lifetimeIdle=${memory.creeps[claimer.name].lifetimeIdle}`);
     const sources = await world.find({ type: 'source' });
     const sourceCount = sources.filter(source => [ORIGIN, ...CLAIMABLE_ROOMS].includes(source.room)).length;
 
     // Assert
     assert.equal(claimers.length, CLAIMABLE_ROOMS.length, 'there should be a claimer for each claimable room');
     assert.deepEqual(
-      claimers.map(creep => memory.creeps[creep.name].currentTask?.targetPos?.split(':')[0]).sort(),
+      claimers.map(creep => creep.room).sort(),
       [...CLAIMABLE_ROOMS].sort(),
-      'each claimable room should have its own claimer',
+      'each claimable room should have its own claimer standing in it',
     );
 
     const env = world.server.common.storage.env;

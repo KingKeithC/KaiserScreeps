@@ -186,6 +186,8 @@ export class Colony {
 
     // Return the cost for a claimed room, if we claim it via memory or claim flags.
     if (this.AllClaimedNearby.has(roomName)) return claimedRoomCost;
+    if (Object.values(Game.flags).some(flag => flag.name.startsWith('Claim') && flag.pos.roomName === roomName))
+      return claimedRoomCost;
 
     // Check from most ideal to least ideal.
     if (mem && mem.owner && this.IsAlly(mem.owner)) return allyRoomCost;
