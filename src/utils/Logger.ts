@@ -9,7 +9,6 @@ declare global {
 
 export enum LogLevel {
   DEBUG,
-  VERBOSE,
   INFO,
   REPORT, // Like info, but without the header
   WARNING,
@@ -62,17 +61,27 @@ export class Logger<T extends Loggable> {
 
   static NameToLevel(name?: string): LogLevel | null {
     switch (name) {
-      case 'DBUG' || 'DEBUG' || 'D':
+      case 'DBUG':
+      case 'DEBUG':
+      case 'D':
         return LogLevel.DEBUG;
-      case 'INFO' || 'INFORMATION' || 'I':
+      case 'INFO':
+      case 'INFORMATION':
+      case 'I':
         return LogLevel.INFO;
       case 'REPORT':
         return LogLevel.REPORT;
-      case 'WARNING' || 'WARNING' || 'W':
+      case 'WARNING':
+      case 'WARN':
+      case 'W':
         return LogLevel.WARNING;
-      case 'ERROR' || 'ERR' || 'W':
+      case 'ERROR':
+      case 'ERR':
+      case 'E':
         return LogLevel.ERROR;
-      case 'CRITICAL' || 'CRIT' || 'C':
+      case 'CRITICAL':
+      case 'CRIT':
+      case 'C':
         return LogLevel.CRITICAL;
       default:
         return null;

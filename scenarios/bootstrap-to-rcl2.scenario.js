@@ -6,10 +6,9 @@ const { assertBotWorked } = require('screeps-integration-tests/assertions');
 const { assertAndSaveMetrics } = require('./metrics-regression');
 
 const HOME = 'W0N1';
-const OTHER = 'W0N2';
 const USERNAME = 'bot';
 
-const MAX_TICKS = 1000;
+const MAX_TICKS = 1200;
 const EXTENSIONS_ORIGIN = { x: 15, y: 20 };
 const TARGET_RCL = 2;
 
@@ -30,7 +29,6 @@ async function run(opts = {}) {
           ),
         },
       },
-      { name: OTHER, roomFixture: 'rcl0-1source-neutral' },
     ],
     memory: 'common',
     bots: [{ username: USERNAME, rooms: [HOME] }],

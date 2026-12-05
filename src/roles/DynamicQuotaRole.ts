@@ -14,9 +14,7 @@ export abstract class DynamicQuotaRole extends CreepRoleBase {
 
   private CurrentQuota(room: Room): number {
     const current = GetValueByName(this.currentRoomQuotas, room, () => this.GetRoomCreepsInRole(room).length);
-    return (
-      this.QuotaOverride(room, current) ?? Math.min(this.GetMaxQuota(room), Math.max(this.GetMinQuota(room), current))
-    );
+    return this.QuotaOverride(room) ?? Math.min(this.GetMaxQuota(room), Math.max(this.GetMinQuota(room), current));
   }
 
   protected ChangeQuota(

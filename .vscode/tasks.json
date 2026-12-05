@@ -31,7 +31,7 @@
       "type": "shell",
       "label": "test-ff",
       "command": "yarn",
-      "args": ["test", "--build", "--bail"],
+      "args": ["test", "--build", "--bail", "--jobs", "1", "--timeout", "3600000"],
       "options": { "cwd": "${workspaceFolder}" },
       "dependsOn": "install"
     },

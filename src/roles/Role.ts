@@ -48,7 +48,7 @@ export interface RoleClass<Role extends CreepRole = CreepRole> {
   new (colony: Colony): Role;
 }
 
-export abstract class CreepRoleBase {
+export abstract class CreepRoleBase implements CreepRole {
   readonly roleName: string;
   readonly groupName: string;
   readonly priority: number;
@@ -89,13 +89,12 @@ export abstract class CreepRoleBase {
     return `[role ${this.roleName}]`;
   }
 
-  protected QuotaOverride(room: Room, current: number): number | undefined {
+  protected QuotaOverride(room: Room): number | undefined {
     return (room.memory.roleLimits ??= {})[this.roleName];
   }
 
   GetRoomQuota(room: Room): number {
-    const quota = this.GetMinQuota(room);
-    return this.QuotaOverride(room, quota) ?? quota;
+    return this.QuotaOverride(room) ?? this.GetMinQuota(room);
   }
 
   private cachedGlobalCreepsInRoleTime = 0;
@@ -178,11 +177,11 @@ export abstract class CreepRoleBase {
    * @param room The room for which to calculate the quota deficit.
    * @returns The number of additional creeps needed to meet the room's quota.
    */
-  GetQuotaDeficit(room?: Room, excluding?: Creep): number {
-    const ableToWork = this.GetCreepsInRoleAbleToWork(room, excluding);
-    const quota = room ? this.GetRoomQuota(room) : this.GetGlobalQuota();
-    if (!quota) return 0;
-    return Math.max(0, quota - ableToWork.length);
+  GetRoomNeededCount(room: Room): number {
+    const ableToWork = this.GetCreepsInRoleAbleToWork(room);
+    const maxQuota = this.GetRoomQuota(room);
+    if (!maxQuota) return 0;
+    return Math.max(0, maxQuota - ableToWork.length);
   }
 
   /**
@@ -195,7 +194,7 @@ export abstract class CreepRoleBase {
    */
   IsRoleUnderRoomQuota(room: Room): boolean {
     const quota = this.GetRoomQuota(room);
-    return quota > 0 && this.GetQuotaDeficit(room) > 0;
+    return quota > 0 && this.GetRoomNeededCount(room) > 0;
   }
 
   IsRoleUnderGlobalQuota(): boolean {
@@ -325,9 +324,10 @@ export abstract class CreepRoleBase {
   }
 
   GetCreepsInRoleAbleToWork(room?: Room, excluding?: Creep): Creep[] {
-    let candidates = Array.from(this.colony.AssignedTasksWithCreep(Retire, excluding));
-    if (room) candidates = candidates.filter(([worker, _task]) => worker.AssignedRoom === room);
-    return candidates.map(([worker, _task]) => worker);
+    let creeps = this.GetGlobalCreepsInRole();
+    creeps = creeps.filter(c => c !== excluding && !c.spawning && !(c.currentTask instanceof Retire));
+    if (room) creeps = creeps.filter(c => c.AssignedRoom === room);
+    return creeps;
   }
 
   RetireEnabled = false;

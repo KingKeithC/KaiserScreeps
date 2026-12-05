@@ -87,7 +87,7 @@ async function run(opts = {}) {
 
     // Fetch the inital state of the world from our bot's POV
     const initialState = world.evalInBot(
-      `JSON.stringify({ rooms: Object.keys(Game.rooms), flags: Object.keys(Game.flags), unworkedClaims: Colony.Roles.Claimer.UnworkedClaims(Colony.Rooms.get('${ORIGIN}')) })`,
+      `JSON.stringify({ rooms: Object.keys(Game.rooms), flags: Object.keys(Game.flags), unworkedClaims: (Colony.Rooms.get('${ORIGIN}').UnworkedClaims) })`,
       USERNAME,
     );
     await world.tick(1);
