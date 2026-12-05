@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const { createWorld, spec } = require('screeps-integration-tests');
 const { assertBotWorked } = require('screeps-integration-tests/assertions');
-const { WORK, CARRY, MOVE } = require('screeps-integration-tests/constants');
+const { WORK, CARRY, MOVE, CLAIM } = require('screeps-integration-tests/constants');
 const { assertAndSaveMetrics } = require('./metrics-regression');
 
 const USERNAME = 'bot';
@@ -25,6 +25,9 @@ function makeBody(...parts) {
 }
 
 async function run(opts = {}) {
+  const seenCreepIds = new Set();
+  const spawnedCreeps = [];
+
   const world = await createWorld({
     ...opts,
     ticks: MAX_TICKS,
@@ -80,6 +83,15 @@ async function run(opts = {}) {
         await flags.insert({ room: CLAIMABLE2, user, data: `${CLAIMABLE2_FLAG}~25~25~10~10` });
         await flags.insert({ room: CLAIMABLE3, user, data: `${CLAIMABLE3_FLAG}~25~25~10~10` });
       }
+      const creeps = await state.server.common.storage.db['rooms.objects'].find({
+        type: 'creep',
+        user: state.botId(USERNAME),
+      });
+      for (const creep of creeps) {
+        if (seenCreepIds.has(creep._id)) continue;
+        seenCreepIds.add(creep._id);
+        if (tick > 0) spawnedCreeps.push({ tick, isClaimer: (creep.body ?? []).some(part => part.type === CLAIM) });
+      }
     },
   });
 
@@ -122,6 +134,14 @@ async function run(opts = {}) {
     const claimers = creeps.filter(creep => memory.creeps?.[creep.name]?.role === 'Claimer');
 
     // Assert
+    const firstClaimer = spawnedCreeps.findIndex(creep => creep.isClaimer);
+    if (firstClaimer !== -1) {
+      assert.deepEqual(
+        spawnedCreeps.slice(firstClaimer, firstClaimer + CLAIMABLE_ROOMS.length).map(creep => creep.isClaimer),
+        CLAIMABLE_ROOMS.map(() => true),
+        'once the first claimer spawns, the claimers should spawn one after the other',
+      );
+    }
     assert.equal(claimers.length, CLAIMABLE_ROOMS.length, 'there should be a claimer for each claimable room');
     assert.deepEqual(
       claimers.map(creep => creep.room).sort(),

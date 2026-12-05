@@ -28,8 +28,12 @@ export class Claimer extends CreepRoleBase implements CreepRole {
     return room.UnworkedClaims.length > 0;
   }
 
+  // Claims already being worked still need their claimer, so they count toward quota.
   override GetMinQuota(room: Room): number {
-    return room.UnworkedClaims.length;
+    const claims = new Set<string>(room.ClaimedNearby);
+    for (const flag of room.colony.GetClaimFlags())
+      if (Game.map.getRoomLinearDistance(flag.pos.roomName, room.name) === 1) claims.add(flag.pos.roomName);
+    return claims.size;
   }
 
   override SelectNextTask(creep: Creep): CreepTask | null {
