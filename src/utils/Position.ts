@@ -310,3 +310,9 @@ export function* RingWeight(
     yield [pos.x, pos.y, weight];
   }
 }
+
+export function AdjacentTo<T extends _HasRoomPosition>(pos: RoomPosition, items: readonly T[]): T[] {
+  return items.filter(
+    ({ pos: p }) => p.roomName === pos.roomName && Math.abs(p.x - pos.x) <= 1 && Math.abs(p.y - pos.y) <= 1,
+  );
+}

@@ -17,6 +17,7 @@ import {
   SerializePath,
   MoveGoals,
   MoveGoal,
+  AdjacentTo,
 } from 'utils/Position';
 
 declare const global: { Colony: Colony };
@@ -67,13 +68,6 @@ function roomPathCost(creep: Creep, roomName: string): number {
 
 function isRoomPathable(creep: Creep, roomName: string): boolean {
   return roomPathCost(creep, roomName) <= MAX_PATHABLE_COST;
-}
-
-// Inline range check; cheaper than the engine's range calls for the short per-tick lists used here.
-function adjacentTo<T extends _HasRoomPosition>(pos: RoomPosition, items: readonly T[]): T[] {
-  return items.filter(
-    ({ pos: p }) => p.roomName === pos.roomName && Math.abs(p.x - pos.x) <= 1 && Math.abs(p.y - pos.y) <= 1,
-  );
 }
 
 declare global {
@@ -199,49 +193,49 @@ Object.defineProperties(Creep.prototype, {
   NearbyContainers: {
     configurable: true,
     get(this: Creep): StructureContainer[] {
-      return (this.TickCache.containers ??= adjacentTo(this.pos, this.room.Containers));
+      return (this.TickCache.containers ??= AdjacentTo(this.pos, this.room.Containers));
     },
   },
   NearbyDroppedResources: {
     configurable: true,
     get(this: Creep): Resource[] {
-      return (this.TickCache.droppedResources ??= adjacentTo(this.pos, this.room.DroppedResources));
+      return (this.TickCache.droppedResources ??= AdjacentTo(this.pos, this.room.DroppedResources));
     },
   },
   NearbyTombstones: {
     configurable: true,
     get(this: Creep): Tombstone[] {
-      return (this.TickCache.tombstones ??= adjacentTo(this.pos, this.room.Tombstones));
+      return (this.TickCache.tombstones ??= AdjacentTo(this.pos, this.room.Tombstones));
     },
   },
   NearbySpawnsOrExtensions: {
     configurable: true,
     get(this: Creep): (StructureSpawn | StructureExtension)[] {
-      return (this.TickCache.spawnsOrExtensions ??= adjacentTo(this.pos, this.room.SpawnsOrExtensions));
+      return (this.TickCache.spawnsOrExtensions ??= AdjacentTo(this.pos, this.room.SpawnsOrExtensions));
     },
   },
   NearbyLinkReceivers: {
     configurable: true,
     get(this: Creep): StructureLink[] {
-      return (this.TickCache.linkReceivers ??= adjacentTo(this.pos, this.AssignedRoom.LinkReceivers));
+      return (this.TickCache.linkReceivers ??= AdjacentTo(this.pos, this.AssignedRoom.LinkReceivers));
     },
   },
   NearbyLinkSenders: {
     configurable: true,
     get(this: Creep): StructureLink[] {
-      return (this.TickCache.linkSenders ??= adjacentTo(this.pos, this.AssignedRoom.LinkSenders));
+      return (this.TickCache.linkSenders ??= AdjacentTo(this.pos, this.AssignedRoom.LinkSenders));
     },
   },
   NearbyTowers: {
     configurable: true,
     get(this: Creep): StructureTower[] {
-      return (this.TickCache.towers ??= adjacentTo(this.pos, this.AssignedRoom.Towers));
+      return (this.TickCache.towers ??= AdjacentTo(this.pos, this.AssignedRoom.Towers));
     },
   },
   NearbyMyCreeps: {
     configurable: true,
     get(this: Creep): Creep[] {
-      return (this.TickCache.myCreeps ??= adjacentTo(this.pos, this.room.MyCreeps).filter(c => c.id !== this.id));
+      return (this.TickCache.myCreeps ??= AdjacentTo(this.pos, this.room.MyCreeps).filter(c => c.id !== this.id));
     },
   },
   NearbyMyCreepsOfRole: {

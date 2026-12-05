@@ -1,7 +1,7 @@
 import { sum } from 'lodash';
 import { Mine } from 'tasks';
 import { CreepTask } from 'tasks/types';
-import { Filters, Sorts, MakeBody } from 'utils/Collections';
+import { Sorts, MakeBody } from 'utils/Collections';
 import { TryCollectFromAdjacent, TryTransferToAdjacent } from 'utils/CreepUtils';
 import { CreepRole, CreepRoleBase } from './Role';
 
@@ -39,40 +39,55 @@ export class Miner extends CreepRoleBase implements CreepRole {
   TickCreep(creep: Creep): void {
     if (!creep.IsInAssignedMiningPosition()) return; // Don't make us tired
 
-    const linkAndTowerDemand =
-      creep.NearbyLinkReceivers.reduce((total, link) => total + link.store.getFreeCapacity(RESOURCE_ENERGY), 0) +
-      creep.NearbyTowers.reduce((total, tower) => total + tower.store.getFreeCapacity(RESOURCE_ENERGY), 0);
-    if (TryCollectFromAdjacent(creep, creep.NearbyContainers, [RESOURCE_ENERGY], linkAndTowerDemand) === OK) return;
+    const towerDemand = creep.NearbyTowers.reduce(
+      (total, tower) => total + tower.store.getFreeCapacity(RESOURCE_ENERGY),
+      0,
+    );
 
-    // Transfers need energy to give, so the neighbour scans only matter while carrying some.
-    if (creep.store.getUsedCapacity(RESOURCE_ENERGY) > 0) {
-      const nearbyWorkersNeedingEnergy = creep.NearbyMyCreepsOfRoleGroup('Workers').filter(c => c.FreeCapacity() > 0);
-      if (TryTransferToAdjacent(creep, nearbyWorkersNeedingEnergy, [RESOURCE_ENERGY]) === OK) return;
-
-      if (TryTransferToAdjacent(creep, creep.NearbyTowers, [RESOURCE_ENERGY]) === OK) return;
+    if (creep.HasNonEnergy) {
+      // Drop it
+      for (const resourceType of Object.keys(creep.store) as ResourceConstant[]) {
+        if (resourceType === RESOURCE_ENERGY) continue;
+        if (creep.store[resourceType]! > 0) {
+          creep.drop(resourceType);
+        }
+      }
+    } else if (creep.HasEnergy) {
+      // Give energy to adjacent structures that need it
+      if (towerDemand > 50 && TryTransferToAdjacent(creep, creep.NearbyTowers, [RESOURCE_ENERGY]) === OK) return;
       if (TryTransferToAdjacent(creep, creep.NearbyLinkSenders, [RESOURCE_ENERGY]) === OK) return;
+      if (TryTransferToAdjacent(creep, creep.NearbyContainers) === OK) return;
+    } else {
+      // Collect energy if we have none
+      if (
+        TryCollectFromAdjacent(
+          creep,
+          creep.NearbyDroppedResources,
+          undefined,
+          sum(creep.NearbyDroppedResources.map(d => d.amount)),
+        ) === OK
+      )
+        return;
+      const linkDemand = creep.NearbyLinkReceivers.reduce(
+        (total, link) => total + link.store.getFreeCapacity(RESOURCE_ENERGY),
+        0,
+      );
+      if (TryCollectFromAdjacent(creep, creep.NearbyContainers, [RESOURCE_ENERGY], linkDemand + towerDemand) === OK)
+        return;
     }
-
-    if (
-      TryCollectFromAdjacent(
-        creep,
-        creep.NearbyDroppedResources,
-        undefined,
-        sum(creep.NearbyDroppedResources.map(d => d.amount)),
-      ) === OK
-    )
-      return;
-
-    if (TryTransferToAdjacent(creep, creep.NearbyContainers) === OK) return;
 
     if (!(creep.CurrentTask instanceof Mine && creep.CurrentTask.target instanceof Source)) return;
     if (creep.CurrentTask.target.energy > 0) return;
 
-    // Source is out of energy, so can't mine, repair whatever is around us
-    for (const repair of creep.pos
-      .findInRange(FIND_STRUCTURES, 3, { filter: s => Filters.Damaged(s) && !Filters.StructureWallOrRampart(s) })
-      .sort(Sorts.StructureHitsRatioAsc))
-      if (creep.repair(repair) === OK) return;
+    // If we reach this point, the miner is in its assigned mining position
+    // but cannot mine because the source is empty and it has no energy to give away.
+
+    // Repair whatever is in range according to the Tower's repair rules
+    const repairGroup = creep.room.RepairPriority?.filter(s => s.pos.getRangeTo(creep.pos) <= 3);
+    if (repairGroup && repairGroup.length > 0) {
+      const target = repairGroup.sort(Sorts.StructureHitsRatioAsc)[0];
+      if (target) if (creep.repair(target) === OK) return;
+    }
 
     // If there are construction sites nearby, try to build them before idling
     for (const construction of creep.pos
