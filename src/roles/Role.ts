@@ -172,16 +172,30 @@ export abstract class CreepRoleBase {
   }
 
   /**
+   *
+   * Return the number of creeps we need to spawn of this role in the given room.
+   *
+   * @param room The room for which to calculate the quota deficit.
+   * @returns The number of additional creeps needed to meet the room's quota.
+   */
+  GetQuotaDeficit(room?: Room, excluding?: Creep): number {
+    const ableToWork = this.GetCreepsInRoleAbleToWork(room, excluding);
+    const quota = room ? this.GetRoomQuota(room) : this.GetGlobalQuota();
+    if (!quota) return 0;
+    return Math.max(0, quota - ableToWork.length);
+  }
+
+  /**
    * Return true if living amount of creeps is under the desired amount of creeps.
    *
    * Will result in periodic quota changes if the role is configured to use them.
    *
    * @param room The room in which to check the quota.
-   * @returns True if the room needs
+   * @returns True if the room needs more creeps of this role.
    */
   IsRoleUnderRoomQuota(room: Room): boolean {
     const quota = this.GetRoomQuota(room);
-    return quota > 0 && this.GetRoomCreepsInRole(room).length < quota;
+    return quota > 0 && this.GetQuotaDeficit(room) > 0;
   }
 
   IsRoleUnderGlobalQuota(): boolean {
@@ -310,15 +324,23 @@ export abstract class CreepRoleBase {
     return null;
   }
 
+  GetCreepsInRoleAbleToWork(room?: Room, excluding?: Creep): Creep[] {
+    let candidates = Array.from(this.colony.AssignedTasksWithCreep(Retire, excluding));
+    if (room) candidates = candidates.filter(([worker, _task]) => worker.AssignedRoom === room);
+    return candidates.map(([worker, _task]) => worker);
+  }
+
   RetireEnabled = false;
   RetireWhenIdleFor = 30;
-  ConsiderRetirement(creep: Creep, idleTime = this.RetireWhenIdleFor): Retire | null {
+  ConsiderRetirement(creep: Creep, maxIdlePeriod = this.RetireWhenIdleFor): Retire | null {
+    if (creep.LifetimeIdle <= maxIdlePeriod) return null;
+    if (!this.RetireEnabled) return null;
     const spawn = creep.AssignedRoom.SpawnsOrExtensions.filter(Filters.StructureSpawn).pop();
-    if (!(spawn && this.RetireEnabled && creep.LifetimeIdle > idleTime)) return null;
-    const remaining = this.GetRoomCreepsInRole(creep.AssignedRoom).filter(
-      worker => !(worker.currentTask instanceof Retire),
-    );
-    if (remaining.length <= this.GetRoomQuota(creep.AssignedRoom)) return null;
+    if (!spawn) return null;
+    const ableToWork = Array.from(this.colony.AssignedTasksWithCreep(Retire, creep))
+      .filter(([_worker, task]) => !(task instanceof Retire))
+      .map(([worker, _task]) => worker);
+    if (ableToWork.length <= this.GetRoomQuota(creep.AssignedRoom)) return null;
     return new Retire(spawn);
   }
 }

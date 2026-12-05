@@ -38,8 +38,6 @@ export class Worker extends CreepRoleBase implements CreepRole {
     return true;
   }
 
-  override RetireEnabled = true;
-
   SelectNextTask(creep: Creep): CreepTask | null {
     const haulerCount = creep.AssignedRoom.GetAssignedCreepsOfRole('Hauler').length;
 
