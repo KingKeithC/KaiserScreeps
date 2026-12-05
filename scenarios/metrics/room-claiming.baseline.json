@@ -1,7 +1,7 @@
 {
   "metrics": {
     "rooms": {
-      "W0N1": [{ "tick": 0, "creepCount": 5.161290322580645 }],
+      "W0N1": [{ "tick": 0, "creepCount": 5.290322580645161 }],
       "W0N2": [{ "tick": 0, "creepCount": 1 }],
       "W1N1": [{ "tick": 0, "creepCount": 1 }],
       "W1N2": [{ "tick": 0, "creepCount": 1 }]

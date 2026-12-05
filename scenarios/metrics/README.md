@@ -6,7 +6,7 @@ and are never updated automatically.
 
 The baseline room samples contain reference aggregates, not raw samples. The
 bootstrap baseline uses the averages through tick 300 and a completion-time
-reference of 598 ticks.
+reference of 588 ticks.
 It allows 25% less creeps, 30% less available energy, and 10% more completion
 time. Room claiming uses the origin's creep-count average through tick 300
 (25% tolerance) and the final creep count in each claimed room (no tolerance).
