@@ -780,8 +780,11 @@ Object.defineProperties(Room.prototype, {
     configurable: true,
     get(this: Room): Room['name'][] {
       const unworked = new Set<string>();
-      for (const flag of Object.values(Game.flags)) if (flag.name.startsWith('Claim')) unworked.add(flag.pos.roomName);
       this.ClaimedNearby.forEach(rn => unworked.add(rn));
+      this.colony
+        .GetClaimFlags()
+        .filter(flag => Game.map.getRoomLinearDistance(flag.pos.roomName, this.name) === 1)
+        .forEach(flag => unworked.add(flag.pos.roomName));
       for (const [_c, claimTask] of this.colony.AssignedTasksWithCreep(Claim))
         unworked.delete(claimTask.targetRoomPosition.roomName);
       return Array.from(unworked.values());

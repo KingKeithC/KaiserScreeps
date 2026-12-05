@@ -444,6 +444,10 @@ export class Colony {
     yield* AssignedTasksWithEntity<Creep, CreepTask, Task>(this.MyCreeps, taskClass, excluding);
   }
 
+  GetClaimFlags(): Flag[] {
+    return Object.values(Game.flags).filter(flag => flag.name.startsWith('Claim'));
+  }
+
   StakeClaimOnRoom(claimer: Creep): void {
     if (claimer.AssignedRoom.ClaimedNearby.includes(claimer.room.name)) return;
 

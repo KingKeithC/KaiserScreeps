@@ -47,7 +47,7 @@ async function run(opts = {}) {
     ],
     memory: 'common',
     memoryOverrides: {
-      rooms: { [ORIGIN]: { roleLimits: { Miner: 2, Claimer: 3 } } },
+      rooms: { [ORIGIN]: { roleLimits: { Miner: 2 } } },
       creeps: {
         Worker1: { role: 'Worker', room: ORIGIN, spawning: false },
         Worker2: { role: 'Worker', room: ORIGIN, spawning: false },
@@ -96,14 +96,6 @@ async function run(opts = {}) {
     assertBotWorked(world.report);
     const { rooms, flags, unworkedClaims } = await initialState;
 
-    // Diagnose whether the bot can route from the origin into each claimable room
-    const routesPromise = world.evalInBot(
-      `JSON.stringify(${JSON.stringify(CLAIMABLE_ROOMS)}.map(room => [room, Game.map.findRoute('${ORIGIN}', room, { routeCallback: name => Colony.RoomCostCallback(name) })]))`,
-      USERNAME,
-    );
-    await world.tick(1);
-    console.log('Routes from origin to claimable rooms:', await routesPromise);
-
     // Ensure we can see each flag
     for (const flag of [ORIGIN_FLAG, ...CLAIMABLE_FLAGS]) {
       assert.ok(flags.includes(flag), `${flag} should be in Game.flags`);
@@ -128,10 +120,6 @@ async function run(opts = {}) {
     const memory = await world.readMemory(USERNAME);
     const creeps = await world.find({ type: 'creep', userId: world.botId(USERNAME) });
     const claimers = creeps.filter(creep => memory.creeps?.[creep.name]?.role === 'Claimer');
-    for (const claimer of claimers)
-      console.log(`${claimer.name} in ${claimer.room}, lifetimeIdle=${memory.creeps[claimer.name].lifetimeIdle}`);
-    const sources = await world.find({ type: 'source' });
-    const sourceCount = sources.filter(source => [ORIGIN, ...CLAIMABLE_ROOMS].includes(source.room)).length;
 
     // Assert
     assert.equal(claimers.length, CLAIMABLE_ROOMS.length, 'there should be a claimer for each claimable room');
