@@ -83,9 +83,16 @@ export function TryCollectFromAdjacent<T extends AnyStoreStructure | Resource | 
       if (source instanceof Resource)
         if (rt === source.resourceType && source.amount > 0 && creep.pickup(source) === OK) return OK;
         else continue;
-      else if ((source.store.getUsedCapacity(rt) ?? 0) > 0)
-        if (!(source instanceof Creep) && creep.withdraw(source, rt, amount) === OK) return OK;
-        else if (source instanceof Creep) if (source.transfer(creep, rt, amount) === OK) return OK;
+      else if ((source.store.getUsedCapacity(rt) ?? 0) > 0) {
+        // An amount above what the source holds or the creep can carry is rejected by the API, so clamp it.
+        const clamped =
+          amount === undefined
+            ? undefined
+            : Math.min(amount, source.store.getUsedCapacity(rt) ?? 0, creep.store.getFreeCapacity(rt) ?? 0);
+        if (clamped !== undefined && clamped <= 0) continue;
+        if (!(source instanceof Creep) && creep.withdraw(source, rt, clamped) === OK) return OK;
+        else if (source instanceof Creep) if (source.transfer(creep, rt, clamped) === OK) return OK;
+      }
     }
   }
   return ERR_NOT_FOUND;
