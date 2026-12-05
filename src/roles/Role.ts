@@ -90,11 +90,7 @@ export abstract class CreepRoleBase {
   }
 
   protected QuotaOverride(room: Room, current: number): number | undefined {
-    const overridenQuota = (room.memory.roleLimits ??= {})[this.roleName];
-    if (overridenQuota !== undefined) {
-      this.log.warn('Quota overridden.', { '<room>': room, current, overridenQuota });
-    }
-    return overridenQuota;
+    return (room.memory.roleLimits ??= {})[this.roleName];
   }
 
   GetRoomQuota(room: Room): number {
