@@ -140,11 +140,22 @@ export function SerializePath(path: RoomPosition[]): SerializedPath {
   return SerializeRoomPosition(origin) + '|' + moves.join('');
 }
 
+// Offsets indexed by direction constant (1-8); index 0 is unused.
+const DIRECTION_DX = [0, 0, 1, 1, 1, 0, -1, -1, -1] as const;
+const DIRECTION_DY = [0, -1, -1, 0, 1, 1, 1, 0, -1] as const;
+
 export function DeserializePath(str: SerializedPath): RoomPosition[] {
   const [startStr, movesStr] = str.split('|');
   const path: RoomPosition[] = [DeserializeRoomPosition(startStr)];
-  for (const move of movesStr)
-    path.push(AddDirectionToPosition(path[path.length - 1], Number(move) as DirectionConstant, 1, false));
+  for (const move of movesStr) {
+    const direction = Number(move) as DirectionConstant;
+    const last = path[path.length - 1];
+    const x = last.x + DIRECTION_DX[direction];
+    const y = last.y + DIRECTION_DY[direction];
+    // Steps inside the room skip the room-name arithmetic, which is only needed when crossing an edge.
+    if (x >= 0 && x <= 49 && y >= 0 && y <= 49) path.push(new RoomPosition(x, y, last.roomName));
+    else path.push(AddDirectionToPosition(last, direction, 1, false));
+  }
   return path;
 }
 

@@ -125,6 +125,24 @@ export function IsWalkable(x: number, y: number, room: Room, terrain: RoomTerrai
   return true;
 }
 
+/**
+ * Only structures beyond the controller-level allowance can be inactive, and `isActive()` is costly,
+ * so it is consulted only for types that exceed it.
+ *
+ * `structures` must hold all of the room's own structures of every type it contains.
+ */
+export function FilterActive<T extends Structure>(room: Room, structures: readonly T[]): T[] {
+  const controller = room.controller;
+  if (!controller?.my) return structures.filter(s => s.isActive());
+
+  const allowances = CONTROLLER_STRUCTURES as Record<string, Record<number, number> | undefined>;
+  const counts = new Map<StructureConstant, number>();
+  for (const s of structures) counts.set(s.structureType, (counts.get(s.structureType) ?? 0) + 1);
+  return structures.filter(
+    s => (counts.get(s.structureType) ?? 0) <= (allowances[s.structureType]?.[controller.level] ?? 0) || s.isActive(),
+  );
+}
+
 export function GetMineable(room: Room): (Source | StructureExtractor)[] {
   const sources: (Source | StructureExtractor)[] = room.find(FIND_SOURCES);
   if (CONTROLLER_STRUCTURES.extractor[room.controller?.level ?? 0] > 0)
@@ -332,8 +350,4 @@ export function FindClosestOfRoom(roomNames: string[], targetRoomName: string): 
 export function IsAHighway(roomName: string): boolean {
   const [mapX, mapY] = RoomMapCoordinates(roomName);
   return mapX % 10 === 0 || mapY % 10 === 0;
-}
-
-export function isEqualTo(a: MiningPosition, b: MiningPosition): boolean {
-  return a.pos === b.pos && a.source === b.source;
 }

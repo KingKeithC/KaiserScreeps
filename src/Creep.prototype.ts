@@ -1,7 +1,5 @@
 import type { Colony } from 'Colony';
 import { Colours, MAX_PATHABLE_COST, RoomPathCosts } from 'Data';
-import { unique } from 'lodash';
-import { Miner } from 'roles/Miner';
 import type { CreepRole } from 'roles/Role';
 import { Mine, Transfer } from 'tasks';
 import { CreepTask, DeserializeTask } from 'tasks/types';
@@ -36,6 +34,8 @@ interface CreepTickCache extends TickCacheBase {
   currentTask?: CreepTask | null;
   assignedRoom?: Room;
   movePath?: MovePath;
+  // Memory already holds an unchanged path, so only a path set this tick is written back.
+  movePathChanged: boolean;
   movedBetweenTicks: boolean;
   movedBetweenRooms: boolean;
   actedThisTick: boolean;
@@ -64,6 +64,13 @@ function roomPathCost(creep: Creep, roomName: string): number {
 
 function isRoomPathable(creep: Creep, roomName: string): boolean {
   return roomPathCost(creep, roomName) <= MAX_PATHABLE_COST;
+}
+
+// Inline range check; cheaper than the engine's range calls for the short per-tick lists used here.
+function adjacentTo<T extends _HasRoomPosition>(pos: RoomPosition, items: readonly T[]): T[] {
+  return items.filter(
+    ({ pos: p }) => p.roomName === pos.roomName && Math.abs(p.x - pos.x) <= 1 && Math.abs(p.y - pos.y) <= 1,
+  );
 }
 
 declare global {
@@ -135,6 +142,7 @@ Object.defineProperties(Creep.prototype, {
       return GetOrCreateCache<CreepTickCache>(this, creepTickCacheKey, () => ({
         movedBetweenTicks: false,
         movedBetweenRooms: false,
+        movePathChanged: false,
         isStuck: false,
         movementAttempted: false,
         actedThisTick: false,
@@ -186,51 +194,49 @@ Object.defineProperties(Creep.prototype, {
   NearbyContainers: {
     configurable: true,
     get(this: Creep): StructureContainer[] {
-      return (this.TickCache.containers ??= this.room.Containers.filter(container => this.pos.isNearTo(container)));
+      return (this.TickCache.containers ??= adjacentTo(this.pos, this.room.Containers));
     },
   },
   NearbyDroppedResources: {
     configurable: true,
     get(this: Creep): Resource[] {
-      return (this.TickCache.droppedResources ??= this.pos.findInRange(FIND_DROPPED_RESOURCES, 1));
+      return (this.TickCache.droppedResources ??= adjacentTo(this.pos, this.room.DroppedResources));
     },
   },
   NearbyTombstones: {
     configurable: true,
     get(this: Creep): Tombstone[] {
-      return (this.TickCache.tombstones ??= this.pos.findInRange(FIND_TOMBSTONES, 1));
+      return (this.TickCache.tombstones ??= adjacentTo(this.pos, this.room.Tombstones));
     },
   },
   NearbySpawnsOrExtensions: {
     configurable: true,
     get(this: Creep): (StructureSpawn | StructureExtension)[] {
-      return (this.TickCache.spawnsOrExtensions ??= this.room.SpawnsOrExtensions.filter(structure =>
-        this.pos.isNearTo(structure),
-      ));
+      return (this.TickCache.spawnsOrExtensions ??= adjacentTo(this.pos, this.room.SpawnsOrExtensions));
     },
   },
   NearbyLinkReceivers: {
     configurable: true,
     get(this: Creep): StructureLink[] {
-      return (this.TickCache.linkReceivers ??= this.pos.findInRange(this.AssignedRoom.LinkReceivers, 1));
+      return (this.TickCache.linkReceivers ??= adjacentTo(this.pos, this.AssignedRoom.LinkReceivers));
     },
   },
   NearbyLinkSenders: {
     configurable: true,
     get(this: Creep): StructureLink[] {
-      return (this.TickCache.linkSenders ??= this.pos.findInRange(this.AssignedRoom.LinkSenders, 1));
+      return (this.TickCache.linkSenders ??= adjacentTo(this.pos, this.AssignedRoom.LinkSenders));
     },
   },
   NearbyTowers: {
     configurable: true,
     get(this: Creep): StructureTower[] {
-      return (this.TickCache.towers ??= this.pos.findInRange(this.AssignedRoom.Towers, 1));
+      return (this.TickCache.towers ??= adjacentTo(this.pos, this.AssignedRoom.Towers));
     },
   },
   NearbyMyCreeps: {
     configurable: true,
     get(this: Creep): Creep[] {
-      return (this.TickCache.myCreeps ??= this.pos.findInRange(FIND_MY_CREEPS, 1, { filter: c => c.id !== this.id }));
+      return (this.TickCache.myCreeps ??= adjacentTo(this.pos, this.room.MyCreeps).filter(c => c.id !== this.id));
     },
   },
   NearbyMyCreepsOfRole: {
@@ -248,10 +254,10 @@ Object.defineProperties(Creep.prototype, {
   NearbyUsableStorage: {
     configurable: true,
     get(this: Creep): StructureStorage | null {
-      return (this.TickCache.usableStorage ??=
-        this.AssignedRoom.UsableStorage && this.pos.isNearTo(this.AssignedRoom.UsableStorage)
-          ? this.AssignedRoom.UsableStorage
-          : null);
+      const state = this.TickCache;
+      if (state.usableStorage !== undefined) return state.usableStorage;
+      const storage = this.AssignedRoom.UsableStorage;
+      return (state.usableStorage = storage !== null && this.pos.isNearTo(storage) ? storage : null);
     },
   },
   AssignedRoom: {
@@ -346,6 +352,7 @@ Object.defineProperties(Creep.prototype, {
         typeof serializedPath.path !== 'string'
       ) {
         this.TickCache.movePath = undefined;
+        this.memory.movePath = undefined;
         return null;
       }
       return (this.TickCache.movePath = DeserializeMovePath(serializedPath));
@@ -356,6 +363,7 @@ Object.defineProperties(Creep.prototype, {
         this.memory.movePath = undefined;
         return null;
       }
+      this.TickCache.movePathChanged = true;
       return (this.TickCache.movePath = value);
     },
   },
@@ -381,7 +389,7 @@ Object.defineProperties(Creep.prototype, {
     // Owned rooms should have the lowest cost.
     configurable: true,
     get(this: Creep): number {
-      return (this.memory.ownedRoomPathCost ??= RoomPathCosts.Owned);
+      return this.memory.ownedRoomPathCost ?? RoomPathCosts.Owned;
     },
     set(this: Creep, value: number) {
       this.memory.ownedRoomPathCost = value;
@@ -391,7 +399,7 @@ Object.defineProperties(Creep.prototype, {
     // Claimed rooms should have a low cost, but higher than owned rooms.
     configurable: true,
     get(this: Creep): number {
-      return (this.memory.claimedRoomPathCost ??= RoomPathCosts.Claimed);
+      return this.memory.claimedRoomPathCost ?? RoomPathCosts.Claimed;
     },
     set(this: Creep, value: number) {
       this.memory.claimedRoomPathCost = value;
@@ -401,7 +409,7 @@ Object.defineProperties(Creep.prototype, {
     // Highway rooms are next lowest in cost after owned rooms.
     configurable: true,
     get(this: Creep): number {
-      return (this.memory.highwayRoomPathCost ??= RoomPathCosts.Highway);
+      return this.memory.highwayRoomPathCost ?? RoomPathCosts.Highway;
     },
     set(this: Creep, value: number) {
       this.memory.highwayRoomPathCost = value;
@@ -411,7 +419,7 @@ Object.defineProperties(Creep.prototype, {
     // Neutral rooms have a moderate path cost.
     configurable: true,
     get(this: Creep): number {
-      return (this.memory.neutralRoomPathCost ??= RoomPathCosts.Neutral);
+      return this.memory.neutralRoomPathCost ?? RoomPathCosts.Neutral;
     },
     set(this: Creep, value: number) {
       this.memory.neutralRoomPathCost = value;
@@ -421,7 +429,7 @@ Object.defineProperties(Creep.prototype, {
     // Ally rooms are allowed, but a high cost.
     configurable: true,
     get(this: Creep): number {
-      return (this.memory.allyRoomPathCost ??= RoomPathCosts.Ally);
+      return this.memory.allyRoomPathCost ?? RoomPathCosts.Ally;
     },
     set(this: Creep, value: number) {
       this.memory.allyRoomPathCost = value;
@@ -431,7 +439,7 @@ Object.defineProperties(Creep.prototype, {
     // Creeps should not path into rival rooms.
     configurable: true,
     get(this: Creep): number {
-      return (this.memory.rivalRoomPathCost ??= RoomPathCosts.Rival);
+      return this.memory.rivalRoomPathCost ?? RoomPathCosts.Rival;
     },
     set(this: Creep, value: number) {
       this.memory.rivalRoomPathCost = value;
@@ -441,7 +449,7 @@ Object.defineProperties(Creep.prototype, {
     // Creeps should not path into unseen rooms.
     configurable: true,
     get(this: Creep): number {
-      return (this.memory.neverSeenRoomPathCost ??= RoomPathCosts.NeverSeen);
+      return this.memory.neverSeenRoomPathCost ?? RoomPathCosts.NeverSeen;
     },
     set(this: Creep, value: number) {
       this.memory.neverSeenRoomPathCost = value;
@@ -451,7 +459,7 @@ Object.defineProperties(Creep.prototype, {
     // Invader rooms should have a very high cost.
     configurable: true,
     get(this: Creep): number {
-      return (this.memory.invaderRoomPathCost ??= RoomPathCosts.Invader);
+      return this.memory.invaderRoomPathCost ?? RoomPathCosts.Invader;
     },
     set(this: Creep, value: number) {
       this.memory.invaderRoomPathCost = value;
@@ -526,7 +534,7 @@ Creep.prototype.FreeCapacity = function (this: Creep, resourceType?: ResourceCon
 };
 
 Creep.prototype.IsAMiningMiner = function (this: Creep): boolean {
-  if (!(this.role instanceof Miner)) return false;
+  if (!Mine.isMiner(this)) return false;
   if (this.currentTask?.action !== Mine.action) return false;
   return true;
 };
@@ -558,7 +566,8 @@ Creep.prototype.StartOfTick = function (this: Creep): void {
   } else if (this.ticksToLive === 1) this.OnLastTickOfLife();
 
   // Check if we moved
-  if (this.LastPos.isEqualTo(this.pos)) {
+  const lastPos = this.LastPos;
+  if (lastPos.isEqualTo(this.pos)) {
     // Didn't move
     state.movedBetweenTicks = false;
     state.movedBetweenRooms = false;
@@ -566,9 +575,9 @@ Creep.prototype.StartOfTick = function (this: Creep): void {
   } else {
     // Moved
     state.movedBetweenTicks = true;
-    state.movedBetweenRooms = this.LastPos.roomName !== this.pos.roomName;
+    state.movedBetweenRooms = lastPos.roomName !== this.pos.roomName;
     state.isStuck = false;
-    if (state.movedBetweenRooms) this.LastRoom = this.LastPos.roomName;
+    if (state.movedBetweenRooms) this.LastRoom = lastPos.roomName;
   }
 
   // Increment/Decrement movement counters
@@ -683,8 +692,7 @@ Creep.prototype.EndOfTick = function (this: Creep): void {
     this.memory.lifetimeIdle = this.LifetimeIdle + 1;
 
   // Write the cached move paths to memory
-  if (this.MovePath) this.memory.movePath = SerializeMovePath(this.MovePath);
-  else this.memory.movePath = undefined;
+  if (state.movePathChanged && state.movePath) this.memory.movePath = SerializeMovePath(state.movePath);
 
   // Record the move intent
   this.memory.intendedToMove = state.movementAttempted;
@@ -782,6 +790,8 @@ function doTask(creep: Creep, currentTask: CreepTask | null): CreepTask | null {
   } else if (task.isCompleteFlag || taskResult.result === OK) {
     // Update non-idle flag since we acted successfully
     state.actedThisTick = true;
+    // Acting means we are in range, so any stored path is spent.
+    if (creep.memory.movePath !== undefined) creep.MovePath = null;
   } else if (taskResult.result === ERR_NOT_IN_RANGE && !state.blockMovement) {
     // We have to move
     const moveResult = creep.MoveCreep(taskResult.target.pos, { range: taskResult.range });
@@ -806,7 +816,10 @@ function doTask(creep: Creep, currentTask: CreepTask | null): CreepTask | null {
 Creep.prototype.DoTasks = function (this: Creep, maxAttempts = 5): void {
   for (let i = 0; i < maxAttempts; i++) {
     if (!canStillAct(this, maxAttempts)) return;
-    this.currentTask = doTask(this, this.currentTask);
+    const task = doTask(this, this.currentTask);
+    this.currentTask = task;
+    // Only a finished task chains into another; an unfinished one has already used this tick's intent.
+    if (task !== null && !task.isCompleteFlag) return;
   }
 };
 
@@ -957,28 +970,31 @@ Creep.prototype.IsPathStillValid = function (
     }
 
   // If we are no longer on the path, the path is no longer valid.
-  const posOnPath = movePath.path.find(pos => this.pos.isEqualTo(pos));
-  if (!posOnPath) {
+  const { x, y, roomName } = this.pos;
+  const stepIndex = movePath.path.findIndex(pos => pos.x === x && pos.y === y && pos.roomName === roomName);
+  if (stepIndex === -1) {
     this.log.debug('Creep position is no longer on path', { movePath: SerializeMovePath(movePath) });
     return false;
   }
 
   // If there are no remaining positions on the path after the current position, the path is no longer valid.
-  const remainingPath = movePath.path.slice(movePath.path.indexOf(posOnPath) + 1);
-  if (remainingPath.length === 0) {
+  if (stepIndex === movePath.path.length - 1) {
     // this.log.debug('No remaining path to follow', { movePath: SerializeMovePath(movePath) });
     return false;
   }
 
   // If the remainder of the path goes through any rooms that are now unpathable, it's no longer valid.
-  const unpathableRemainingRooms = unique(remainingPath.map(pos => pos.roomName)).filter(
-    roomName => !isRoomPathable(this, roomName),
-  );
-  if (unpathableRemainingRooms.length > 0) {
+  // A path crosses each room once, so comparing with the previous step skips repeats.
+  let previousRoomName: string | undefined;
+  for (let i = stepIndex + 1; i < movePath.path.length; i++) {
+    const stepRoomName = movePath.path[i].roomName;
+    if (stepRoomName === previousRoomName) continue;
+    previousRoomName = stepRoomName;
+    if (isRoomPathable(this, stepRoomName)) continue;
     this.log.debug('Remaining path goes through rooms that are no longer pathable', {
       movePath: SerializeMovePath(movePath),
-      remainingPath: SerializePath(remainingPath),
-      unpathableRemainingRooms,
+      remainingPath: SerializePath(movePath.path.slice(stepIndex + 1)),
+      unpathableRoom: stepRoomName,
     });
     return false;
   }

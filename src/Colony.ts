@@ -10,6 +10,7 @@ import { Hauler } from 'roles/Hauler';
 import { GetColonyStats, ColonyStats } from 'Stats';
 import { TargetTask, TaskPrototypes, Transfer } from 'tasks';
 import { CreepTask, TaskClass } from 'tasks/types';
+import { Ledger } from 'logistics/Ledger';
 import { LogisticsSystem } from 'logistics/LogisticsSystem';
 import { TradingSystem } from 'Trading';
 import { AssignedTasksWithEntity, FmtRatios, TasksOfEntities } from 'utils/Collections';
@@ -76,6 +77,8 @@ export class Colony {
     for (const [name, roleType] of Object.entries(this.Roles)) profiler.registerClass(roleType.constructor, name);
     for (const [action, taskType] of TaskPrototypes) profiler.registerClass(taskType, action);
     profiler.registerClass(TradingSystem, 'TradingSystem');
+    profiler.registerClass(LogisticsSystem, 'LogisticsSystem');
+    profiler.registerClass(Ledger, 'Ledger');
     profiler.registerClass(Colony, 'Colony');
     profiler.enable();
     // eslint-disable-next-line @typescript-eslint/no-unsafe-return
@@ -186,8 +189,7 @@ export class Colony {
 
     // Return the cost for a claimed room, if we claim it via memory or claim flags.
     if (this.AllClaimedNearby.has(roomName)) return claimedRoomCost;
-    if (Object.values(Game.flags).some(flag => flag.name.startsWith('Claim') && flag.pos.roomName === roomName))
-      return claimedRoomCost;
+    if (this.HasClaimFlagInRoom(roomName)) return claimedRoomCost;
 
     // Check from most ideal to least ideal.
     if (mem && mem.owner && this.IsAlly(mem.owner)) return allyRoomCost;
@@ -257,7 +259,8 @@ export class Colony {
   // Also if too much data is cached, it may cause GC to run more frequently.
   public GetMainLoop(): () => void {
     this.OnGlobalReset();
-    return this.WrapWithProfiling(this.WrapWithErrorMapper(this.MainLoop.bind(this)));
+    // Resolved at call time so the profiler's wrapper on MainLoop is used.
+    return this.WrapWithProfiling(this.WrapWithErrorMapper(() => this.MainLoop()));
   }
 
   MyRooms: Set<Room> = new Set();
@@ -284,6 +287,7 @@ export class Colony {
     // Prevent a wasteful double refresh on global resets
     if (this.lastRefreshCaches === Game.time) return;
     this.lastRefreshCaches = Game.time;
+    this.claimedNearbyTick = -1;
 
     this.Rooms.clear();
     this.Creeps.clear();
@@ -424,10 +428,16 @@ export class Colony {
     this.Rooms.forEach(r => r.ClearStructureDependentData());
   }
 
+  private claimedNearbyTick = -1;
+  private claimedNearby = new Set<string>();
   get AllClaimedNearby(): Set<string> {
-    const claimedRooms = new Set<string>();
-    for (const room of this.MyRooms) for (const claimedRoom of room.ClaimedNearby) claimedRooms.add(claimedRoom);
-    return claimedRooms;
+    if (this.claimedNearbyTick !== Game.time) {
+      this.claimedNearbyTick = Game.time;
+      this.claimedNearby = new Set<string>();
+      for (const room of this.MyRooms)
+        for (const claimedRoom of room.ClaimedNearby) this.claimedNearby.add(claimedRoom);
+    }
+    return this.claimedNearby;
   }
 
   *AssignedTasks<Task extends CreepTask = CreepTask>(
@@ -444,8 +454,24 @@ export class Colony {
     yield* AssignedTasksWithEntity<Creep, CreepTask, Task>(this.MyCreeps, taskClass, excluding);
   }
 
+  private claimFlagsTick = -1;
+  private claimFlags: Flag[] = [];
+  private claimFlagRooms = new Set<string>();
+  private RefreshClaimFlags(): void {
+    if (this.claimFlagsTick === Game.time) return;
+    this.claimFlagsTick = Game.time;
+    this.claimFlags = Object.values(Game.flags).filter(flag => flag.name.startsWith('Claim'));
+    this.claimFlagRooms = new Set(this.claimFlags.map(flag => flag.pos.roomName));
+  }
+
   GetClaimFlags(): Flag[] {
-    return Object.values(Game.flags).filter(flag => flag.name.startsWith('Claim'));
+    this.RefreshClaimFlags();
+    return this.claimFlags;
+  }
+
+  HasClaimFlagInRoom(roomName: string): boolean {
+    this.RefreshClaimFlags();
+    return this.claimFlagRooms.has(roomName);
   }
 
   StakeClaimOnRoom(claimer: Creep): void {
@@ -468,6 +494,7 @@ export class Colony {
 
     this.log.info('Staking claim on room.', { '<creep>': claimer, targetRoom: claimer.room.name });
     claimer.AssignedRoom.ClaimedNearby.push(claimer.room.name);
+    this.claimedNearbyTick = -1;
   }
 
   TryGeneratingPixel(): void {

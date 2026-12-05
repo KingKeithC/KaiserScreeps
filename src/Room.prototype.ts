@@ -22,6 +22,7 @@ import {
   PendingRepairs as PendingRepairCollection,
 } from 'utils/RepairUtils';
 import {
+  FilterActive,
   FormatHostileInfos,
   GetHostileInfo,
   GetMinesForRoom,
@@ -49,13 +50,21 @@ interface RoomTickCache extends TickCacheBase {
   assignedCreeps?: Creep[];
   assignedCreepsOfRole: { [roleName: CreepRole['roleName']]: Creep[] };
   assignedCreepsOfRoleGroup: { [roleGroupName: CreepRole['groupName']]: Creep[] };
-  workableClaimedRooms: Room[];
+  workableClaimedRooms?: Room[];
+  workableAreaRoomNames?: string[];
   workableClaimedSources?: (Id<Source> | Id<StructureExtractor>)[];
+  workableClaimedMiningPositions?: [Room | string, MiningPosition[]][];
+  miningPositionKeys?: Set<string>;
   structuresCostMatrix?: CostMatrix;
   creepsCostMatrix?: CostMatrix;
   costMatrixIsStale: boolean;
   spawnsOrExtensions?: (StructureExtension | StructureSpawn)[];
   containers?: StructureContainer[];
+  droppedResources?: Resource[];
+  tombstones?: Tombstone[];
+  myCreeps?: Creep[];
+  linkReceivers?: StructureLink[];
+  linkSenders?: StructureLink[];
   usableStorage?: StructureStorage | null;
   pendingRepairs?: PendingRepairCollection;
   eventsAccumulated: boolean;
@@ -93,9 +102,13 @@ declare global {
     readonly CreepsCostMatrix: CostMatrix;
     CostMatrixIsStale: boolean;
     readonly WorkableClaimedMiningPositions: [Room | string, MiningPosition[]][];
+    HasWorkableMiningPosition(source: MiningPosition['source'], pos: MiningPosition['pos']): boolean;
     readonly WorkableClaimedSources: (Id<Source> | Id<StructureExtractor>)[];
     readonly SpawnsOrExtensions: (StructureExtension | StructureSpawn)[];
     readonly Containers: StructureContainer[];
+    readonly DroppedResources: Resource[];
+    readonly Tombstones: Tombstone[];
+    readonly MyCreeps: Creep[];
     readonly ConstructionSites: ConstructionSite[];
     readonly ClaimedContainers: StructureContainer[];
     readonly ClaimedRepairs: AnyStructure[];
@@ -210,7 +223,6 @@ Object.defineProperties(Room.prototype, {
       return GetOrCreateCache<RoomTickCache>(this, roomTickCacheKey, () => ({
         assignedCreepsOfRole: {},
         assignedCreepsOfRoleGroup: {},
-        workableClaimedRooms: [],
         costMatrixIsStale: false,
         eventsAccumulated: false,
         spawnBlocked: false,
@@ -313,10 +325,14 @@ Object.defineProperties(Room.prototype, {
   UsableStorage: {
     configurable: true,
     get(this: Room): StructureStorage | null {
-      return (this.TickCache.usableStorage ??=
-        (this.find(FIND_MY_STRUCTURES, {
-          filter: s => Filters.UsableStorage(s, this.StorageWartimeEnergyBuffer),
-        }).pop() as StructureStorage) ?? null);
+      const state = this.TickCache;
+      if (state.usableStorage !== undefined) return state.usableStorage;
+      const storage = this.storage;
+      const usable =
+        storage !== undefined &&
+        Filters.UsableStorage(storage, this.StorageWartimeEnergyBuffer) &&
+        FilterActive(this, [storage]).length > 0;
+      return (state.usableStorage = usable ? storage : null);
     },
   },
   LastSpawnTick: {
@@ -634,9 +650,10 @@ Object.defineProperties(Room.prototype, {
   WorkableClaimedRooms: {
     configurable: true,
     get(this: Room): Room[] {
-      const workable = this.TickCache.workableClaimedRooms;
-      if (workable.length > 0) return workable;
+      const state = this.TickCache;
+      if (state.workableClaimedRooms !== undefined) return state.workableClaimedRooms;
 
+      const workable: Room[] = [];
       const username = this.colony.username;
       for (const name of this.ClaimedNearby) {
         const roomMemory = Memory.rooms[name];
@@ -687,13 +704,14 @@ Object.defineProperties(Room.prototype, {
           continue;
         }
       }
-      return workable;
+      return (state.workableClaimedRooms = workable);
     },
   },
   WorkableAreaRoomNames: {
     configurable: true,
     get(this: Room): string[] {
-      return [this.name, ...this.WorkableClaimedRooms.map(room => room.name)];
+      const state = this.TickCache;
+      return (state.workableAreaRoomNames ??= [this.name, ...this.WorkableClaimedRooms.map(room => room.name)]);
     },
   },
   IsWorkable: {
@@ -758,11 +776,13 @@ Object.defineProperties(Room.prototype, {
   WorkableClaimedMiningPositions: {
     configurable: true,
     get(this: Room): [Room | string, MiningPosition[]][] {
+      const state = this.TickCache;
+      if (state.workableClaimedMiningPositions !== undefined) return state.workableClaimedMiningPositions;
       const username = this.colony.username;
-      return this.MapWithRoomsInClaimedArea(
+      return (state.workableClaimedMiningPositions = this.MapWithRoomsInClaimedArea(
         cr => (cr instanceof Room ? cr.Mines : username === undefined ? [] : GetMinesForRoom(cr, username)),
         true,
-      );
+      ));
     },
   },
   WorkableClaimedSources: {
@@ -794,14 +814,35 @@ Object.defineProperties(Room.prototype, {
     configurable: true,
     get(this: Room): (StructureExtension | StructureSpawn)[] {
       const state = this.TickCache;
-      if (state.spawnsOrExtensions && state.spawnsOrExtensions.length > 0) return state.spawnsOrExtensions;
-      return (state.spawnsOrExtensions = this.find(FIND_MY_STRUCTURES, { filter: Filters.StructureSpawnOrExtension }));
+      if (state.spawnsOrExtensions !== undefined) return state.spawnsOrExtensions;
+      return (state.spawnsOrExtensions = FilterActive(
+        this,
+        this.find(FIND_MY_STRUCTURES, { filter: Filters.StructureSpawnOrExtension }),
+      ));
     },
   },
   Containers: {
     configurable: true,
     get(this: Room): StructureContainer[] {
       return (this.TickCache.containers ??= this.find(FIND_STRUCTURES, { filter: Filters.StructureContainer }));
+    },
+  },
+  DroppedResources: {
+    configurable: true,
+    get(this: Room): Resource[] {
+      return (this.TickCache.droppedResources ??= this.find(FIND_DROPPED_RESOURCES));
+    },
+  },
+  Tombstones: {
+    configurable: true,
+    get(this: Room): Tombstone[] {
+      return (this.TickCache.tombstones ??= this.find(FIND_TOMBSTONES));
+    },
+  },
+  MyCreeps: {
+    configurable: true,
+    get(this: Room): Creep[] {
+      return (this.TickCache.myCreeps ??= this.find(FIND_MY_CREEPS));
     },
   },
   ConstructionSites: {
@@ -839,13 +880,13 @@ Object.defineProperties(Room.prototype, {
   LinkReceivers: {
     configurable: true,
     get(this: Room): StructureLink[] {
-      return getLinks(this, 'Receivers');
+      return (this.TickCache.linkReceivers ??= getLinks(this, 'Receivers'));
     },
   },
   LinkSenders: {
     configurable: true,
     get(this: Room): StructureLink[] {
-      return getLinks(this, 'Senders');
+      return (this.TickCache.linkSenders ??= getLinks(this, 'Senders'));
     },
   },
   ControllerSign: {
@@ -887,8 +928,7 @@ Room.prototype.GetAssignedCreepsOfRole = function (this: Room, ...roleNames: str
   const cache = this.TickCache.assignedCreepsOfRole;
   const ret: Creep[] = [];
   for (const roleName of roleNames) {
-    if (!cache[roleName] || cache[roleName].length === 0)
-      cache[roleName] = this.AssignedCreeps.filter(c => Filters.CreepRoleName(roleName)(c));
+    cache[roleName] ??= this.AssignedCreeps.filter(Filters.CreepMemoryRoleName(roleName));
     ret.push(...cache[roleName]);
   }
   return ret;
@@ -896,7 +936,7 @@ Room.prototype.GetAssignedCreepsOfRole = function (this: Room, ...roleNames: str
 
 Room.prototype.GetAssignedCreepsOfRoleGroup = function (this: Room, roleGroupName: string): Creep[] {
   const cache = this.TickCache.assignedCreepsOfRoleGroup;
-  return (cache[roleGroupName] ??= this.AssignedCreeps.filter(c => Filters.CreepRoleGroupName(roleGroupName)(c)));
+  return (cache[roleGroupName] ??= this.AssignedCreeps.filter(Filters.CreepRoleGroupName(roleGroupName)));
 };
 
 Room.prototype.AssignedTasks = function* <Task extends CreepTask = CreepTask>(
@@ -1004,6 +1044,21 @@ Room.prototype.AvailableMiningSources = function (this: Room, excluding?: Creep)
   for (const [_room, mines] of this.WorkableClaimedMiningPositions)
     for (const mine of mines) if (!assignedSources.some(amp => amp === mine.source)) ret.push(mine);
   return ret;
+};
+
+Room.prototype.HasWorkableMiningPosition = function (
+  this: Room,
+  source: MiningPosition['source'],
+  pos: MiningPosition['pos'],
+): boolean {
+  const state = this.TickCache;
+  if (state.miningPositionKeys === undefined) {
+    const keys = new Set<string>();
+    for (const [_room, mines] of this.WorkableClaimedMiningPositions)
+      for (const mine of mines) keys.add(`${mine.source}|${mine.pos}`);
+    state.miningPositionKeys = keys;
+  }
+  return state.miningPositionKeys.has(`${source}|${pos}`);
 };
 
 Room.prototype.UnfilledMiningPositions = function (this: Room): MiningPosition[] {
@@ -1211,12 +1266,13 @@ Room.prototype.ReportHostiles = function (this: Room): void {
 
 Room.prototype.GetSpawnableRoles = function (this: Room): SpawnableRoleDetails[] {
   const rolesSpawnable: SpawnableRoleDetails[] = [];
+  const available = this.energyAvailable;
   for (const role of Object.values(this.colony.Roles)) {
+    // Affordability is the cheapest rejection, and most ticks the room cannot afford any body.
+    const body = role.GetNewCreepBody(this);
+    const needed = BodyCost(body);
+    if (available < needed) continue;
     if (role.IsRoleUnderGlobalQuota() && role.IsRoleUnderRoomQuota(this) && role.IsSpawnNeeded(this)) {
-      const body = role.GetNewCreepBody(this);
-      const available = this.energyAvailable;
-      const needed = BodyCost(body);
-      if (available < needed) continue;
       const name = `${role.GetNewCreepName(this)}, ${role.roleName}`;
       rolesSpawnable.push({
         role,

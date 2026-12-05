@@ -63,7 +63,11 @@ export abstract class TargetTask<Target extends Targetable> extends TaskBase imp
   }
 
   get targetRoomPosition(): RoomPosition {
-    return this.target && this.range > 0 ? this.target.pos : DeserializeRoomPosition(this.targetPos);
+    if (this.range > 0) {
+      const target = this.target;
+      if (target) return target.pos;
+    }
+    return DeserializeRoomPosition(this.targetPos);
   }
 
   protected stationaryResult(
@@ -101,12 +105,12 @@ export abstract class TargetTask<Target extends Targetable> extends TaskBase imp
   }
 
   public act(creep: Creep): TaskActionResult | null {
-    const targetPos = DeserializeRoomPosition(this.targetPos);
     const target = this.target;
-    if (target === null || target === undefined)
-      if (targetPos.roomName in Game.rooms)
-        return this.actWhenTargetInvalid(creep, Game.rooms[targetPos.roomName]); // The target is in a visible room, and still can't see it, it must be invalid.
-      else return this.actWhenTargetInNonVisibleRoom(creep, targetPos); // The target is in a non-visible room, it could be invalid or we might just need to move into the room.
+    if (target === null || target === undefined) {
+      const targetPos = DeserializeRoomPosition(this.targetPos);
+      if (targetPos.roomName in Game.rooms) return this.actWhenTargetInvalid(creep, Game.rooms[targetPos.roomName]); // The target is in a visible room, and still can't see it, it must be invalid.
+      return this.actWhenTargetInNonVisibleRoom(creep, targetPos); // The target is in a non-visible room, it could be invalid or we might just need to move into the room.
+    }
 
     if (!this.canContinue(creep)) return null;
     if (!this.isInActionRange(creep, target)) return this.movementResult(ERR_NOT_IN_RANGE, target);
@@ -145,7 +149,13 @@ export abstract class TargetTask<Target extends Targetable> extends TaskBase imp
       return;
     }
 
-    // Check if we're in a different room than the target
+    // A resolved target means its room is visible, so only a missing target needs the room checks.
+    const target = this.target;
+    if (target !== null && target !== undefined) {
+      this.isCompleteFlag = this.isCompleteWhenTargetValid(creep, target);
+      return;
+    }
+
     const targetPos = DeserializeRoomPosition(this.targetPos);
     if (targetPos.roomName !== creep.pos.roomName)
       if (!(targetPos.roomName in Game.rooms)) {
@@ -153,20 +163,13 @@ export abstract class TargetTask<Target extends Targetable> extends TaskBase imp
         return;
       }
 
-    // We're in the same room as the target
-
-    if (this.target === null || this.target === undefined) {
-      if (targetPos.roomName in Game.rooms) {
-        this.isCompleteFlag = this.completeWhenTargetIsNullAndInVisibleRoom;
-        return;
-      } else {
-        Logger.warn('Target is null in a room that is not visible.', { '<creep>': creep, targetPos });
-        this.isCompleteFlag = true;
-        return;
-      }
+    if (targetPos.roomName in Game.rooms) {
+      this.isCompleteFlag = this.completeWhenTargetIsNullAndInVisibleRoom;
+      return;
     }
 
-    this.isCompleteFlag = this.isCompleteWhenTargetValid(creep, this.target);
+    Logger.warn('Target is null in a room that is not visible.', { '<creep>': creep, targetPos });
+    this.isCompleteFlag = true;
   }
 
   // Override for task-specific result handling; the shared completion logic always runs first.

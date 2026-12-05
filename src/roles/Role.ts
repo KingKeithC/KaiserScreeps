@@ -8,7 +8,7 @@ import { Filters, MakeBody, Sorts } from 'utils/Collections';
 import { TryCollectFromAdjacent, TryTransferToAdjacent } from 'utils/CreepUtils';
 import { Logger } from 'utils/Logger';
 import { CreatePendingRepairs, RepairPrioritySelection } from 'utils/RepairUtils';
-import { FirstBodyByEnergyCapacity } from 'utils/RoomUtils';
+import { FilterActive, FirstBodyByEnergyCapacity } from 'utils/RoomUtils';
 
 export interface CreepRole {
   readonly roleName: string;
@@ -237,7 +237,13 @@ export abstract class CreepRoleBase implements CreepRole {
   }
 
   AmbientWorkerTransfers(creep: Creep): boolean {
-    if (TryTransferToAdjacent(creep, creep.NearbySpawnsOrExtensions, [RESOURCE_ENERGY]) === OK) return true;
+    // Nothing to give when empty and nothing can be taken when full, so skip the matching scans.
+    if (
+      creep.store.getUsedCapacity(RESOURCE_ENERGY) > 0 &&
+      TryTransferToAdjacent(creep, creep.NearbySpawnsOrExtensions, [RESOURCE_ENERGY]) === OK
+    )
+      return true;
+    if ((creep.store.getFreeCapacity() ?? 0) <= 0) return false;
     if (TryCollectFromAdjacent(creep, creep.NearbyContainers) === OK) return true;
     if (TryCollectFromAdjacent(creep, creep.NearbyLinkReceivers) === OK) return true;
     if (TryCollectFromAdjacent(creep, creep.NearbyDroppedResources) === OK) return true;
@@ -247,10 +253,9 @@ export abstract class CreepRoleBase implements CreepRole {
   }
 
   TowerNotNearMinersAndNeedingEnergy(creep: Creep, minFreepCapacity = 100): Transfer | null {
-    const towers = creep.AssignedRoom.Towers.filter(
-      st =>
-        st.isActive() &&
-        !(st.pos.findInRange(creep.AssignedRoom.GetAssignedCreepsOfRoleGroup('Miners') ?? [], 1).length > 0),
+    const room = creep.AssignedRoom;
+    const towers = FilterActive(room, room.Towers).filter(
+      st => !(st.pos.findInRange(room.GetAssignedCreepsOfRoleGroup('Miners') ?? [], 1).length > 0),
     );
     const towerSupply = Transfer.supply(
       creep,

@@ -2,6 +2,7 @@ import { Transfer } from 'tasks';
 import { CreepTask } from 'tasks/types';
 import { MakeBody } from 'utils/Collections';
 import { TryTransferToAdjacent } from 'utils/CreepUtils';
+import { FilterActive } from 'utils/RoomUtils';
 import { CreepRole, CreepRoleBase } from './Role';
 
 export class Hauler extends CreepRoleBase implements CreepRole {
@@ -48,14 +49,17 @@ export class Hauler extends CreepRoleBase implements CreepRole {
       if (tower) return tower;
 
       // Or refill the terminal with a base amount of energy
-      const terminal = creep.AssignedRoom.terminal;
-      if (terminal && terminal.isActive() && terminal.store.getUsedCapacity(RESOURCE_ENERGY) <= 20_000)
+      const room = creep.AssignedRoom;
+      const terminal = room.terminal;
+      if (
+        terminal &&
+        FilterActive(room, [terminal]).length > 0 &&
+        terminal.store.getUsedCapacity(RESOURCE_ENERGY) <= 20_000
+      )
         return new Transfer(terminal);
 
       // Or refill lab energy
-      const labs = creep.AssignedRoom.Labs.filter(
-        lab => lab.isActive() && lab.store.getFreeCapacity(RESOURCE_ENERGY) > 0,
-      );
+      const labs = FilterActive(room, room.Labs).filter(lab => lab.store.getFreeCapacity(RESOURCE_ENERGY) > 0);
       for (const lab of labs) return new Transfer(lab);
 
       // Leftover energy or resources can be stored

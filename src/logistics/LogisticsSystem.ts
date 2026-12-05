@@ -45,6 +45,17 @@ export class LogisticsSystem {
     return this.storesIn(roomName).holders;
   }
 
+  // Resource types with at least one collectable source in the given rooms.
+  SourceTypes(roomNames: Room['name'][]): Set<ResourceConstant> {
+    const types = new Set<ResourceConstant>();
+    for (const roomName of roomNames) {
+      const sources = this.rooms.get(roomName)?.sources;
+      if (sources === undefined) continue;
+      for (const resourceType of sources.keys()) types.add(resourceType);
+    }
+    return types;
+  }
+
   // Collectable sources of a resource in the given rooms, with their amounts at the start of the tick.
   Sources(roomNames: Room['name'][], resourceType: ResourceConstant): ContainerAndAmount[] {
     const found: ContainerAndAmount[] = [];
@@ -82,11 +93,11 @@ export class LogisticsSystem {
   private IndexRoom(room: Room): void {
     const stores = this.storesIn(room.name);
 
-    for (const pile of room.find(FIND_DROPPED_RESOURCES)) {
+    for (const pile of room.DroppedResources) {
       stores.holders.set(pile.id, 'source');
       if (pile.amount > 0) addSource(stores, pile.resourceType, pile, pile.amount);
     }
-    for (const tomb of room.find(FIND_TOMBSTONES)) this.IndexStore(stores, tomb, 'source');
+    for (const tomb of room.Tombstones) this.IndexStore(stores, tomb, 'source');
     for (const ruin of room.find(FIND_RUINS)) this.IndexStore(stores, ruin, 'source');
 
     for (const structure of room.find(FIND_STRUCTURES)) {

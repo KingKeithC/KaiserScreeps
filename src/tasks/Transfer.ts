@@ -162,10 +162,12 @@ export class Transfer extends TargetTask<ResourceContainer> {
 
     const logistics = creep.colony.Logistics;
     const availableResources = resources.filter(resourceType => {
-      if (creep.FreeCapacity(resourceType) <= 0) return false;
       if (source instanceof Resource && source.resourceType !== resourceType) return false;
+      const stored = storedOf(source, resourceType);
+      if (stored <= 0) return false;
+      if (creep.FreeCapacity(resourceType) <= 0) return false;
       const available =
-        storedOf(source, resourceType) -
+        stored -
         logistics.ledger.Outflow(source.pos.roomName, source.id, resourceType) -
         logistics.ReservedCapacity(source.pos.roomName, source.id);
       return available > 0;
@@ -190,12 +192,15 @@ export class Transfer extends TargetTask<ResourceContainer> {
     if (!Array.isArray(candidatesOrRequest)) {
       const { collect: resources, sameRoom = false, minAmount = 0 } = candidatesOrRequest;
       const logistics = creep.colony.Logistics;
+      const roomNames = creep.AssignedRoom.WorkableAreaRoomNames;
+      const present = logistics.SourceTypes(roomNames);
       for (const resourceType of resources) {
+        if (!present.has(resourceType)) continue;
         if (creep.FreeCapacity(resourceType) <= 0) continue;
 
         const available = new Map<string, number>();
         const sources: ResourceContainer[] = [];
-        for (const [source, amount] of logistics.Sources(creep.AssignedRoom.WorkableAreaRoomNames, resourceType)) {
+        for (const [source, amount] of logistics.Sources(roomNames, resourceType)) {
           if (minAmount > 0 && amount < minAmount) continue;
           if (sameRoom && source.pos.roomName !== creep.AssignedRoom.name) continue;
           const left =

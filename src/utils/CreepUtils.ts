@@ -76,6 +76,7 @@ export function TryCollectFromAdjacent<T extends AnyStoreStructure | Resource | 
   amount?: number,
 ): ScreepsReturnCode {
   if (amount !== undefined && amount <= 0) return ERR_NOT_FOUND;
+  if (sources.length === 0) return ERR_NOT_FOUND;
   for (const source of sources) {
     if (!creep.pos.isNearTo(source)) continue;
     for (const rt of resources) {
@@ -96,6 +97,7 @@ export function TryTransferToAdjacent<T extends AnyStoreStructure | Creep>(
   resources: ResourceConstant[] = RESOURCES_ALL,
   amount?: number,
 ): ScreepsReturnCode {
+  if (targets.length === 0) return ERR_NOT_FOUND;
   for (const resource of resources) {
     if (creep.store.getUsedCapacity(resource) <= 0) continue;
     for (const target of targets)

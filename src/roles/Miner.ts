@@ -44,12 +44,16 @@ export class Miner extends CreepRoleBase implements CreepRole {
       creep.NearbyTowers.reduce((total, tower) => total + tower.store.getFreeCapacity(RESOURCE_ENERGY), 0);
     if (TryCollectFromAdjacent(creep, creep.NearbyContainers, [RESOURCE_ENERGY], linkAndTowerDemand) === OK) return;
 
-    const nearbyWorkersNeedingEnergy = creep.NearbyMyCreepsOfRoleGroup('Workers').filter(c => c.FreeCapacity() > 0);
-    if (TryTransferToAdjacent(creep, nearbyWorkersNeedingEnergy, [RESOURCE_ENERGY]) === OK) return;
+    // Transfers need energy to give, so the neighbour scans only matter while carrying some.
+    if (creep.store.getUsedCapacity(RESOURCE_ENERGY) > 0) {
+      const nearbyWorkersNeedingEnergy = creep.NearbyMyCreepsOfRoleGroup('Workers').filter(c => c.FreeCapacity() > 0);
+      if (TryTransferToAdjacent(creep, nearbyWorkersNeedingEnergy, [RESOURCE_ENERGY]) === OK) return;
 
-    // Alternate between transferring to towers and link senders each tick to balance load
-    if (Game.time % 2 === 0 && TryTransferToAdjacent(creep, creep.NearbyTowers, [RESOURCE_ENERGY]) === OK) return;
-    if (Game.time % 2 === 1 && TryTransferToAdjacent(creep, creep.NearbyLinkSenders, [RESOURCE_ENERGY]) === OK) return;
+      // Alternate between transferring to towers and link senders each tick to balance load
+      if (Game.time % 2 === 0 && TryTransferToAdjacent(creep, creep.NearbyTowers, [RESOURCE_ENERGY]) === OK) return;
+      if (Game.time % 2 === 1 && TryTransferToAdjacent(creep, creep.NearbyLinkSenders, [RESOURCE_ENERGY]) === OK)
+        return;
+    }
 
     if (
       TryCollectFromAdjacent(

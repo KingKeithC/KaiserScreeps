@@ -154,8 +154,7 @@ export const Filters = {
   StructureWallOrRampart: (structure: AnyStructure) =>
     structure.structureType === STRUCTURE_WALL || structure.structureType === STRUCTURE_RAMPART,
   StructureSpawnOrExtension: (structure: AnyStructure): structure is StructureSpawn | StructureExtension =>
-    (structure.structureType === STRUCTURE_SPAWN || structure.structureType === STRUCTURE_EXTENSION) &&
-    structure.isActive(),
+    structure.structureType === STRUCTURE_SPAWN || structure.structureType === STRUCTURE_EXTENSION,
   ConstructionRampartOrWall: (site: ConstructionSite) =>
     site.structureType === STRUCTURE_RAMPART || site.structureType === STRUCTURE_WALL,
   ConstructionType: (structureType: BuildableStructureConstant) => (site: ConstructionSite) =>
@@ -171,8 +170,6 @@ export const Filters = {
     structure.store.getUsedCapacity(RESOURCE_ENERGY) < structure.store.getCapacity(RESOURCE_ENERGY),
   UsableStorage: (structure: AnyStructure, minReserveCapacity = 50_000): structure is StructureStorage =>
     structure.structureType === STRUCTURE_STORAGE &&
-    typeof structure.isActive === 'function' &&
-    structure.isActive() &&
     structure.store.getUsedCapacity(RESOURCE_ENERGY) > minReserveCapacity,
   OverlapsRoad: (pos: RoomPosition) => pos.lookFor(LOOK_STRUCTURES).some(s => s.structureType === STRUCTURE_ROAD),
 } as const;
