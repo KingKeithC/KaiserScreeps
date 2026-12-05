@@ -325,26 +325,32 @@ export class Colony {
   // This is the effectively the loop function invoked each tick.
   private MainLoop(): void {
     if (this.ShouldSkipTick()) return;
-    this.RefreshCaches(); // Must be called before any Creep/Room access on the colony
-    this.Logistics.BeginTick(this.LogisticsScope);
-    this.ReserveAssignedCollections();
 
-    this.CleanupStaleFlags();
-    this.TryGeneratingPixel();
-    this.Trading.OncePerTick();
+    this.StartOfTick();
 
+    for (const room of this.Rooms.values()) room.StartOfTick();
     for (const role of Object.values(this.Roles)) role.StartOfTick();
     for (const creep of this.MyCreeps) creep.StartOfTick();
 
-    this.Rooms.forEach(room => room.TickRoom());
+    this.Rooms.forEach(room => room.Main());
 
-    // Call end of tick for bookkeeping
     for (const creep of this.MyCreeps) creep.EndOfTick();
     for (const role of Object.values(this.Roles)) role.EndOfTick();
+    for (const room of this.Rooms.values()) room.EndOfTick();
 
-    // Delete stale cost matrices
-    for (const room of this.MyRooms) if (room.CostMatrixIsStale) room.ClearStructureDependentData();
+    this.EndOfTick();
+  }
 
+  private StartOfTick(): void {
+    this.RefreshCaches(); // Must be called before any Creep/Room access on the colony
+    this.Logistics.BeginTick(this.FlatMapOverWorkableRooms(room => [room.name]));
+    this.ReserveAssignedCollections();
+    this.CleanupStaleFlags();
+    this.TryGeneratingPixel();
+    this.Trading.StartOfTick();
+  }
+
+  private EndOfTick(): void {
     // Periodically print a report with the state of the colony.
     if (Game.time % this.ColonyStateReportFrequency === 0) this.ColonyStateReport();
 
@@ -352,22 +358,38 @@ export class Colony {
     if (!this.IsSimulation && Game.time % this.StatsFrequency === 0) this.stats = GetColonyStats(this);
   }
 
-  // Owned rooms plus the claimed rooms they work; their stores are indexed each tick.
-  private get LogisticsScope(): string[] {
-    const scope = new Set<string>();
-    for (const room of this.MyRooms) {
-      scope.add(room.name);
-      for (const claimedRoom of room.WorkableClaimedRooms) scope.add(claimedRoom.name);
-    }
-    return Array.from(scope);
-  }
-
+  /**
+   *
+   * Run a mapping function over each visible room we either own or claim.
+   *
+   * Flatten and return the results.
+   *
+   * @param mapper The mapping function to apply to each workable room.
+   * @returns The flattened array of results from applying the mapping function to each workable room.
+   */
   FlatMapOverWorkableRooms<T>(mapper: (room: Room) => T[]): T[] {
     const results: T[] = [];
-    for (const name of this.LogisticsScope) {
-      const room = Game.rooms[name];
-      if (room) results.push(...mapper(room));
+    const mapped = new Set<string>();
+
+    const doMap = (room: Room) => {
+      if (!mapped.has(room.name)) {
+        mapped.add(room.name);
+        results.push(...mapper(room));
+      }
+    };
+
+    // Map each owned room
+    for (const room of this.MyRooms) {
+      doMap(room);
+
+      // And each workable claimed room associated with this owned room
+      for (const claimedRoom of room.WorkableClaimedRooms) {
+        const claimed = Game.rooms[claimedRoom.name];
+        if (!claimed) continue;
+        doMap(claimed);
+      }
     }
+
     return results;
   }
 

@@ -8,6 +8,7 @@ import { CreepTask, DeserializeTask } from 'tasks/types';
 import { DeserializeRoomPosition, Filters, SerializeRoomPosition, Sorts } from 'utils/Collections';
 import { FromEdgeIntoRoom as DirectionIntoRoomFromEdge, EdgeStoodOn, EdgeStoodNextTo } from 'utils/CreepUtils';
 import { Logger } from 'utils/Logger';
+import { GetOrCreateCache, TickCacheBase } from 'utils/TickCache';
 import {
   MoveMode,
   MovePath,
@@ -19,11 +20,9 @@ import {
 
 declare const global: { Colony: Colony };
 
-const nearbyCacheKey = Symbol('nearbyCache');
-const creepStateKey = Symbol('creepState');
+const creepTickCacheKey = Symbol('creepTickCache');
 
-interface NearbyCache {
-  tick: number;
+interface CreepTickCache extends TickCacheBase {
   containers?: StructureContainer[];
   droppedResources?: Resource[];
   tombstones?: Tombstone[];
@@ -33,11 +32,6 @@ interface NearbyCache {
   linkSenders?: StructureLink[];
   towers?: StructureTower[];
   myCreeps?: Creep[];
-}
-
-// Per-tick scratch state; game objects are rebuilt each tick, so this never outlives one.
-interface CreepState {
-  tick: number;
   log?: Logger<Creep>;
   currentTask?: CreepTask | null;
   assignedRoom?: Room;
@@ -52,30 +46,6 @@ interface CreepState {
   tasksAttempted: number;
   // Tasks that finished this tick; reselecting one would repeat the same attempt.
   completedTasks: string[];
-}
-
-function nearbyCache(creep: Creep): NearbyCache {
-  const cachedCreep = creep as Creep & { [nearbyCacheKey]?: NearbyCache };
-  if (cachedCreep[nearbyCacheKey]?.tick !== Game.time) cachedCreep[nearbyCacheKey] = { tick: Game.time };
-  return cachedCreep[nearbyCacheKey];
-}
-
-function creepState(creep: Creep): CreepState {
-  const cachedCreep = creep as Creep & { [creepStateKey]?: CreepState };
-  if (cachedCreep[creepStateKey]?.tick !== Game.time)
-    cachedCreep[creepStateKey] = {
-      tick: Game.time,
-      movedBetweenTicks: false,
-      movedBetweenRooms: false,
-      isStuck: false,
-      movementAttempted: false,
-      actedThisTick: false,
-      jobsAvailable: true,
-      blockMovement: false,
-      tasksAttempted: 0,
-      completedTasks: [],
-    };
-  return cachedCreep[creepStateKey];
 }
 
 function roomPathCost(creep: Creep, roomName: string): number {
@@ -100,6 +70,7 @@ declare global {
   interface Creep {
     readonly colony: Colony;
     readonly log: Logger<Creep>;
+    readonly TickCache: CreepTickCache;
     readonly role: CreepRole;
     currentTask: CreepTask | null;
     readonly NearbyContainers: StructureContainer[];
@@ -158,6 +129,22 @@ declare global {
 }
 
 Object.defineProperties(Creep.prototype, {
+  TickCache: {
+    configurable: true,
+    get(this: Creep): CreepTickCache {
+      return GetOrCreateCache<CreepTickCache>(this, creepTickCacheKey, () => ({
+        movedBetweenTicks: false,
+        movedBetweenRooms: false,
+        isStuck: false,
+        movementAttempted: false,
+        actedThisTick: false,
+        jobsAvailable: true,
+        blockMovement: false,
+        tasksAttempted: 0,
+        completedTasks: [],
+      }));
+    },
+  },
   colony: {
     configurable: true,
     get(): Colony {
@@ -167,8 +154,7 @@ Object.defineProperties(Creep.prototype, {
   log: {
     configurable: true,
     get(this: Creep): Logger<Creep> {
-      const state = creepState(this);
-      return (state.log ??= new Logger(this, { formatArgs: { '<creep>': this } }));
+      return (this.TickCache.log ??= new Logger(this, { formatArgs: { '<creep>': this } }));
     },
   },
   role: {
@@ -182,7 +168,7 @@ Object.defineProperties(Creep.prototype, {
   currentTask: {
     configurable: true,
     get(this: Creep): CreepTask | null {
-      const state = creepState(this);
+      const state = this.TickCache;
       if (state.currentTask) return state.currentTask;
       try {
         return (state.currentTask = DeserializeTask(this.memory.currentTask));
@@ -194,31 +180,31 @@ Object.defineProperties(Creep.prototype, {
       }
     },
     set(this: Creep, value: CreepTask | null) {
-      this.memory.currentTask = creepState(this).currentTask = value;
+      this.memory.currentTask = this.TickCache.currentTask = value;
     },
   },
   NearbyContainers: {
     configurable: true,
     get(this: Creep): StructureContainer[] {
-      return (nearbyCache(this).containers ??= this.room.Containers.filter(container => this.pos.isNearTo(container)));
+      return (this.TickCache.containers ??= this.room.Containers.filter(container => this.pos.isNearTo(container)));
     },
   },
   NearbyDroppedResources: {
     configurable: true,
     get(this: Creep): Resource[] {
-      return (nearbyCache(this).droppedResources ??= this.pos.findInRange(FIND_DROPPED_RESOURCES, 1));
+      return (this.TickCache.droppedResources ??= this.pos.findInRange(FIND_DROPPED_RESOURCES, 1));
     },
   },
   NearbyTombstones: {
     configurable: true,
     get(this: Creep): Tombstone[] {
-      return (nearbyCache(this).tombstones ??= this.pos.findInRange(FIND_TOMBSTONES, 1));
+      return (this.TickCache.tombstones ??= this.pos.findInRange(FIND_TOMBSTONES, 1));
     },
   },
   NearbySpawnsOrExtensions: {
     configurable: true,
     get(this: Creep): (StructureSpawn | StructureExtension)[] {
-      return (nearbyCache(this).spawnsOrExtensions ??= this.room.SpawnsOrExtensions.filter(structure =>
+      return (this.TickCache.spawnsOrExtensions ??= this.room.SpawnsOrExtensions.filter(structure =>
         this.pos.isNearTo(structure),
       ));
     },
@@ -226,25 +212,25 @@ Object.defineProperties(Creep.prototype, {
   NearbyLinkReceivers: {
     configurable: true,
     get(this: Creep): StructureLink[] {
-      return (nearbyCache(this).linkReceivers ??= this.pos.findInRange(this.AssignedRoom.LinkReceivers, 1));
+      return (this.TickCache.linkReceivers ??= this.pos.findInRange(this.AssignedRoom.LinkReceivers, 1));
     },
   },
   NearbyLinkSenders: {
     configurable: true,
     get(this: Creep): StructureLink[] {
-      return (nearbyCache(this).linkSenders ??= this.pos.findInRange(this.AssignedRoom.LinkSenders, 1));
+      return (this.TickCache.linkSenders ??= this.pos.findInRange(this.AssignedRoom.LinkSenders, 1));
     },
   },
   NearbyTowers: {
     configurable: true,
     get(this: Creep): StructureTower[] {
-      return (nearbyCache(this).towers ??= this.pos.findInRange(this.AssignedRoom.Towers, 1));
+      return (this.TickCache.towers ??= this.pos.findInRange(this.AssignedRoom.Towers, 1));
     },
   },
   NearbyMyCreeps: {
     configurable: true,
     get(this: Creep): Creep[] {
-      return (nearbyCache(this).myCreeps ??= this.pos.findInRange(FIND_MY_CREEPS, 1, {
+      return (this.TickCache.myCreeps ??= this.pos.findInRange(FIND_MY_CREEPS, 1, {
         filter: c => c.id !== this.id,
       }));
     },
@@ -264,7 +250,7 @@ Object.defineProperties(Creep.prototype, {
   NearbyUsableStorage: {
     configurable: true,
     get(this: Creep): StructureStorage | null {
-      return (nearbyCache(this).usableStorage ??=
+      return (this.TickCache.usableStorage ??=
         this.AssignedRoom.UsableStorage && this.pos.isNearTo(this.AssignedRoom.UsableStorage)
           ? this.AssignedRoom.UsableStorage
           : null);
@@ -273,7 +259,7 @@ Object.defineProperties(Creep.prototype, {
   AssignedRoom: {
     configurable: true,
     get(this: Creep): Room {
-      const state = creepState(this);
+      const state = this.TickCache;
       if (state.assignedRoom) return state.assignedRoom;
 
       if (!this.memory.room) {
@@ -329,7 +315,7 @@ Object.defineProperties(Creep.prototype, {
   IsStuck: {
     configurable: true,
     get(this: Creep): boolean {
-      return (creepState(this).isStuck ??= false);
+      return (this.TickCache.isStuck ??= false);
     },
   },
   EnergyRatio: {
@@ -350,7 +336,7 @@ Object.defineProperties(Creep.prototype, {
   MovePath: {
     configurable: true,
     get(this: Creep): MovePath | null {
-      const existing = creepState(this).movePath;
+      const existing = this.TickCache.movePath;
       if (existing) return existing;
       if (!this.memory.movePath) return null;
       const serializedPath = this.memory.movePath;
@@ -361,18 +347,18 @@ Object.defineProperties(Creep.prototype, {
         typeof serializedPath.goal !== 'string' ||
         typeof serializedPath.path !== 'string'
       ) {
-        creepState(this).movePath = undefined;
+        this.TickCache.movePath = undefined;
         return null;
       }
-      return (creepState(this).movePath = DeserializeMovePath(serializedPath));
+      return (this.TickCache.movePath = DeserializeMovePath(serializedPath));
     },
     set(this: Creep, value: MovePath | null) {
       if (!value) {
-        creepState(this).movePath = undefined;
+        this.TickCache.movePath = undefined;
         this.memory.movePath = undefined;
         return null;
       }
-      return (creepState(this).movePath = value);
+      return (this.TickCache.movePath = value);
     },
   },
   StuckTicks: {
@@ -490,10 +476,10 @@ Object.defineProperties(Creep.prototype, {
   BlockMovement: {
     configurable: true,
     get(this: Creep): boolean {
-      return creepState(this).blockMovement;
+      return this.TickCache.blockMovement;
     },
     set(this: Creep, value: boolean) {
-      creepState(this).blockMovement = value;
+      this.TickCache.blockMovement = value;
     },
   },
   LastPos: {
@@ -564,7 +550,7 @@ Creep.prototype.OnLastTickOfLife = function (this: Creep): void {
 
 Creep.prototype.StartOfTick = function (this: Creep): void {
   if (this.spawning) return; // Ignore spawning creeps.
-  const state = creepState(this);
+  const state = this.TickCache;
 
   // Invoke callback if we just finished spawning
   if (this.memory.spawning ?? false) {
@@ -637,7 +623,7 @@ Creep.prototype.MoveCreep = function (
   if (!isRoomPathable(this, this.pos.roomName)) {
     const stoodEdge = EdgeStoodOn(this.pos);
     if (stoodEdge) {
-      creepState(this).movementAttempted = true;
+      this.TickCache.movementAttempted = true;
       return OK; // Skip movement so we take the exit back.
     }
 
@@ -662,7 +648,7 @@ Creep.prototype.MoveCreep = function (
   if (!this.MovePath) return ERR_NO_PATH;
 
   // Mark that we are attempting to move this tick
-  creepState(this).movementAttempted = true;
+  this.TickCache.movementAttempted = true;
 
   // Execute the move along the path
   const result = this.moveByPath(this.MovePath.path);
@@ -675,7 +661,7 @@ Creep.prototype.MoveCreep = function (
 };
 
 Creep.prototype.EndOfTick = function (this: Creep): void {
-  const state = creepState(this);
+  const state = this.TickCache;
   this.LastPos = this.pos;
 
   // If we have the ability to heal and are injured or have injured allies nearby, do healing.
@@ -711,7 +697,7 @@ function changeTask(creep: Creep, newTask: CreepTask | null = null): CreepTask |
   newTask ??= creep.AssignedRoom.SelectRoomTask(creep);
   newTask ??= creep.role.SelectNextTask(creep);
 
-  const state = creepState(creep);
+  const state = creep.TickCache;
   if (newTask !== null && state.completedTasks.includes(newTask.toString())) {
     state.jobsAvailable = false;
     return null;
@@ -742,7 +728,7 @@ function changeTask(creep: Creep, newTask: CreepTask | null = null): CreepTask |
 }
 
 function canStillAct(creep: Creep, maxAttempts: number): boolean {
-  const state = creepState(creep);
+  const state = creep.TickCache;
 
   // Don't act if we know we won't find a new job
   if (!state.jobsAvailable) return false;
@@ -772,7 +758,7 @@ function canStillAct(creep: Creep, maxAttempts: number): boolean {
 }
 
 function doTask(creep: Creep, currentTask: CreepTask | null): CreepTask | null {
-  const state = creepState(creep);
+  const state = creep.TickCache;
 
   // Select new Task if no current one, or it's complete
   const task = currentTask === null || currentTask.isCompleteFlag ? changeTask(creep) : currentTask;
@@ -827,7 +813,7 @@ Creep.prototype.DoTasks = function (this: Creep, maxAttempts = 5): void {
 };
 
 Creep.prototype.MoveIntoRoomIfOnEdge = function (this: Creep): void {
-  const state = creepState(this);
+  const state = this.TickCache;
   if (state.movementAttempted) return;
   const awayFromEdge = DirectionIntoRoomFromEdge(EdgeStoodOn(this.pos));
   if (!awayFromEdge) return;

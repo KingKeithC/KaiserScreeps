@@ -24,7 +24,7 @@ export class TradingSystem {
   private lastWatchRefresh = -Infinity;
   readonly WatchRefreshInterval = 100;
 
-  OncePerTick(): void {
+  StartOfTick(): void {
     Memory.terminals ??= {};
     // Gather list of best trades from the market
     // Inspect Terminals lastInventory to determine what can be dealt

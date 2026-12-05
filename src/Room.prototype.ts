@@ -1,6 +1,7 @@
 import { flatten, unique } from 'lodash';
 import type { Colony } from 'Colony';
 import { Colours, RoomPathCosts } from 'Data';
+import type { ClaimCandidateCache } from 'roles/Claimer';
 import type { CreepRole } from 'roles/Role';
 import { Mine, UpgradeController } from 'tasks';
 import type { CreepTask, TaskClass } from 'tasks/types';
@@ -33,14 +34,13 @@ import {
 } from 'utils/RoomUtils';
 import { RingWeight } from 'utils/Position';
 import { SignController } from 'tasks/SignController';
+import { GetOrCreateCache, TickCacheBase } from 'utils/TickCache';
 
 declare const global: { Colony: Colony };
 
-const roomQueryCacheKey = Symbol('roomQueryCache');
+const roomTickCacheKey = Symbol('roomTickCache');
 
-// Per-tick state; game objects are rebuilt each tick, so this never outlives one.
-interface RoomQueryCache {
-  tick: number;
+interface RoomTickCache extends TickCacheBase {
   log?: Logger<Room>;
   hostiles?: Creep[];
   myConstructionSites?: ConstructionSite[];
@@ -61,6 +61,8 @@ interface RoomQueryCache {
   pendingRepairs?: PendingRepairCollection;
   eventsAccumulated: boolean;
   spawnBlocked: boolean;
+  claimCandidates?: ClaimCandidateCache;
+  tryToClaim?: boolean;
 }
 
 interface SpawnableRoleDetails {
@@ -76,25 +78,11 @@ interface SpawnableRoleDetails {
   globalCount: number;
 }
 
-function roomQueryCache(room: Room): RoomQueryCache {
-  const cachedRoom = room as Room & { [roomQueryCacheKey]?: RoomQueryCache };
-  if (cachedRoom[roomQueryCacheKey]?.tick !== Game.time)
-    cachedRoom[roomQueryCacheKey] = {
-      tick: Game.time,
-      assignedCreepsOfRole: {},
-      assignedCreepsOfRoleGroup: {},
-      workableClaimedRooms: [],
-      costMatrixIsStale: false,
-      eventsAccumulated: false,
-      spawnBlocked: false,
-    };
-  return cachedRoom[roomQueryCacheKey];
-}
-
 declare global {
   interface Room {
     readonly colony: Colony;
     readonly log: Logger<Room>;
+    readonly TickCache: RoomTickCache;
     readonly AssignedCreeps: Creep[];
     readonly WorkableClaimedRooms: Room[];
     // This room plus the claimed rooms it works, by name.
@@ -140,7 +128,9 @@ declare global {
     FlatMapOverRoomsInClaimedArea<E>(mapper: (r: Room | string) => E[], includeMainRoom?: boolean): E[];
     CleanupDeadCreeps(): void;
     AcumulateEvents(): void;
-    TickRoom(): void;
+    StartOfTick(): void;
+    EndOfTick(): void;
+    Main(): void;
     RunCreeps(): void;
     RunTowers(): void;
     RunLinks(): void;
@@ -204,6 +194,19 @@ declare global {
 }
 
 Object.defineProperties(Room.prototype, {
+  TickCache: {
+    configurable: true,
+    get(this: Room): RoomTickCache {
+      return GetOrCreateCache<RoomTickCache>(this, roomTickCacheKey, () => ({
+        assignedCreepsOfRole: {},
+        assignedCreepsOfRoleGroup: {},
+        workableClaimedRooms: [],
+        costMatrixIsStale: false,
+        eventsAccumulated: false,
+        spawnBlocked: false,
+      }));
+    },
+  },
   ClaimedNearby: {
     configurable: true,
     get(this: Room): string[] {
@@ -223,31 +226,31 @@ Object.defineProperties(Room.prototype, {
   Hostiles: {
     configurable: true,
     get(this: Room): Creep[] {
-      return (roomQueryCache(this).hostiles ??= this.find(FIND_HOSTILE_CREEPS));
+      return (this.TickCache.hostiles ??= this.find(FIND_HOSTILE_CREEPS));
     },
   },
   MyConstructionSites: {
     configurable: true,
     get(this: Room): ConstructionSite[] {
-      return (roomQueryCache(this).myConstructionSites ??= this.find(FIND_MY_CONSTRUCTION_SITES));
+      return (this.TickCache.myConstructionSites ??= this.find(FIND_MY_CONSTRUCTION_SITES));
     },
   },
   DamagedStructures: {
     configurable: true,
     get(this: Room): AnyStructure[] {
-      return (roomQueryCache(this).damagedStructures ??= this.find(FIND_STRUCTURES, { filter: Filters.Damaged }));
+      return (this.TickCache.damagedStructures ??= this.find(FIND_STRUCTURES, { filter: Filters.Damaged }));
     },
   },
   Towers: {
     configurable: true,
     get(this: Room): StructureTower[] {
-      return (roomQueryCache(this).towers ??= this.find(FIND_MY_STRUCTURES, { filter: Filters.StructureTower }));
+      return (this.TickCache.towers ??= this.find(FIND_MY_STRUCTURES, { filter: Filters.StructureTower }));
     },
   },
   Labs: {
     configurable: true,
     get(this: Room): StructureLab[] {
-      return (roomQueryCache(this).labs ??= this.find(FIND_MY_STRUCTURES, { filter: Filters.StructureLab }));
+      return (this.TickCache.labs ??= this.find(FIND_MY_STRUCTURES, { filter: Filters.StructureLab }));
     },
   },
   HostileStructuresByOwner: {
@@ -282,7 +285,7 @@ Object.defineProperties(Room.prototype, {
   UsableStorage: {
     configurable: true,
     get(this: Room): StructureStorage | null {
-      return (roomQueryCache(this).usableStorage ??=
+      return (this.TickCache.usableStorage ??=
         (this.find(FIND_MY_STRUCTURES, {
           filter: s => Filters.UsableStorage(s, this.StorageWartimeEnergyBuffer),
         }).pop() as StructureStorage) ?? null);
@@ -588,14 +591,14 @@ Object.defineProperties(Room.prototype, {
   log: {
     configurable: true,
     get(this: Room): Logger<Room> {
-      return (roomQueryCache(this).log ??= new Logger(this, { formatArgs: { '<room>': this } }));
+      return (this.TickCache.log ??= new Logger(this, { formatArgs: { '<room>': this } }));
     },
   },
   AssignedCreeps: {
     configurable: true,
     get(this: Room): Creep[] {
       const isAssignedToRoom = Filters.CreepMemoryRoomName(this.name);
-      return (roomQueryCache(this).assignedCreeps ??= Array.from(this.colony.MyCreeps).filter(
+      return (this.TickCache.assignedCreeps ??= Array.from(this.colony.MyCreeps).filter(
         creep => !creep.spawning && isAssignedToRoom(creep),
       ));
     },
@@ -603,7 +606,7 @@ Object.defineProperties(Room.prototype, {
   WorkableClaimedRooms: {
     configurable: true,
     get(this: Room): Room[] {
-      const workable = roomQueryCache(this).workableClaimedRooms;
+      const workable = this.TickCache.workableClaimedRooms;
       if (workable.length > 0) return workable;
       const username = this.colony.username;
 
@@ -689,7 +692,7 @@ Object.defineProperties(Room.prototype, {
   StructuresCostMatrix: {
     configurable: true,
     get(this: Room): CostMatrix {
-      const state = roomQueryCache(this);
+      const state = this.TickCache;
       if (state.structuresCostMatrix !== undefined) return state.structuresCostMatrix;
 
       const globallyCached = this.colony.GetStructureCostMatrix(this.name);
@@ -710,7 +713,7 @@ Object.defineProperties(Room.prototype, {
   CreepsCostMatrix: {
     configurable: true,
     get(this: Room): CostMatrix {
-      const state = roomQueryCache(this);
+      const state = this.TickCache;
       if (state.creepsCostMatrix) return state.creepsCostMatrix;
 
       // Start from the structures matrix
@@ -726,10 +729,10 @@ Object.defineProperties(Room.prototype, {
   CostMatrixIsStale: {
     configurable: true,
     get(this: Room): boolean {
-      return roomQueryCache(this).costMatrixIsStale;
+      return this.TickCache.costMatrixIsStale;
     },
     set(this: Room, value: boolean) {
-      roomQueryCache(this).costMatrixIsStale = value;
+      this.TickCache.costMatrixIsStale = value;
     },
   },
   WorkableClaimedMiningPositions: {
@@ -745,7 +748,7 @@ Object.defineProperties(Room.prototype, {
   WorkableClaimedSources: {
     configurable: true,
     get(this: Room): (Id<Source> | Id<StructureExtractor>)[] {
-      const state = roomQueryCache(this);
+      const state = this.TickCache;
       if (state.workableClaimedSources === undefined) {
         const mineSources = this.WorkableClaimedMiningPositions.map(pair => pair[1].map(mp => mp.source));
         state.workableClaimedSources = unique(flatten(mineSources));
@@ -756,7 +759,7 @@ Object.defineProperties(Room.prototype, {
   SpawnsOrExtensions: {
     configurable: true,
     get(this: Room): (StructureExtension | StructureSpawn)[] {
-      const state = roomQueryCache(this);
+      const state = this.TickCache;
       if (state.spawnsOrExtensions && state.spawnsOrExtensions.length > 0) return state.spawnsOrExtensions;
       return (state.spawnsOrExtensions = this.find(FIND_MY_STRUCTURES, { filter: Filters.StructureSpawnOrExtension }));
     },
@@ -764,7 +767,7 @@ Object.defineProperties(Room.prototype, {
   Containers: {
     configurable: true,
     get(this: Room): StructureContainer[] {
-      return (roomQueryCache(this).containers ??= this.find(FIND_STRUCTURES, { filter: Filters.StructureContainer }));
+      return (this.TickCache.containers ??= this.find(FIND_STRUCTURES, { filter: Filters.StructureContainer }));
     },
   },
   ConstructionSites: {
@@ -790,7 +793,7 @@ Object.defineProperties(Room.prototype, {
   PendingRepairs: {
     configurable: true,
     get(this: Room): PendingRepairCollection {
-      return (roomQueryCache(this).pendingRepairs ??= CreatePendingRepairs(this));
+      return (this.TickCache.pendingRepairs ??= CreatePendingRepairs(this));
     },
   },
   PendingRepairGroup: {
@@ -847,7 +850,7 @@ function notify(message: string): void {
 
 Room.prototype.GetAssignedCreepsOfRole = function (this: Room, ...roleNames: string[]): Creep[] {
   if (roleNames.length === 0) return [];
-  const cache = roomQueryCache(this).assignedCreepsOfRole;
+  const cache = this.TickCache.assignedCreepsOfRole;
   const ret: Creep[] = [];
   for (const roleName of roleNames) {
     if (!cache[roleName] || cache[roleName].length === 0)
@@ -858,7 +861,7 @@ Room.prototype.GetAssignedCreepsOfRole = function (this: Room, ...roleNames: str
 };
 
 Room.prototype.GetAssignedCreepsOfRoleGroup = function (this: Room, roleGroupName: string): Creep[] {
-  const cache = roomQueryCache(this).assignedCreepsOfRoleGroup;
+  const cache = this.TickCache.assignedCreepsOfRoleGroup;
   return (cache[roleGroupName] ??= this.AssignedCreeps.filter(c => Filters.CreepRoleGroupName(roleGroupName)(c)));
 };
 
@@ -890,7 +893,7 @@ Room.prototype.OnClaimBecomesSelfSufficient = function (this: Room, room: Room):
 
 Room.prototype.ClearStructureDependentData = function (this: Room): void {
   this.log.warn('Clearing structure-dependent room data.');
-  const state = roomQueryCache(this);
+  const state = this.TickCache;
 
   // Clear cost matricies
   this.memory.pathfindingCostMatrix = undefined;
@@ -954,7 +957,7 @@ function updateStructuresCostMatrix(room: Room): void {
   for (const s of sources) matrix.set(s.pos.x, s.pos.y, RoomPathCosts.Unwalkable);
 
   // Cache
-  roomQueryCache(room).structuresCostMatrix = room.colony.SetStructureCostMatrix(room.name, matrix);
+  room.TickCache.structuresCostMatrix = room.colony.SetStructureCostMatrix(room.name, matrix);
 
   // Memoize
   room.memory.pathfindingCostMatrix = matrix.serialize();
@@ -1060,7 +1063,7 @@ function eventToName(e: EventConstant): string {
 }
 
 Room.prototype.AcumulateEvents = function (this: Room): void {
-  const state = roomQueryCache(this);
+  const state = this.TickCache;
   if (state.eventsAccumulated) return;
   state.eventsAccumulated = true;
 
@@ -1199,7 +1202,7 @@ Room.prototype.GetSpawnableRoles = function (this: Room): SpawnableRoleDetails[]
 };
 
 Room.prototype.CheckSpawns = function (this: Room): void {
-  const state = roomQueryCache(this);
+  const state = this.TickCache;
   if (state.spawnBlocked) return;
 
   const maxSpawns = this.find(FIND_MY_SPAWNS, { filter: s => !s.spawning }).length;
@@ -1466,7 +1469,16 @@ Room.prototype.SelectRoomTask = function (this: Room, creep: Creep): CreepTask |
   return SignController.GetSigningTask(this.controller, this.ControllerSign);
 };
 
-Room.prototype.TickRoom = function (this: Room): void {
+Room.prototype.StartOfTick = function (this: Room): void {
+  this.TickCache.tryToClaim = this.find(FIND_FLAGS).some(f => f.name.startsWith('Claim') && f.name.endsWith('!!!'));
+};
+
+Room.prototype.EndOfTick = function (this: Room): void {
+  // Delete stale cost matrices
+  if (this.CostMatrixIsStale) this.ClearStructureDependentData();
+};
+
+Room.prototype.Main = function (this: Room): void {
   this.AcumulateEvents();
   this.BuildRoads();
   if (this.colony.MyRooms.has(this)) {
