@@ -1,5 +1,6 @@
 import type { Colony } from 'Colony';
-import { Colours, MAX_PATHABLE_COST, RoomPathCosts } from 'Data';
+import { Colours, DEFAULT_RANGE, MAX_PATHABLE_COST, RoomPathCosts } from 'Data';
+import { flatten } from 'lodash';
 import type { CreepRole } from 'roles/Role';
 import { Mine, Transfer } from 'tasks';
 import { CreepTask, DeserializeTask } from 'tasks/types';
@@ -14,6 +15,8 @@ import {
   DeserializeMovePath,
   SerializeMovePath,
   SerializePath,
+  MoveGoals,
+  MoveGoal,
 } from 'utils/Position';
 
 declare const global: { Colony: Colony };
@@ -129,7 +132,10 @@ declare global {
     MoveCreep(target: RoomPosition | { pos: RoomPosition }, opts?: MoveToOpts): ScreepsReturnCode | typeof OK_MOVE_DONE;
     DoTasks(maxAttempts?: number): void;
     MoveIntoRoomIfOnEdge(): void;
-    FindPath(goal: RoomPosition, range: number): MovePath | null;
+    /** The candidate that is cheapest to reach to within `range`, or null if none is reachable. */
+    FindNearest<T extends _HasRoomPosition>(candidates: T[], range?: number): T | null;
+    FindPath(goals: MoveGoals): [ReturnType<PathFinder['search']>, Room['name'][]];
+    NewMovePath(goals: MoveGoals): MovePath | null;
     IsPathStillValid(path: MovePath | null, targetPos?: RoomPosition, maxTtl?: number): boolean;
     DrawPathInRoom(room: Room): void;
   }
@@ -611,7 +617,7 @@ Creep.prototype.MoveCreep = function (
   opts?: MoveToOpts,
 ): ScreepsReturnCode | typeof OK_MOVE_DONE {
   const targetPos = target instanceof RoomPosition ? target : target.pos;
-  const range = opts?.range ?? 1;
+  const range = opts?.range ?? DEFAULT_RANGE;
 
   // Check for arrival
   if (this.pos.roomName === targetPos.roomName && this.pos.getRangeTo(targetPos) <= range) {
@@ -647,7 +653,10 @@ Creep.prototype.MoveCreep = function (
   // Move is not complete
 
   // Pathfind
-  if (!this.IsPathStillValid(this.MovePath, targetPos) && (this.MovePath = this.FindPath(targetPos, range))) {
+  if (
+    !this.IsPathStillValid(this.MovePath, targetPos) &&
+    (this.MovePath = this.NewMovePath({ pos: targetPos, range }))
+  ) {
     // this.log.debug('MoveCreep: found a new path.', { movePath: SerializeMovePath(this.MovePath) });
   }
 
@@ -849,75 +858,101 @@ Creep.prototype.DrawPathInRoom = function (this: Creep, room: Room): void {
   }
 };
 
-Creep.prototype.FindPath = function (this: Creep, goal: RoomPosition, range: number): MovePath | null {
-  const ret: MovePath = {
-    time: Game.time,
-    goal,
-    origin: this.pos,
-    moveMode: this.MoveMode,
-    range,
+Creep.prototype.FindNearest = function <T extends _HasRoomPosition>(
+  this: Creep,
+  candidates: T[],
+  range = DEFAULT_RANGE,
+): T | null {
+  if (candidates.length === 0) return null;
+  const [result] = this.FindPath(candidates.map(c => ({ pos: c.pos, range })));
+  if (result.incomplete) return null;
+  const end = result.path[result.path.length - 1] ?? this.pos;
+  return candidates.find(c => c.pos.getRangeTo(end) <= range && c.pos.roomName === end.roomName) ?? null;
+};
 
-    // To be filled out later
-    allowedRooms: [],
-    path: [],
-  };
+Creep.prototype.FindPath = function (
+  this: Creep,
+  goals: MoveGoals,
+): [ReturnType<PathFinder['search']>, Room['name'][]] {
+  const origin = this.pos;
+  const goalList: MoveGoal[] =
+    goals instanceof RoomPosition ? [{ pos: goals, range: DEFAULT_RANGE }] : flatten([goals]);
+  const noPath = { path: [], ops: 0, cost: 0, incomplete: true };
 
-  // Either the invalid path was not provided, or we successfully made it back to the
-  // origin room so we can now attempt to find a new path.
+  // With a single remote goal, restrict the search to the cheapest route of rooms.
+  let routeRooms: string[] | undefined;
+  if (goalList.length === 1 && goalList[0].pos.roomName !== origin.roomName) {
+    const goalRoom = goalList[0].pos.roomName;
+    const route = Game.map.findRoute(origin.roomName, goalRoom, {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      routeCallback: (toRoomName, _fromRoomName) =>
+        this.colony.RoomCostCallback(
+          toRoomName,
+          this.OwnedRoomPathCost,
+          this.ClaimedRoomPathCost,
+          this.HighwayRoomPathCost,
+          this.NeutralRoomPathCost,
+          this.NeverSeenRoomPathCost,
+          this.AllyRoomPathCost,
+          this.RivalRoomPathCost,
+          this.InvaderRoomPathCost,
+        ),
+    });
+    if (route === ERR_NO_PATH) return [noPath, []];
+    routeRooms = [origin.roomName].concat(route.map(({ room }) => room));
+    if (routeRooms.concat(goalRoom).some(roomName => !isRoomPathable(this, roomName))) return [noPath, []];
+  }
 
-  const route = Game.map.findRoute(ret.origin.roomName, ret.goal.roomName, {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    routeCallback: (toRoomName, _fromRoomName) =>
-      this.colony.RoomCostCallback(
-        toRoomName,
-        this.OwnedRoomPathCost,
-        this.ClaimedRoomPathCost,
-        this.HighwayRoomPathCost,
-        this.NeutralRoomPathCost,
-        this.NeverSeenRoomPathCost,
-        this.AllyRoomPathCost,
-        this.RivalRoomPathCost,
-        this.InvaderRoomPathCost,
-      ),
-  });
-  if (route === ERR_NO_PATH) return null;
-  ret.allowedRooms = [ret.origin.roomName].concat(route.map(({ room }) => room));
-  if (ret.allowedRooms.concat(ret.goal.roomName).some(roomName => !isRoomPathable(this, roomName))) return null;
+  const allowedRooms: string[] = routeRooms ?? [];
+  const path = PathFinder.search(origin, goals, {
+    maxRooms: routeRooms?.length,
+    plainCost: RoomPathCosts.PlainCost,
+    swampCost: RoomPathCosts.SwampCost,
+    maxCost: this.MoveMode === 'long' ? RoomPathCosts.MaxPathCostLong : RoomPathCosts.MaxPathCostAvoid,
 
-  const search = PathFinder.search(
-    ret.origin,
-    { pos: ret.goal, range: ret.range },
-    {
-      maxRooms: ret.allowedRooms.length,
-      plainCost: RoomPathCosts.PlainCost,
-      swampCost: RoomPathCosts.SwampCost,
-      maxCost: this.MoveMode === 'long' ? RoomPathCosts.MaxPathCostLong : RoomPathCosts.MaxPathCostAvoid,
-
-      roomCallback: name => {
-        if (!ret.allowedRooms.includes(name)) return false;
-        const visibleRoom = Game.rooms[name];
-        if (!visibleRoom) {
-          // Check for saved structre matrix in memory.
-          // Since the room is invisible, we can't tell where creeps are and
-          // can't respect the value of `avoidCreeps`.
-          const mem = Memory.rooms[name];
-          return mem?.pathfindingCostMatrix !== undefined
-            ? PathFinder.CostMatrix.deserialize(mem.pathfindingCostMatrix)
-            : new PathFinder.CostMatrix();
-        }
-        return this.MoveMode === 'long' ? visibleRoom.StructuresCostMatrix : visibleRoom.CreepsCostMatrix;
-      },
+    roomCallback: roomName => {
+      if (routeRooms) {
+        if (!routeRooms.includes(roomName)) return false;
+      } else {
+        if (!isRoomPathable(this, roomName)) return false;
+        allowedRooms.push(roomName);
+      }
+      const visibleRoom = Game.rooms[roomName];
+      if (!visibleRoom) {
+        // Since the room is invisible, we can't tell where creeps are and
+        // can't respect the value of `avoidCreeps`.
+        const mem = Memory.rooms[roomName];
+        return mem?.pathfindingCostMatrix !== undefined
+          ? PathFinder.CostMatrix.deserialize(mem.pathfindingCostMatrix)
+          : new PathFinder.CostMatrix();
+      }
+      return this.MoveMode === 'long' ? visibleRoom.StructuresCostMatrix : visibleRoom.CreepsCostMatrix;
     },
-  );
+  });
 
-  ret.path = search.path;
-  if (ret.path.length === 0) return null;
+  return [path, allowedRooms];
+};
 
-  // At this point path contains the positions we need to moveTo,
-  // but that doesn't include the origin, so prepend it here
-  ret.path.unshift(ret.origin);
+Creep.prototype.NewMovePath = function (this: Creep, goals: MoveGoals): MovePath | null {
+  const [pathFindingResult, allowedRooms] = this.FindPath(goals);
 
-  return ret;
+  if (pathFindingResult.path.length === 0) return null;
+  const goal = pathFindingResult.path[pathFindingResult.path.length - 1];
+  const goalList: MoveGoal[] =
+    goals instanceof RoomPosition ? [{ pos: goals, range: DEFAULT_RANGE }] : flatten([goals]);
+  const reached = goalList.find(g => g.pos.roomName === goal.roomName && g.pos.getRangeTo(goal) <= g.range);
+
+  return {
+    time: Game.time,
+    origin: this.pos,
+    goal: reached?.pos ?? goal,
+    range: reached?.range ?? DEFAULT_RANGE,
+    moveMode: this.MoveMode,
+    allowedRooms,
+    // At this point path contains at least one position we need to moveTo,
+    // but that doesn't include the origin, so prepend it here
+    path: [this.pos].concat(pathFindingResult.path),
+  };
 };
 
 const defaultPathTtl = (path: RoomPosition[]): number => path.length * 2;

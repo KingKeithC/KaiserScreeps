@@ -169,3 +169,5 @@ export const RoomPathCosts = {
   ControllerBiasMin: 4, // Do not bias lower than this cost around the controller
   ControllerBiasFalloff: 1, // Decrease the cost by this much per additional radius
 } as const;
+
+export const DEFAULT_RANGE = 1;

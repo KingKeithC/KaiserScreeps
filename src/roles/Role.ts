@@ -256,14 +256,14 @@ export abstract class CreepRoleBase implements CreepRole {
     const towers = FilterActive(room, room.Towers).filter(
       st => !(st.pos.findInRange(room.GetAssignedCreepsOfRoleGroup('Miners') ?? [], 1).length > 0),
     );
-    const towerSupply = Transfer.Find(creep, { supplyCandidates: towers });
+    const towerSupply = Transfer.Find(creep, { supplyCandidates: towers, minTransferrableAmount: minFreepCapacity });
     if (towerSupply) return towerSupply;
     return null;
   }
 
   CollectFromMiner(creep: Creep): CreepTask | null {
     const miners = creep.AssignedRoom.GetAssignedCreepsOfRole('Miner').filter(m => m.UsedCapacity() > 0);
-    const task = Transfer.Find(creep, { supplyCandidates: miners });
+    const task = Transfer.Find(creep, { collectCandidates: miners });
     if (task) return task;
     return null;
   }
@@ -276,17 +276,20 @@ export abstract class CreepRoleBase implements CreepRole {
   }
 
   NearestConstruction(creep: Creep): Build | null {
-    return Build.nearestPriority(
-      creep,
-      creep.colony.FlatMapOverWorkableRooms(room => room.MyConstructionSites),
-    );
+    const constructions = creep.colony.FlatMapOverWorkableRooms(room => room.MyConstructionSites);
+    const nearest = creep.FindNearest(constructions, 3);
+    return nearest ? new Build(nearest) : null;
   }
 
   NearestRepair(creep: Creep): Repair | null {
-    const currentRepairs = [...creep.colony.AssignedTasks(Repair, creep)];
-    const damagedStructures = creep.colony.FlatMapOverWorkableRooms(room => room.DamagedStructures);
-    const canRepair = damagedStructures.filter(structure => !currentRepairs.some(task => task.target === structure));
-    const nearest = creep.FindNearest(canRepair, 3);
+    const assignedRepairs = [...creep.colony.AssignedTasks(Repair, creep)];
+    const damagedStructures = creep.colony.FlatMapOverWorkableRooms(room =>
+      room.My && room.Towers.length > 0 && room.RepairPriority ? room.RepairPriority : [],
+    );
+    const pendingRepairs = damagedStructures.filter(
+      structure => !assignedRepairs.some(task => task.target === structure),
+    );
+    const nearest = creep.FindNearest(pendingRepairs, 3);
     return nearest ? new Repair(nearest) : null;
   }
 

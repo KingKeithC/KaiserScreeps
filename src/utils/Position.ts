@@ -97,6 +97,12 @@ export const OK_MOVE_DONE = 1 as const;
 
 export type MoveMode = 'long' | 'avoidCreeps';
 
+export interface MoveGoal {
+  pos: RoomPosition;
+  range: number;
+}
+export type MoveGoals = RoomPosition | MoveGoal | MoveGoal[];
+
 export type SerializedPath = string;
 export interface SerializedMovePath {
   origin: RoomPositionString;

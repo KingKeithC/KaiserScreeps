@@ -1,6 +1,5 @@
 import { RegisterTask } from 'tasks/types';
-import { ResourceContainerUsedRatio, RoomPositionString, Sorts } from 'utils/Collections';
-import { PickByLocation } from 'utils/CreepUtils';
+import { ResourceContainerUsedRatio, RoomPositionString } from 'utils/Collections';
 import { Ledger, StoreId } from 'logistics/Ledger';
 import { ResourceContainer } from 'utils/RoomUtils';
 import { TargetTask } from './TargetTask';
@@ -16,15 +15,43 @@ interface TransferLeg {
 
 type TransferArg = RoomPosition | RoomPositionString | TransferEntry;
 
-export interface CollectRequest {
-  collect: ResourceConstant[];
-  sameRoom?: boolean;
-  minAmount?: number;
-}
-
 // Caps each leg; finite so it survives Memory serialization.
 export const MAX_TRANSFER_QUANTITY = 10_000;
 const DEFAULT_ENTRIES: TransferEntry[] = [[RESOURCE_ENERGY, MAX_TRANSFER_QUANTITY]];
+
+/**
+ * Constraints for searching for a transfer Task.
+ */
+export interface TransferConstraints {
+  /**
+   * Candidates to consider depositing resources into.
+   *
+   * If a candidate is null or undefined, it will be ignored.
+   */
+  supplyCandidates?: (ResourceContainer | null | undefined)[];
+
+  /**
+   * Candidates to consider collecting resources from.
+   *
+   * If a candidate is null or undefined, it will be ignored.
+   */
+  collectCandidates?: (ResourceContainer | null | undefined)[];
+
+  /**
+   * List of resources to consider for transfer. Defaults to energy.
+   */
+  resourceTypes?: ResourceConstant[];
+
+  /**
+   * Minimum amount of the resource that must be transferrable for the task to be considered.
+   */
+  minTransferrableAmount?: number;
+
+  /**
+   * Rooms that are allowed for the transfer operation. If not specified, all rooms are allowed.
+   */
+  allowedRooms?: Room['name'][];
+}
 
 /* ------------- Helpers ------------- */
 
@@ -98,15 +125,6 @@ export class Transfer extends TargetTask<ResourceContainer> {
 
   protected static override readonly minRangeToAct = 1;
 
-  // prettier-ignore
-  /** Structures to supply, in priority order, with the number of suppliers each allows at once. */
-  static readonly SupplyPriorities: ((s: (AnyStoreStructure | Creep)) => boolean)[] = [
-    s => s instanceof StructureExtension,
-    s => s instanceof StructureSpawn,
-    s => s instanceof StructureTower,
-    () => true,
-  ];
-
   public readonly legs: TransferLeg[];
 
   public constructor(target: ResourceContainer, ...transfers: TransferEntry[]);
@@ -121,19 +139,19 @@ export class Transfer extends TargetTask<ResourceContainer> {
     this.legs = (entries.length > 0 ? entries : DEFAULT_ENTRIES).map(entry => makeLeg(target, entry));
   }
 
-  /** Withdraw energy from storage, but only while it holds more than the room's wartime buffer. */
-  public static fromStorage(
+  public static FromStorage(
     roomOrCreep: Room | Creep,
-    minBuffer: number,
+    minimumStorageThreshold?: number,
     resourceType: ResourceConstant = RESOURCE_ENERGY,
   ): Transfer | null {
     const room = roomOrCreep instanceof Room ? roomOrCreep : roomOrCreep.AssignedRoom;
+    minimumStorageThreshold ??= room.StorageWartimeEnergyBuffer;
     const storage = room.storage;
     if (storage === undefined) return null;
     const neededAmount = roomOrCreep instanceof Creep ? roomOrCreep.FreeCapacity(resourceType) : MAX_TRANSFER_QUANTITY;
     if (neededAmount <= 0) return null;
     const storedAmount = storage.store.getUsedCapacity(resourceType) ?? 0;
-    const availableAmount = storedAmount - minBuffer;
+    const availableAmount = storedAmount - minimumStorageThreshold;
     if (!availableAmount) return null;
     const transferAmount = Math.min(availableAmount, neededAmount);
     if (transferAmount > 0) return new Transfer(storage, [resourceType, -transferAmount]);
@@ -152,110 +170,87 @@ export class Transfer extends TargetTask<ResourceContainer> {
     return null;
   }
 
-  /** Collect requested resource types from a specific source. */
-  public static collect(
-    creep: Creep,
-    source: ResourceContainer,
-    resources: ResourceConstant[] = RESOURCES_ALL,
-  ): Transfer | null {
-    if (creep.FreeCapacity() <= 0) return null;
+  /** Structures to supply, in priority order. */
+  // prettier-ignore
+  static readonly SupplyPriorities: ((s: ResourceContainer) => boolean)[] = [
+    s => s instanceof StructureExtension,
+    s => s instanceof StructureSpawn,
+    s => s instanceof StructureTower,
+    () => true,
+  ];
 
-    const logistics = creep.colony.Logistics;
-    const availableResources = resources.filter(resourceType => {
-      if (source instanceof Resource && source.resourceType !== resourceType) return false;
-      const stored = storedOf(source, resourceType);
-      if (stored <= 0) return false;
-      if (creep.FreeCapacity(resourceType) <= 0) return false;
-      const available =
-        stored -
-        logistics.ledger.Outflow(source.pos.roomName, source.id, resourceType) -
-        logistics.ReservedCapacity(source.pos.roomName, source.id);
-      return available > 0;
-    });
-    if (availableResources.length === 0) return null;
+  /** Collect from the nearest of `constraints.collectCandidates` that holds any of the requested resources. */
+  public static Collect(collector: Creep, constraints: TransferConstraints = {}): Transfer | null {
+    if (collector.FreeCapacity() <= 0) return null;
 
-    logistics.Reserve(source.pos.roomName, source.id, creep.FreeCapacity());
+    const { resourceTypes = [RESOURCE_ENERGY], minTransferrableAmount = 1, allowedRooms } = constraints;
+    const logistics = collector.colony.Logistics;
+    const takeableFrom = (candidate: ResourceContainer): ResourceConstant[] =>
+      resourceTypes.filter(resourceType => {
+        if (collector.FreeCapacity(resourceType) <= 0) return false;
+        if (candidate instanceof Resource && candidate.resourceType !== resourceType) return false;
+        const available =
+          storedOf(candidate, resourceType) -
+          logistics.ledger.Outflow(candidate.pos.roomName, candidate.id, resourceType) -
+          logistics.ReservedCapacity(candidate.pos.roomName, candidate.id);
+        return available >= minTransferrableAmount;
+      });
+
+    const viable = (constraints.collectCandidates ?? []).filter(
+      (candidate): candidate is ResourceContainer =>
+        !!candidate &&
+        (allowedRooms === undefined || allowedRooms.includes(candidate.pos.roomName)) &&
+        takeableFrom(candidate).length > 0,
+    );
+    const source = collector.FindNearest(viable);
+    if (!source) return null;
+
+    logistics.Reserve(source.pos.roomName, source.id, collector.FreeCapacity());
     return new Transfer(
       source,
-      ...availableResources.map((resourceType): TransferEntry => [resourceType, -MAX_TRANSFER_QUANTITY]),
+      ...takeableFrom(source).map((resourceType): TransferEntry => [resourceType, -MAX_TRANSFER_QUANTITY]),
     );
   }
 
   /**
-   * Deposit into the first priority group with room and under its supplier cap, or collect via a `CollectRequest`.
-   * Both pick by location: current room, assigned room, its claims, then anywhere else.
+   * Find the best Transfer task given the constraints.
+   *
+   * With `collectCandidates`, collects from the nearest of them. Otherwise supplies the first of
+   * `supplyCandidates` (or the assigned room's spawns, extensions, towers, containers and storage) that
+   * has room, in order of priority: extensions, spawns, towers, anything else.
    */
-  public static supply(
-    creep: Creep,
-    candidatesOrRequest: (Creep | AnyStoreStructure)[] | CollectRequest,
-  ): Transfer | null {
-    if (!Array.isArray(candidatesOrRequest)) {
-      const { collect: resources, sameRoom = false, minAmount = 0 } = candidatesOrRequest;
-      const logistics = creep.colony.Logistics;
-      const roomNames = creep.AssignedRoom.WorkableAreaRoomNames;
-      const present = logistics.SourceTypes(roomNames);
-      for (const resourceType of resources) {
-        if (!present.has(resourceType)) continue;
-        if (creep.FreeCapacity(resourceType) <= 0) continue;
+  public static Find(supplier: Creep, constraints: TransferConstraints = {}): Transfer | null {
+    if (constraints.collectCandidates) return Transfer.Collect(supplier, constraints);
 
-        const available = new Map<string, number>();
-        const sources: ResourceContainer[] = [];
-        for (const [source, amount] of logistics.Sources(roomNames, resourceType)) {
-          if (minAmount > 0 && amount < minAmount) continue;
-          if (sameRoom && source.pos.roomName !== creep.AssignedRoom.name) continue;
-          const left =
-            amount -
-            logistics.ledger.Outflow(source.pos.roomName, source.id, resourceType) -
-            logistics.ReservedCapacity(source.pos.roomName, source.id);
-          if (left <= 0) continue;
-          available.set(source.id, left);
-          sources.push(source);
-        }
+    const room = supplier.AssignedRoom;
+    const { resourceTypes = [RESOURCE_ENERGY], minTransferrableAmount = 1, allowedRooms } = constraints;
+    const candidates = (
+      constraints.supplyCandidates ?? [...room.SpawnsOrExtensions, ...room.Towers, ...room.Containers, room.storage]
+    ).filter(
+      (c): c is ResourceContainer =>
+        !!c && canReceive(c) && (allowedRooms === undefined || allowedRooms.includes(c.pos.roomName)),
+    );
 
-        const fullest = (tier: ResourceContainer[]): ResourceContainer | undefined =>
-          [...tier].sort((a, b) => (available.get(a.id) ?? 0) - (available.get(b.id) ?? 0)).pop();
-
-        const transfer = Transfer.pick(creep, resourceType, -1, sources, fullest);
-        if (transfer) return transfer;
-      }
-      return null;
-    }
-
-    if (!creep.HasEnergy) return null;
-
+    const ledger = supplier.colony.Logistics.ledger;
     const suppliersByTarget = new Map<string, number>();
-    for (const task of [...creep.AssignedRoom.AssignedTasks(Transfer, creep)]) {
+    for (const task of [...room.AssignedTasks(Transfer, supplier)]) {
       suppliersByTarget.set(task.targetId, (suppliersByTarget.get(task.targetId) ?? 0) + 1);
     }
 
-    const ledger = creep.colony.Logistics.ledger;
-    for (const matcher of Transfer.SupplyPriorities) {
-      const group = candidatesOrRequest.filter(
-        s =>
-          s.store.getFreeCapacity(RESOURCE_ENERGY) - ledger.Inflow(s.pos.roomName, s.id) > 0 &&
-          matcher(s) &&
-          (suppliersByTarget.get(s.id) ?? 0) === 0,
-      );
-      const transfer = Transfer.pick(creep, RESOURCE_ENERGY, 1, group, tier =>
-        [...tier].sort(Sorts.StoreEnergyRatioAsc).pop(),
-      );
-      if (transfer) return transfer;
+    for (const resourceType of resourceTypes) {
+      if (supplier.UsedCapacity(resourceType) <= 0) continue;
+      for (const matcher of Transfer.SupplyPriorities) {
+        const group = candidates.filter(
+          c =>
+            matcher(c) &&
+            freeOf(c, resourceType) - ledger.Inflow(c.pos.roomName, c.id) >= minTransferrableAmount &&
+            (suppliersByTarget.get(c.id) ?? 0) === 0,
+        );
+        const target = supplier.FindNearest(group);
+        if (target) return new Transfer(target, [resourceType, MAX_TRANSFER_QUANTITY]);
+      }
     }
     return null;
-  }
-
-  // `direction` is 1 to deposit into the chosen target and -1 to take from it; takes reserve the creep's room.
-  private static pick<T extends ResourceContainer>(
-    creep: Creep,
-    resourceType: ResourceConstant,
-    direction: 1 | -1,
-    candidates: T[],
-    rankRemote: (tier: T[]) => T | undefined,
-  ): Transfer | null {
-    const target = PickByLocation(creep, candidates, rankRemote);
-    if (!target) return null;
-    if (direction < 0) creep.colony.Logistics.Reserve(target.pos.roomName, target.id, creep.FreeCapacity(resourceType));
-    return new Transfer(target, [resourceType, direction * MAX_TRANSFER_QUANTITY]);
   }
 
   /** Whether any leg takes resources out of the target, which counts as collection for reservations. */

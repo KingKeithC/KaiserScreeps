@@ -180,7 +180,7 @@ export class SourceTaker extends CreepRoleBase implements CreepRole {
       if (container) {
         const rampart = container.pos.lookFor(LOOK_STRUCTURES).find(Filters.StructureRampart);
         if (rampart) return new Dismantle(rampart);
-        return Transfer.collect(creep, container, RESOURCES_ALL);
+        return Transfer.Find(creep, { collectCandidates: [container], resourceTypes: RESOURCES_ALL });
       }
     }
 

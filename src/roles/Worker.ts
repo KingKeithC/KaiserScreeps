@@ -57,7 +57,7 @@ export class Worker extends CreepRoleBase implements CreepRole {
 
     // ------ GATHER ------
     if (!creep.IsFull) {
-      let gather: CreepTask | null = Transfer.Find(creep, { collectCandidates: [creep.AssignedRoom.storage] });
+      let gather: CreepTask | null = Transfer.FromStorage(creep);
       gather ??= this.CollectFromMiner(creep);
       if (creep.getActiveBodyparts(WORK) > 0) gather ??= Mine.anyUnfilled(creep.AssignedRoom);
       if (gather) return gather;
@@ -68,11 +68,7 @@ export class Worker extends CreepRoleBase implements CreepRole {
     // Log a warning if we found nothing to do
     // Ignore the warning if all the sources are out of energy, as
     // that can cause it to spam when everything is running at peak efficiency
-    const shouldRetire = some(
-      creep.AssignedRoom.FlatMapOverRoomsInClaimedArea(r =>
-        r instanceof Room ? [r.find(FIND_SOURCES_ACTIVE).length > 0] : [false],
-      ),
-    );
+    const shouldRetire = some(creep.colony.FlatMapOverWorkableRooms(r => [r.find(FIND_SOURCES_ACTIVE).length > 0]));
     if (shouldRetire) {
       this.log.warn('No task is available despite active energy sources.', {
         '<creep>': creep,
