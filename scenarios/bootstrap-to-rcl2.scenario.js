@@ -41,16 +41,10 @@ async function run(opts = {}) {
     await world.run();
     exportDiagnostics('bootstrap-to-rcl2', world.report);
     assertBotWorked(world.report);
+    const loggedErrors = world.report.logs.filter(line => line.includes('ERROR'));
+    assert.deepEqual(loggedErrors.slice(0, 3), [], 'the bot must not log errors');
     const finalRCL = await world.getRcl(HOME);
     console.log(`Reached RCL${finalRCL} in ${HOME} after ${world.report.ticksRun} ticks.`);
-    if (finalRCL < TARGET_RCL) {
-      const { metrics, ...summary } = world.report;
-      console.log('Report summary:', JSON.stringify(summary, null, 1).slice(0, 3000));
-      console.log(
-        'Last metrics:',
-        JSON.stringify((metrics?.[HOME] ?? metrics)?.slice?.(-3) ?? metrics, null, 1)?.slice(0, 3000),
-      );
-    }
     assert.ok(finalRCL >= TARGET_RCL, `the room should have made it to RCL${TARGET_RCL}`);
     await assertAndSaveMetrics(
       'bootstrap-to-rcl2',
