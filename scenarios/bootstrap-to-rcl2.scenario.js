@@ -8,7 +8,7 @@ const { assertAndSaveMetrics } = require('./metrics-regression');
 const HOME = 'W0N1';
 const USERNAME = 'bot';
 
-const MAX_TICKS = 1200;
+const MAX_TICKS = 600;
 const EXTENSIONS_ORIGIN = { x: 15, y: 20 };
 const TARGET_RCL = 2;
 
