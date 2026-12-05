@@ -3,7 +3,7 @@
 const { createWorld, spec } = require('screeps-integration-tests');
 const { assertBotWorked } = require('screeps-integration-tests/assertions');
 const { MOVE } = require('screeps-integration-tests/constants');
-const { makeBody } = require('./util');
+const { makeBody, exportDiagnostics } = require('./util');
 
 const MAX_TICKS = 50;
 
@@ -30,6 +30,7 @@ async function run(opts = {}) {
 
   try {
     await world.run();
+    exportDiagnostics('labs-reverse-reaction', world.report);
     assertBotWorked(world.report);
   } finally {
     await world.dispose();

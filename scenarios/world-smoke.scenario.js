@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const { createWorld, spec } = require('screeps-integration-tests');
 const { assertBotWorked, assertNoErrors } = require('screeps-integration-tests/assertions');
+const { exportDiagnostics } = require('./util');
 
 const ROOM = 'W0N1';
 const USERNAME = 'bot';
@@ -21,6 +22,7 @@ async function run(opts = {}) {
 
   try {
     await world.run();
+    exportDiagnostics('world-smoke', world.report);
     assertBotWorked(world.report);
     assertNoErrors(world.report);
     assert.equal(world.report.ticksRun, 10);

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { createWorld, spec } = require('screeps-integration-tests');
 const { assertBotWorked } = require('screeps-integration-tests/assertions');
 const { MOVE } = require('screeps-integration-tests/constants');
-const { posOf, posEqual } = require('./util');
+const { posOf, posEqual, exportDiagnostics } = require('./util');
 
 const MAX_TICKS = 50;
 
@@ -158,6 +158,7 @@ async function run(opts = {}) {
 
   try {
     await world.run();
+    exportDiagnostics('oscilating-long-move', world.report);
     assertBotWorked(world.report);
     assert.ok(
       world.report.ticksRun > 10,

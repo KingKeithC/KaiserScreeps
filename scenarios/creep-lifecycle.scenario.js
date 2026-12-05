@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const { createWorld, spec } = require('screeps-integration-tests');
 const { assertNoErrors } = require('screeps-integration-tests/assertions');
+const { exportDiagnostics } = require('./util');
 const { WORK, MOVE } = require('screeps-integration-tests/constants');
 
 const ROOM = 'W0N1';
@@ -25,6 +26,8 @@ async function run(opts = {}) {
   try {
     await world.spawnCreep(spec.creep(START.x, START.y, { roomName: ROOM, name: CREEP_NAME, body: [WORK, MOVE] }));
     await world.run();
+
+    exportDiagnostics('creep-lifecycle', world.report);
 
     assertNoErrors(world.report);
     const memory = await world.readMemory(USERNAME);

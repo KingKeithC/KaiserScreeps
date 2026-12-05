@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const { createWorld, spec } = require('screeps-integration-tests');
 const { assertBotWorked } = require('screeps-integration-tests/assertions');
+const { exportDiagnostics } = require('./util');
 const { WORK, CARRY, MOVE, CLAIM } = require('screeps-integration-tests/constants');
 const { assertAndSaveMetrics } = require('./metrics-regression');
 
@@ -104,6 +105,7 @@ async function run(opts = {}) {
       USERNAME,
     );
     await world.tick(1);
+    exportDiagnostics('room-claiming', world.report);
     assertBotWorked(world.report);
     const { rooms, flags, unworkedClaims } = await initialState;
 
@@ -124,6 +126,7 @@ async function run(opts = {}) {
 
     // Run to completion
     await world.run();
+    exportDiagnostics('room-claiming', world.report);
     assertBotWorked(world.report);
     console.log(`Finished after ${world.report.ticksRun} ticks.`);
 

@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const { createWorld, spec } = require('screeps-integration-tests');
 const { assertNoErrors } = require('screeps-integration-tests/assertions');
+const { exportDiagnostics } = require('./util');
 const { MOVE, STRUCTURE_CONTROLLER } = require('screeps-integration-tests/constants');
 
 const MAX_TICKS = 55;
@@ -68,6 +69,7 @@ async function run(opts = {}) {
 
   try {
     await world.run();
+    exportDiagnostics('sign-room-controller', world.report);
     assertNoErrors(world.report);
 
     const memory = await world.readMemory(USERNAME);

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { createWorld, spec } = require('screeps-integration-tests');
 const { assertNoErrors } = require('screeps-integration-tests/assertions');
 const { MOVE, INVADER_USER_ID } = require('screeps-integration-tests/constants');
-const { isNearExit, getRangeTo } = require('./util');
+const { isNearExit, getRangeTo, exportDiagnostics } = require('./util');
 
 const USERNAME = 'bot';
 const CREEP_NAME = 'route-test-scout';
@@ -183,6 +183,7 @@ async function run(opts = {}) {
 
   try {
     await world.run();
+    exportDiagnostics('route-pathing', world.report);
     assertNoErrors(world.report);
     assert.ok(world.report.ticksRun < MAX_TICKS, `scenario reached the ${MAX_TICKS}-tick limit without completing`);
     assert.ok(succeeded, 'scout move task did not complete within range of the target');

@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const { createWorld, spec } = require('screeps-integration-tests');
 const { assertBotWorked } = require('screeps-integration-tests/assertions');
+const { exportDiagnostics } = require('./util');
 const { assertAndSaveMetrics } = require('./metrics-regression');
 
 const HOME = 'W0N1';
@@ -38,9 +39,18 @@ async function run(opts = {}) {
 
   try {
     await world.run();
+    exportDiagnostics('bootstrap-to-rcl2', world.report);
     assertBotWorked(world.report);
     const finalRCL = await world.getRcl(HOME);
     console.log(`Reached RCL${finalRCL} in ${HOME} after ${world.report.ticksRun} ticks.`);
+    if (finalRCL < TARGET_RCL) {
+      const { metrics, ...summary } = world.report;
+      console.log('Report summary:', JSON.stringify(summary, null, 1).slice(0, 3000));
+      console.log(
+        'Last metrics:',
+        JSON.stringify((metrics?.[HOME] ?? metrics)?.slice?.(-3) ?? metrics, null, 1)?.slice(0, 3000),
+      );
+    }
     assert.ok(finalRCL >= TARGET_RCL, `the room should have made it to RCL${TARGET_RCL}`);
     await assertAndSaveMetrics(
       'bootstrap-to-rcl2',

@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const { createWorld, spec } = require('screeps-integration-tests');
 const { assertNoErrors } = require('screeps-integration-tests/assertions');
+const { exportDiagnostics } = require('./util');
 const { MOVE } = require('screeps-integration-tests/constants');
 
 const HOME = 'W0N1';
@@ -73,6 +74,7 @@ async function run(opts = {}) {
 
   try {
     await world.run();
+    exportDiagnostics('room-exit', world.report);
     assertNoErrors(world.report);
     assert.ok(observedExit, 'the test creep must reach an exit');
     assert.ok(crossedRoom, 'the test creep must cross into the neighboring room');

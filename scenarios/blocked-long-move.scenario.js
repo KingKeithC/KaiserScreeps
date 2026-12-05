@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { createWorld, spec } = require('screeps-integration-tests');
 const { assertBotWorked } = require('screeps-integration-tests/assertions');
 const { MOVE, INVADER_USER_ID } = require('screeps-integration-tests/constants');
-const { posOf } = require('./util');
+const { posOf, exportDiagnostics } = require('./util');
 
 // const TOP = 1;
 // const TOP_RIGHT = 2;
@@ -113,6 +113,7 @@ async function run(opts = {}) {
     await world.tick(1);
 
     // Assertions at T=1
+    exportDiagnostics('blocked-long-move', world.report);
     assertBotWorked(world.report);
     const botMem1 = await world.readMemory(USERNAME);
     assert.equal(botMem1.clearTasksOnReset, false, 'clearTasksOnReset must set a default value of false');
@@ -140,6 +141,7 @@ async function run(opts = {}) {
     assert.deepEqual(posOf(blocker1), BLOCKER_POS, 'the blocker creep should not have moved');
 
     await world.tick(1);
+    exportDiagnostics('blocked-long-move', world.report);
     assertBotWorked(world.report);
     const blockedCreepMem2 = (await world.readMemory(USERNAME)).creeps[BLOCKED_CREEP];
     const blockedCreep2 = await world.findOne({ room: ROOM, type: 'creep', name: BLOCKED_CREEP });

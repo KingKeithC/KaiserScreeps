@@ -1,8 +1,25 @@
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
+
+const DIAGNOSTICS_DIR = path.join(__dirname, '..', 'diagnostics');
+
+/** Write the world report to diagnostics/ so failed runs can be inspected. Call before the final assertions. */
+function exportDiagnostics(scenario, report) {
+  fs.mkdirSync(DIAGNOSTICS_DIR, { recursive: true });
+  const file = path.join(DIAGNOSTICS_DIR, `${scenario}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+  fs.writeFileSync(
+    file,
+    JSON.stringify(report, (_k, v) => (typeof v === 'bigint' ? v.toString() : v), 2),
+  );
+  return file;
+}
+
 const getRangeTo = (p1, p2) => Math.max(Math.abs(p1.x - p2.x), Math.abs(p1.y - p2.y));
 
 module.exports = {
+  exportDiagnostics,
   getRangeTo,
   makeBody: (...parts) => parts.map(p => ({ type: p, hits: 100 })),
   posOf: hasPos => ({ roomName: hasPos.room, x: hasPos.x, y: hasPos.y }),

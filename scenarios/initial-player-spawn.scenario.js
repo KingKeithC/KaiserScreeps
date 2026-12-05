@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const { createWorld } = require('screeps-integration-tests');
 const { assertBotWorked } = require('screeps-integration-tests/assertions');
+const { exportDiagnostics } = require('./util');
 
 const HOME = 'W0N1';
 const OTHER = 'W0N2';
@@ -38,6 +39,7 @@ async function run(opts = {}) {
     await world.run(1);
 
     // Assert state after initial tick
+    exportDiagnostics('initial-player-spawn', world.report);
     assertBotWorked(world.report);
 
     const spawn = await world.findOne({ room: HOME, type: 'spawn' });
@@ -51,6 +53,7 @@ async function run(opts = {}) {
 
     // Assert state after the MAX_TICKS'th tick
     await world.run();
+    exportDiagnostics('initial-player-spawn', world.report);
     assertBotWorked(world.report);
     assert.equal(world.report.ticksRun, 5, 'the bot must run for all five ticks');
     assert.deepEqual(errorMessages, [], `bot error channel should be empty: ${errorMessages.join('\n')}`);
