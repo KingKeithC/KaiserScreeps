@@ -47,8 +47,9 @@ export class Miner extends CreepRoleBase implements CreepRole {
     const nearbyWorkersNeedingEnergy = creep.NearbyMyCreepsOfRoleGroup('Workers').filter(c => c.FreeCapacity() > 0);
     if (TryTransferToAdjacent(creep, nearbyWorkersNeedingEnergy, [RESOURCE_ENERGY]) === OK) return;
 
-    if (TryTransferToAdjacent(creep, creep.NearbyTowers, [RESOURCE_ENERGY]) === OK) return;
-    if (TryTransferToAdjacent(creep, creep.NearbyLinkSenders, [RESOURCE_ENERGY]) === OK) return;
+    // Alternate between transferring to towers and link senders each tick to balance load
+    if (Game.time % 2 === 0 && TryTransferToAdjacent(creep, creep.NearbyTowers, [RESOURCE_ENERGY]) === OK) return;
+    if (Game.time % 2 === 1 && TryTransferToAdjacent(creep, creep.NearbyLinkSenders, [RESOURCE_ENERGY]) === OK) return;
 
     if (
       TryCollectFromAdjacent(

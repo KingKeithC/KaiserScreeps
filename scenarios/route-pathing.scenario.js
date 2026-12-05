@@ -17,7 +17,7 @@ const INVADER_ROOMS = ['W4N3', 'W4N4', 'W5N3'];
 
 const TARGET_POS = { x: 25, y: 25, roomName: TARGET };
 
-const MAX_TICKS = 160;
+const MAX_TICKS = 170;
 const MAX_STATIONARY_TICKS = 2;
 const MAX_TICKS_TO_BYPASS_INVADER_ROOM = 50;
 

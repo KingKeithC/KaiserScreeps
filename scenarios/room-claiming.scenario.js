@@ -50,7 +50,6 @@ async function run(opts = {}) {
     ],
     memory: 'common',
     memoryOverrides: {
-      rooms: { [ORIGIN]: { roleLimits: { Miner: 2 } } },
       creeps: {
         Worker1: { role: 'Worker', room: ORIGIN, spawning: false },
         Worker2: { role: 'Worker', room: ORIGIN, spawning: false },
