@@ -713,6 +713,7 @@ function changeTask(creep: Creep, newTask: CreepTask | null = null): CreepTask |
 
   const state = creep.TickCache;
   if (newTask !== null && state.completedTasks.includes(newTask.toString())) {
+    creep.log.warn('Selected a task already completed this tick; dropping it.', { newTask });
     state.jobsAvailable = false;
     return null;
   }
@@ -804,7 +805,7 @@ function doTask(creep: Creep, currentTask: CreepTask | null): CreepTask | null {
     // We have to move
     const moveResult = creep.MoveCreep(taskResult.target.pos, { range: taskResult.range });
     if (moveResult === ERR_NO_PATH) {
-      creep.log.debug('Cancelled task due to no path.', { task, taskResult });
+      creep.log.warn('Cancelled task due to no path.', { task, taskResult });
       task.isCompleteFlag = true;
     } else if (moveResult !== ERR_TIRED && moveResult !== OK && moveResult !== OK_MOVE_DONE) {
       creep.log.debug('Unhandled move result.', { moveResult, task, taskResult });

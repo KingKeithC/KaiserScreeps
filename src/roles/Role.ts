@@ -268,11 +268,9 @@ export abstract class CreepRoleBase implements CreepRole {
     return null;
   }
 
-  SelectStashNonEnergyTask(creep: Creep, storage = creep.AssignedRoom.storage): CreepTask | null {
-    if (!storage) return null;
+  SelectStashNonEnergyTask(creep: Creep): CreepTask | null {
     if (!creep.HasNonEnergy || creep.IsEmpty) return null;
-    if (storage.store.getFreeCapacity() === 0) return null;
-    return Transfer.stash(creep, storage);
+    return Transfer.stash(creep);
   }
 
   NearestConstruction(creep: Creep): Build | null {
