@@ -240,10 +240,16 @@ export class Transfer extends TargetTask<ResourceContainer> {
     const resourceTypes = Object.keys(creep.store) as ResourceConstant[];
     const supplyCandidates = [];
 
-    for (const room of creep.colony.MyRooms) {
-      if (!room.storage) continue;
-      if (limitRooms && limitRooms.length > 0 && !limitRooms.includes(room.name)) continue;
-      supplyCandidates.push(room.storage);
+    if (creep.AssignedRoom.UsableStorage) {
+      // If the assigned room has storage, try to transfer there.
+      supplyCandidates.push(creep.AssignedRoom.UsableStorage);
+    } else {
+      // Assigned room has no usable storage, look for storage in other owned rooms.
+      for (const room of creep.colony.MyRooms) {
+        if (!room.storage) continue;
+        if (limitRooms && limitRooms.length > 0 && !limitRooms.includes(room.name)) continue;
+        supplyCandidates.push(room.storage);
+      }
     }
 
     return Transfer.Find(creep, { supplyCandidates, resourceTypes });
