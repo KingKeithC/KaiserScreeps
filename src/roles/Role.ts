@@ -236,18 +236,26 @@ export abstract class CreepRoleBase implements CreepRole {
   }
 
   AmbientWorkerTransfers(creep: Creep): boolean {
-    // Nothing to give when empty and nothing can be taken when full, so skip the matching scans.
+    // Give any energy to spawns
+    if (creep.HasEnergy && TryTransferToAdjacent(creep, creep.NearbySpawnsOrExtensions, [RESOURCE_ENERGY]) === OK)
+      return true;
+
+    // Remaining tasks are to collect resources, which requires the creep to not be full
+    if (creep.IsFull) return false;
+
+    // Collect resources from most usual places
     if (
-      creep.store.getUsedCapacity(RESOURCE_ENERGY) > 0 &&
-      TryTransferToAdjacent(creep, creep.NearbySpawnsOrExtensions, [RESOURCE_ENERGY]) === OK
+      TryCollectFromAdjacent(creep, [
+        ...creep.NearbyContainers,
+        ...creep.NearbyLinkReceivers,
+        ...creep.NearbyDroppedResources,
+        ...creep.NearbyTombstones,
+        ...[creep.NearbyUsableStorage],
+      ]) === OK
     )
       return true;
-    if ((creep.store.getFreeCapacity() ?? 0) <= 0) return false;
-    if (TryCollectFromAdjacent(creep, creep.NearbyContainers) === OK) return true;
-    if (TryCollectFromAdjacent(creep, creep.NearbyLinkReceivers) === OK) return true;
-    if (TryCollectFromAdjacent(creep, creep.NearbyDroppedResources) === OK) return true;
-    if (TryCollectFromAdjacent(creep, creep.NearbyTombstones) === OK) return true;
-    if (creep.NearbyUsableStorage && TryCollectFromAdjacent(creep, [creep.NearbyUsableStorage]) === OK) return true;
+
+    // We didn't collect or transfer anything
     return false;
   }
 
@@ -268,11 +276,6 @@ export abstract class CreepRoleBase implements CreepRole {
     return null;
   }
 
-  SelectStashNonEnergyTask(creep: Creep): CreepTask | null {
-    if (!creep.HasNonEnergy || creep.IsEmpty) return null;
-    return Transfer.stash(creep);
-  }
-
   NearestConstruction(creep: Creep): Build | null {
     const constructions = creep.colony.FlatMapOverWorkableRooms(room => room.MyConstructionSites);
     const nearest = creep.FindNearest(constructions, 3);
@@ -282,7 +285,7 @@ export abstract class CreepRoleBase implements CreepRole {
   NearestRepair(creep: Creep): Repair | null {
     const assignedRepairs = [...creep.colony.AssignedTasks(Repair, creep)];
     const damagedStructures = creep.colony.FlatMapOverWorkableRooms(room =>
-      room.My && room.Towers.length > 0 && room.RepairPriority ? room.RepairPriority : [],
+      room.My && room.Towers.length > 0 ? [] : (room.RepairPriority ?? []),
     );
     const pendingRepairs = damagedStructures.filter(
       structure => !assignedRepairs.some(task => task.target === structure),

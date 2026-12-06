@@ -41,8 +41,11 @@ export class Worker extends CreepRoleBase implements CreepRole {
   SelectNextTask(creep: Creep): CreepTask | null {
     const haulerCount = creep.AssignedRoom.GetAssignedCreepsOfRole('Hauler').length;
 
-    const store = this.SelectStashNonEnergyTask(creep);
-    if (store) return store;
+    // Store any non-energy resources first
+    if (creep.HasNonEnergy) {
+      const storeNonEnergy = Transfer.ToStorage(creep);
+      if (storeNonEnergy) return storeNonEnergy;
+    }
 
     // ------ SUPPLY ------
     if (creep.HasEnergy) {

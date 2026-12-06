@@ -48,7 +48,7 @@ export class Miner extends CreepRoleBase implements CreepRole {
       // Drop it
       for (const resourceType of Object.keys(creep.store) as ResourceConstant[]) {
         if (resourceType === RESOURCE_ENERGY) continue;
-        if (creep.store[resourceType]! > 0) {
+        if (creep.store[resourceType] > 0) {
           creep.drop(resourceType);
         }
       }

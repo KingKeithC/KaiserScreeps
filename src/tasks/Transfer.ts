@@ -229,13 +229,24 @@ export class Transfer extends TargetTask<ResourceContainer> {
     });
   }
 
-  /** Deposit all carried resources into the storage of any owned room. */
-  public static stash(creep: Creep): Transfer | null {
-    const carried = Object.keys(creep.store) as ResourceConstant[];
-    return Transfer.Find(creep, {
-      supplyCandidates: Array.from(creep.colony.MyRooms, room => room.storage),
-      resourceTypes: carried,
-    });
+  /**
+   *
+   * Deposit all carried resources into the storage of any owned room.
+   *
+   * @param creep The creep that will deposit resources into storage.
+   * @returns A Transfer task for depositing resources into storage, or null if no suitable storage is found.
+   */
+  public static ToStorage(creep: Creep, limitRooms?: Room['name'][]): Transfer | null {
+    const resourceTypes = Object.keys(creep.store) as ResourceConstant[];
+    const supplyCandidates = [];
+
+    for (const room of creep.colony.MyRooms) {
+      if (!room.storage) continue;
+      if (limitRooms && limitRooms.length > 0 && !limitRooms.includes(room.name)) continue;
+      supplyCandidates.push(room.storage);
+    }
+
+    return Transfer.Find(creep, { supplyCandidates, resourceTypes });
   }
 
   /** Structures to supply, in priority order. */

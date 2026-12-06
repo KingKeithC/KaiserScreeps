@@ -46,15 +46,13 @@ export function InvertDirection(direction: DirectionConstant): DirectionConstant
   else throw new Error(`Invalid direction: ${direction}`);
 }
 
-export function TryCollectFromAdjacent<T extends AnyStoreStructure | Resource | Ruin | Tombstone | Creep>(
-  creep: Creep,
-  sources: T[],
-  resources: ResourceConstant[] = RESOURCES_ALL,
-  amount?: number,
-): ScreepsReturnCode {
+export function TryCollectFromAdjacent<
+  T extends AnyStoreStructure | Resource | Ruin | Tombstone | Creep | null | undefined,
+>(creep: Creep, sources: T[], resources: ResourceConstant[] = RESOURCES_ALL, amount?: number): ScreepsReturnCode {
   if (amount !== undefined && amount <= 0) return ERR_NOT_FOUND;
   if (sources.length === 0) return ERR_NOT_FOUND;
   for (const source of sources) {
+    if (!source) continue;
     if (!creep.pos.isNearTo(source)) continue;
     for (const rt of resources) {
       if (source instanceof Resource)
@@ -75,7 +73,7 @@ export function TryCollectFromAdjacent<T extends AnyStoreStructure | Resource | 
   return ERR_NOT_FOUND;
 }
 
-export function TryTransferToAdjacent<T extends AnyStoreStructure | Creep>(
+export function TryTransferToAdjacent<T extends AnyStoreStructure | Creep | null | undefined>(
   creep: Creep,
   targets: T[],
   resources: ResourceConstant[] = RESOURCES_ALL,
@@ -84,10 +82,12 @@ export function TryTransferToAdjacent<T extends AnyStoreStructure | Creep>(
   if (targets.length === 0) return ERR_NOT_FOUND;
   for (const resource of resources) {
     if (creep.store.getUsedCapacity(resource) <= 0) continue;
-    for (const target of targets)
+    for (const target of targets) {
+      if (!target) continue;
       if (!creep.pos.isNearTo(target)) continue;
       else if ((target.store.getFreeCapacity(resource) ?? 0) > 0 && creep.transfer(target, resource, amount) === OK)
         return OK;
+    }
   }
   return ERR_NOT_FOUND;
 }

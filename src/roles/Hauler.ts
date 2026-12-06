@@ -36,8 +36,10 @@ export class Hauler extends CreepRoleBase implements CreepRole {
 
   SelectNextTask(creep: Creep): CreepTask | null {
     // Store any non-energy resources first
-    const store = this.SelectStashNonEnergyTask(creep);
-    if (store) return store;
+    if (creep.HasNonEnergy) {
+      const storeNonEnergy = Transfer.ToStorage(creep);
+      if (storeNonEnergy) return storeNonEnergy;
+    }
 
     if (creep.HasEnergy) {
       // Resupply the spawns/extensions
@@ -61,10 +63,6 @@ export class Hauler extends CreepRoleBase implements CreepRole {
       // Or refill lab energy
       const labs = FilterActive(room, room.Labs).filter(lab => lab.store.getFreeCapacity(RESOURCE_ENERGY) > 0);
       for (const lab of labs) return new Transfer(lab);
-
-      // Leftover energy or resources can be stored
-      const storeTask = Transfer.stash(creep);
-      if (storeTask) return storeTask;
     }
 
     if (!creep.IsFull) {
@@ -82,12 +80,27 @@ export class Hauler extends CreepRoleBase implements CreepRole {
         if (linkReceiver) gather = Transfer.Find(creep, { collectCandidates: [linkReceiver] });
       }
 
-      // Or look for any available containers to gather from
+      // Or look for energy sources in the workable area of the assigned room
+      gather ??= Transfer.Find(creep, {
+        collectCandidates: creep.colony.Logistics.Sources(
+          creep.AssignedRoom.WorkableAreaRoomNames,
+          RESOURCE_ENERGY,
+        ).map(source => source[0]),
+        resourceTypes: [RESOURCE_ENERGY],
+      });
+
+      // Or look for any available containers to gather anything else
       gather ??= Transfer.Find(creep, {
         collectCandidates: creep.AssignedRoom.Containers,
         resourceTypes: RESOURCES_ALL,
       });
       if (gather) return gather;
+    }
+
+    // Leftover energy or resources can be stored
+    if (!creep.IsEmpty) {
+      const storeLeftoversTask = Transfer.ToStorage(creep);
+      if (storeLeftoversTask) return storeLeftoversTask;
     }
 
     return null;
@@ -97,15 +110,16 @@ export class Hauler extends CreepRoleBase implements CreepRole {
     const isCollecting =
       creep.CurrentTask && creep.CurrentTask.action === Transfer.action && (creep.CurrentTask as Transfer).hasTake;
 
-    // Only do the ambient transfers if
-    // - we are not currently doing a collect transfer task,
-    // - and we are not empty
-    if (!creep.IsEmpty && !isCollecting) if (this.AmbientWorkerTransfers(creep)) return;
+    // Only do the common transfers if we are not on a collection task
+    if (!isCollecting && this.AmbientWorkerTransfers(creep)) return;
+    if (isCollecting && TryTransferToAdjacent(creep, [creep.NearbyUsableStorage]) === OK) return;
 
+    // Otherwise, try to transfer energy to nearby workers who have free capacity
     if (
+      !creep.IsEmpty &&
       TryTransferToAdjacent(
         creep,
-        creep.NearbyMyCreepsOfRole('Worker').filter(c => c.FreeCapacity() > 0),
+        creep.NearbyMyCreepsOfRole('Worker').filter(c => !c.IsFull),
         [RESOURCE_ENERGY],
       ) === OK
     )
