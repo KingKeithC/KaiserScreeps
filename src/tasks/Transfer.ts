@@ -60,6 +60,11 @@ export interface TransferConstraints {
    * Rooms that are allowed for the transfer operation. If not specified, all rooms are allowed.
    */
   allowedRooms?: Room['name'][];
+
+  /**
+   * Structure types to exclude from consideration as transfer candidates.
+   */
+  excludeStructureTypes?: StructureConstant[];
 }
 
 /* ------------- Helpers ------------- */
@@ -275,9 +280,19 @@ export class Transfer extends TargetTask<ResourceContainer> {
     () => true,
   ];
 
-  /** Collect from `constraints.collectCandidates`; see `Find`. */
+  /**
+   *
+   * Alias for Find which always excludes storage structures from the collection candidates.
+   *
+   * @param collector The creep that will perform the collection.
+   * @param constraints Additional constraints to apply when finding a transfer target.
+   * @returns A Transfer task if a suitable target is found, otherwise null.
+   */
   public static Collect(collector: Creep, constraints: TransferConstraints = {}): Transfer | null {
-    return Transfer.Find(collector, { ...constraints, collectCandidates: constraints.collectCandidates ?? [] });
+    constraints.excludeStructureTypes = constraints.excludeStructureTypes
+      ? constraints.excludeStructureTypes.concat([STRUCTURE_STORAGE])
+      : [STRUCTURE_STORAGE];
+    return Transfer.Find(collector, constraints);
   }
 
   /**
@@ -289,46 +304,86 @@ export class Transfer extends TargetTask<ResourceContainer> {
    * (see `SupplyPriorities` and `CollectPriorities`) with a candidate able to move at least
    * `minTransferrableAmount` wins, and the nearest such candidate is chosen.
    */
-  public static Find(creep: Creep, constraints: TransferConstraints = {}): Transfer | null {
-    const collecting = constraints.collectCandidates !== undefined;
-    const {
-      resourceTypes = [RESOURCE_ENERGY],
-      minTransferrableAmount = 1,
-      allowedRooms,
-      retainAmount = 0,
-    } = constraints;
-    const minAmount = Math.max(minTransferrableAmount, 1);
-    if (collecting && creep.FreeCapacity() <= 0) return null;
+  public static Find(
+    creep: Creep,
+    constraints: TransferConstraints = {},
+    searchArea = [creep.room, creep.AssignedRoom, ...creep.colony.MyRooms],
+    defaultRetainAmount = 0,
+    defaultMinTransferrableAmount = 50,
+    defaultTargetCandidates = (room: Room) => [
+      ...room.SpawnsOrExtensions,
+      ...room.Towers,
+      ...room.Containers,
+      room.storage,
+    ],
+    defaultResourceTypes = [RESOURCE_ENERGY],
+    defaultCollectPriorities = Transfer.CollectPriorities,
+    defaultSupplyPriorities = Transfer.SupplyPriorities,
+  ): Transfer | null {
+    // Get direction of transfer
+    const isCollecting = constraints.collectCandidates !== undefined;
+    const priorities = isCollecting ? defaultCollectPriorities : defaultSupplyPriorities;
 
-    const searchedRooms = Array.from(new Set([creep.room, creep.AssignedRoom, ...creep.colony.MyRooms]));
-    const rawCandidates: (ResourceContainer | null | undefined)[] =
-      constraints.collectCandidates ??
-      constraints.supplyCandidates ??
-      flatten(
-        searchedRooms.map(room => [...room.SpawnsOrExtensions, ...room.Towers, ...room.Containers, room.storage]),
-      );
-    const candidates = rawCandidates.filter(
+    // If collecting, the creep must have free capacity
+    if (isCollecting && creep.IsFull) return null;
+
+    // if supplying, it must have resources to transfer.
+    if (!isCollecting && creep.IsEmpty) return null;
+
+    const {
+      allowedRooms,
+      resourceTypes = defaultResourceTypes,
+      minTransferrableAmount = defaultMinTransferrableAmount,
+      retainAmount = defaultRetainAmount,
+    } = constraints;
+
+    // Filter the search area to only include allowed rooms if specified.
+    if (allowedRooms && allowedRooms.length > 0)
+      searchArea = searchArea.filter(room => allowedRooms.includes(room.name));
+
+    // If no rooms remain in the search area after filtering, no transfer can occur.
+    if (searchArea.length === 0) {
+      creep.log.warn(`No rooms available in search area after filtering by allowedRooms.`);
+      return null;
+    }
+
+    // If the minimum transferrable amount is zero or negative, no transfer can occur.
+    if (minTransferrableAmount === 0) return null;
+    else if (minTransferrableAmount < 0) {
+      creep.log.warn(`Invalid minTransferrableAmount, should be > 0: ${minTransferrableAmount}`);
+      return null;
+    }
+
+    // Get the initial set of target candidates (we already know if it's a supply vs collection task).
+    const candidates: (ResourceContainer | null | undefined)[] =
+      constraints.collectCandidates ?? constraints.supplyCandidates ?? flatten(searchArea.map(defaultTargetCandidates));
+
+    // Filter out invalid candidates based on whether the creep is
+    // collecting or supplying and room restrictions.
+    const validCandidates = candidates.filter(
       (c): c is ResourceContainer =>
-        !!c && (collecting || canReceive(c)) && (allowedRooms === undefined || allowedRooms.includes(c.pos.roomName)),
+        !!c && (isCollecting || canReceive(c)) && (allowedRooms === undefined || allowedRooms.includes(c.pos.roomName)),
     );
 
-    // Supplies already assigned to a target are not doubled up, except on storage which takes many.
+    // Keep track of which targets have already been supplied to avoid over-assigning tasks.
     const supplied = new Set<string>();
-    if (!collecting) for (const task of creep.colony.AssignedTasks(Transfer, creep)) supplied.add(task.targetId);
+    if (!isCollecting) for (const task of creep.colony.AssignedTasks(Transfer, creep)) supplied.add(task.targetId);
 
-    const priorities = collecting ? Transfer.CollectPriorities : Transfer.SupplyPriorities;
-    for (const group of groupByRoom(creep, candidates)) {
-      for (const matches of priorities) {
-        const plans = new Map<ResourceContainer, TransferEntry[]>();
-        for (const candidate of group) {
-          if (!matches(candidate)) continue;
-          if (supplied.has(candidate.id) && !(candidate instanceof StructureStorage)) continue;
+    // Iterate over each room's candidates and attempt to plan a transfer for the highest priority valid target.
+    for (const roomCandidates of groupByRoom(creep, validCandidates)) {
+      if (roomCandidates.length === 0) continue;
+      const plans = new Map<ResourceContainer, TransferEntry[]>();
+      for (const priorityCandidateFilter of priorities) {
+        const priorityRoomCandidates = roomCandidates.filter(priorityCandidateFilter);
+        if (priorityRoomCandidates.length === 0) continue;
+        for (const candidate of priorityRoomCandidates) {
           const retain = typeof retainAmount === 'function' ? retainAmount(candidate) : retainAmount;
-          const planned = collecting
-            ? planCollection(creep, candidate, resourceTypes, minAmount, retain)
-            : planSupply(creep, candidate, resourceTypes, minAmount);
+          const planned = isCollecting
+            ? planCollection(creep, candidate, resourceTypes, minTransferrableAmount, retain)
+            : planSupply(creep, candidate, resourceTypes, minTransferrableAmount);
           if (planned.length > 0) plans.set(candidate, planned);
         }
+
         const target = creep.FindNearest(Array.from(plans.keys()));
         const entries = target && plans.get(target);
         if (target && entries) return new Transfer(target, ...entries);

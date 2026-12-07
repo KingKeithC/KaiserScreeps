@@ -68,32 +68,27 @@ export class Hauler extends CreepRoleBase implements CreepRole {
 
     if (!creep.IsFull) {
       let gather;
+      // Prioritize LinkReceivers
+      const linkReceiver = creep.AssignedRoom.LinkReceivers.find(
+        link => link.isActive() && link.store.getFreeCapacity(RESOURCE_ENERGY) > 0,
+      );
+      if (linkReceiver) gather = Transfer.Find(creep, { collectCandidates: [linkReceiver] });
 
-      // Prioritize gathering from storage when spawns need energy
-      if (creep.AssignedRoom.energyAvailable < creep.AssignedRoom.energyCapacityAvailable)
-        gather = Transfer.FromStorage(creep, 0);
-
-      // Otherwise, prioritize LinkReceivers
-      if (!gather) {
-        const linkReceiver = creep.AssignedRoom.LinkReceivers.find(
-          link => link.isActive() && link.store.getFreeCapacity(RESOURCE_ENERGY) > 0,
-        );
-        if (linkReceiver) gather = Transfer.Find(creep, { collectCandidates: [linkReceiver] });
-      }
-
-      // Or look for energy sources in the workable area of the assigned room
+      // Generally, look for energy in the workable area of the assigned room
       gather ??= Transfer.Find(creep, {
         collectCandidates: creep.colony.Logistics.Sources(
           creep.AssignedRoom.WorkableAreaRoomNames,
           RESOURCE_ENERGY,
         ).map(source => source[0]),
         resourceTypes: [RESOURCE_ENERGY],
+        excludeStructureTypes: [STRUCTURE_STORAGE],
       });
 
-      // Or look for any available containers to gather anything else
+      // But if no energy was found, look for any available containers to gather anything else
       gather ??= Transfer.Find(creep, {
         collectCandidates: creep.AssignedRoom.Containers,
         resourceTypes: RESOURCES_ALL,
+        excludeStructureTypes: [STRUCTURE_STORAGE],
       });
       if (gather) return gather;
     }
