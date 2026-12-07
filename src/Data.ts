@@ -142,6 +142,7 @@ export const RoomPathCosts = {
   Highway: 2,
   Neutral: 3,
   Ally: 7,
+  OtherOwned: Infinity,
   Rival: Infinity,
   NeverSeen: Infinity,
   Invader: Infinity,

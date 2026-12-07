@@ -59,10 +59,8 @@ Room.prototype.Main = function (this: Room): void {
     this.RunCreeps();
     this.CheckSpawns();
     this.colony.Trading.OncePerRoom(this);
-  } else {
-    if (this.LastVisited === undefined || Game.time - this.LastVisited > this.colony.ScoutInterval)
-      RefreshRoomSnapshot(this.colony.ScoutInterval, this);
-  }
+  } else RefreshRoomSnapshot(this.colony.ScoutInterval, this);
+
   this.DrawVisuals();
 };
 

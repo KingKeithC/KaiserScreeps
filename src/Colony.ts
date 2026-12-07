@@ -233,6 +233,7 @@ export class Colony {
     roomName: string,
     ownedRoomCost: number = RoomPathCosts.Owned,
     claimedRoomCost: number = RoomPathCosts.Claimed,
+    otherOwnedRoomCost: number = RoomPathCosts.OtherOwned,
     highwayRoomCost: number = RoomPathCosts.Highway,
     neutralRoomCost: number = RoomPathCosts.Neutral,
     neverVisitedCost: number = RoomPathCosts.NeverSeen,
@@ -240,23 +241,32 @@ export class Colony {
     rivalRoomCost: number = RoomPathCosts.Rival,
     invaderRoomCost: number = RoomPathCosts.Invader,
   ): number {
-    // Lookup saved memory for the room.
-    const mem = Memory.rooms[roomName];
+    const isClaimed = (name: Room['name']) => this.AllClaimedNearby.has(name) || this.HasClaimFlagInRoom(name);
 
-    // Return the cost for an owned room if we own it.
-    if (mem && mem.owner && mem.owner === this.username) return ownedRoomCost;
-
-    // Return the cost for a claimed room, if we claim it via memory or claim flags.
-    if (this.AllClaimedNearby.has(roomName)) return claimedRoomCost;
-    if (this.HasClaimFlagInRoom(roomName)) return claimedRoomCost;
-
-    // Check from most ideal to least ideal.
-    if (mem && mem.owner && this.IsAlly(mem.owner)) return allyRoomCost;
-    if (mem && mem.owner && mem.owner === INVADER_USERNAME) return invaderRoomCost;
-    if (mem && mem.owner && this.IsRival(mem.owner)) return rivalRoomCost;
-    if (mem && !mem.owner) return neutralRoomCost;
-    if (IsAHighway(roomName)) return highwayRoomCost;
-    return neverVisitedCost;
+    const room = Game.rooms[roomName];
+    if (room) {
+      if (room.My) return ownedRoomCost;
+      if (isClaimed(roomName)) return claimedRoomCost;
+      if (room.Owner && this.IsAlly(room.Owner)) return allyRoomCost;
+      if (room.Owner && room.Owner === INVADER_USERNAME) return invaderRoomCost;
+      if (room.Owner && this.IsRival(room.Owner)) return rivalRoomCost;
+      if (room.Owner) return otherOwnedRoomCost;
+      if (IsAHighway(roomName)) return highwayRoomCost;
+      if (!room.Owner) return neutralRoomCost;
+      return neverVisitedCost;
+    } else {
+      // Lookup saved memory for the room.
+      const mem = Memory.rooms[roomName];
+      if (mem && mem.owner === this.username) return ownedRoomCost;
+      if (isClaimed(roomName)) return claimedRoomCost;
+      if (mem && mem.owner && this.IsAlly(mem.owner)) return allyRoomCost;
+      if (mem && mem.owner && mem.owner === INVADER_USERNAME) return invaderRoomCost;
+      if (mem && mem.owner && this.IsRival(mem.owner)) return rivalRoomCost;
+      if (mem && mem.owner) return otherOwnedRoomCost;
+      if (IsAHighway(roomName)) return highwayRoomCost;
+      if (mem && !mem.owner) return neutralRoomCost;
+      return neverVisitedCost;
+    }
   }
 
   /**

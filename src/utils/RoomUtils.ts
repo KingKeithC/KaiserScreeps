@@ -175,7 +175,9 @@ export function GetMiningPositions(room: Room): MiningPosition[] {
 }
 
 export function RefreshRoomSnapshot(ttl: number, room: Room, scoutOrigin?: string): void {
-  if (room.LastVisited && Game.time - room.LastVisited <= ttl) return;
+  // Skip the refresh only if the room has been visited recently.
+  // If the room has no memory, we should proceed with the refresh.
+  if (room.memory && room.memory.lastVisited && Game.time - room.memory.lastVisited <= ttl) return;
 
   let distFromScoutOrigin: number | undefined;
   if (scoutOrigin) distFromScoutOrigin = Game.map.getRoomLinearDistance(room.name, scoutOrigin);
@@ -188,6 +190,7 @@ export function RefreshRoomSnapshot(ttl: number, room: Room, scoutOrigin?: strin
     });
   else Logger.info('Creating scouting report.', { scoutedRoom: room.name, distFromScoutOrigin });
 
+  // Do the actual refresh
   delete room.memory.lastVisited;
   delete room.memory.hasController;
   delete room.memory.numberOfSources;
@@ -200,6 +203,7 @@ export function RefreshRoomSnapshot(ttl: number, room: Room, scoutOrigin?: strin
   delete room.memory.deposit;
   delete room.memory.hostiles;
 
+  // Access room property getters to set default values in memory.
   void [
     room.HasController,
     room.NumberOfSources,

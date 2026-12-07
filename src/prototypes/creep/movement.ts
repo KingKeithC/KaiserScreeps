@@ -3,6 +3,7 @@ import { DEFAULT_RANGE, MAX_PATHABLE_COST, RoomPathCosts } from 'Data';
 import type { MoveGoal, MoveGoals, MoveMode, MovePath, SerializedMovePath, SerializedPath } from 'types/position';
 import { EdgeStoodNextTo, EdgeStoodOn, FromEdgeIntoRoom as DirectionIntoRoomFromEdge } from 'utils/CreepUtils';
 import { DeserializeMovePath, OK_MOVE_DONE, SerializeMovePath, SerializePath } from 'utils/Position';
+import { TargetTask } from 'tasks';
 
 declare global {
   interface CreepMemory {
@@ -16,6 +17,7 @@ declare global {
     neverSeenRoomPathCost?: Creep['NeverSeenRoomPathCost'];
     invaderRoomPathCost?: Creep['InvaderRoomPathCost'];
     claimedRoomPathCost?: Creep['ClaimedRoomPathCost'];
+    otherOwnedRoomPathCost?: Creep['OtherOwnedRoomPathCost'];
     enableSwitchMoveMode?: boolean;
     _move?: {
       dest: { x: RoomPosition['x']; y: RoomPosition['y']; room: Room['name'] };
@@ -30,6 +32,7 @@ declare global {
     MoveMode: MoveMode;
     OwnedRoomPathCost: number;
     ClaimedRoomPathCost: number;
+    OtherOwnedRoomPathCost: number;
     AllyRoomPathCost: number;
     RivalRoomPathCost: number;
     NeutralRoomPathCost: number;
@@ -52,23 +55,21 @@ declare global {
     IsPathStillValid(path: MovePath | null, targetPos?: RoomPosition, maxTtl?: number): boolean;
   }
 }
-
-function roomPathCost(creep: Creep, roomName: string): number {
-  return creep.colony.RoomCostCallback(
-    roomName,
-    creep.OwnedRoomPathCost,
-    creep.ClaimedRoomPathCost,
-    creep.HighwayRoomPathCost,
-    creep.NeutralRoomPathCost,
-    creep.NeverSeenRoomPathCost,
-    creep.AllyRoomPathCost,
-    creep.RivalRoomPathCost,
-    creep.InvaderRoomPathCost,
+function isRoomPathable(creep: Creep, roomName: string, maxPathableCost = MAX_PATHABLE_COST): boolean {
+  return (
+    creep.colony.RoomCostCallback(
+      roomName,
+      creep.OwnedRoomPathCost,
+      creep.ClaimedRoomPathCost,
+      creep.OtherOwnedRoomPathCost,
+      creep.HighwayRoomPathCost,
+      creep.NeutralRoomPathCost,
+      creep.NeverSeenRoomPathCost,
+      creep.AllyRoomPathCost,
+      creep.RivalRoomPathCost,
+      creep.InvaderRoomPathCost,
+    ) <= maxPathableCost
   );
-}
-
-function isRoomPathable(creep: Creep, roomName: string): boolean {
-  return roomPathCost(creep, roomName) <= MAX_PATHABLE_COST;
 }
 
 Object.defineProperties(Creep.prototype, {
@@ -129,6 +130,16 @@ Object.defineProperties(Creep.prototype, {
     },
     set(this: Creep, value: number) {
       this.memory.claimedRoomPathCost = value;
+    },
+  },
+  OtherOwnedRoomPathCost: {
+    // Other owned rooms should have a high cost.
+    configurable: true,
+    get(this: Creep): number {
+      return this.memory.otherOwnedRoomPathCost ?? RoomPathCosts.OtherOwned;
+    },
+    set(this: Creep, value: number) {
+      this.memory.otherOwnedRoomPathCost = value;
     },
   },
   HighwayRoomPathCost: {
@@ -331,12 +342,13 @@ Creep.prototype.NewMovePath = function (this: Creep, goals: MoveGoals): MovePath
   const selectedGoal = goalList.find(
     g => g.pos.roomName === lastStep.roomName && g.pos.getRangeTo(lastStep) <= g.range,
   );
+  const currentTaskRange = this.CurrentTask instanceof TargetTask ? this.CurrentTask.movementRange : undefined;
 
   return {
     time: Game.time,
     origin: this.pos,
     goal: selectedGoal?.pos ?? lastStep,
-    range: selectedGoal?.range ?? DEFAULT_RANGE,
+    range: selectedGoal?.range ?? currentTaskRange ?? DEFAULT_RANGE,
     moveMode: this.MoveMode,
     allowedRooms: searchedRooms,
     // At this point path contains at least one position we need to moveTo,
