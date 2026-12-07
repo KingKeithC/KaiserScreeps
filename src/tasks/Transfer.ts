@@ -286,6 +286,7 @@ export class Transfer extends TargetTask<ResourceContainer> {
    */
   public static Gather(collector: Creep, candidates: Candidate[] = [], options: TransferOptions = {}): Transfer | null {
     options.allowedRooms ??= collector.colony.FlatMapOverWorkableRooms(room => [room.name]);
+    options.excludeStructureTypes ??= [STRUCTURE_STORAGE];
 
     if (candidates.length === 0)
       // Populate default candidates from the workable area
@@ -300,11 +301,7 @@ export class Transfer extends TargetTask<ResourceContainer> {
       return null;
     }
 
-    return Transfer.Find(collector, {
-      ...options,
-      excludeStructureTypes: [STRUCTURE_STORAGE],
-      collectCandidates: candidates,
-    });
+    return Transfer.Find(collector, { ...options, collectCandidates: candidates });
   }
 
   /**

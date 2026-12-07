@@ -71,7 +71,6 @@ export class Worker extends CreepRoleBase implements CreepRole {
     // ------ GATHER ------
     if (!creep.IsFull) {
       let gather: CreepTask | null = Transfer.Gather(creep);
-      gather ??= Transfer.RetrieveEnergyFromStorage(creep);
       gather ??= this.CollectFromMiner(creep);
       if (creep.getActiveBodyparts(WORK) > 0) gather ??= Mine.anyUnfilled(creep.AssignedRoom);
       if (gather) return gather;
