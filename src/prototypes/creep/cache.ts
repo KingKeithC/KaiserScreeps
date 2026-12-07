@@ -14,7 +14,7 @@ export interface CreepTickCache extends TickCacheBase {
   usableStorage?: StructureStorage | null;
   linkSenders?: StructureLink[];
   towers?: StructureTower[];
-  myCreeps?: Creep[];
+  ownedCreeps?: Creep[];
   log?: Logger<Creep>;
   currentTask?: CreepTask | null;
   assignedRoom?: Room;

@@ -20,7 +20,7 @@ declare global {
     readonly Containers: StructureContainer[];
     readonly DroppedResources: Resource[];
     readonly Tombstones: Tombstone[];
-    readonly MyCreeps: Creep[];
+    readonly OwnedCreeps: Creep[];
     readonly ConstructionSites: ConstructionSite[];
     readonly Links: StructureLink[];
     readonly LinkReceivers: StructureLink[];
@@ -133,10 +133,10 @@ Object.defineProperties(Room.prototype, {
       return (this.TickCache.tombstones ??= this.find(FIND_TOMBSTONES));
     },
   },
-  MyCreeps: {
+  OwnedCreeps: {
     configurable: true,
     get(this: Room): Creep[] {
-      return (this.TickCache.myCreeps ??= this.find(FIND_MY_CREEPS));
+      return (this.TickCache.ownedCreeps ??= this.find(FIND_MY_CREEPS));
     },
   },
   ConstructionSites: {

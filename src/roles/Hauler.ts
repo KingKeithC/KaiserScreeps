@@ -45,7 +45,7 @@ export class Hauler extends CreepRoleBase implements CreepRole {
 
     if (creep.HasEnergy) {
       // Resupply the spawns/extensions
-      const spawnSupply = Transfer.Supply(creep, creep.AssignedRoom.SpawnsOrExtensions);
+      const spawnSupply = Transfer.SupplySpawns(creep);
       if (spawnSupply) return spawnSupply;
 
       // Or refill towers needing energy that aren't next to a miner

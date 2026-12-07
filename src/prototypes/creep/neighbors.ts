@@ -45,25 +45,25 @@ Object.defineProperties(Creep.prototype, {
   NearbyLinkReceivers: {
     configurable: true,
     get(this: Creep): StructureLink[] {
-      return (this.TickCache.linkReceivers ??= AdjacentTo(this.pos, this.AssignedRoom.LinkReceivers));
+      return (this.TickCache.linkReceivers ??= AdjacentTo(this.pos, this.room.LinkReceivers));
     },
   },
   NearbyLinkSenders: {
     configurable: true,
     get(this: Creep): StructureLink[] {
-      return (this.TickCache.linkSenders ??= AdjacentTo(this.pos, this.AssignedRoom.LinkSenders));
+      return (this.TickCache.linkSenders ??= AdjacentTo(this.pos, this.room.LinkSenders));
     },
   },
   NearbyTowers: {
     configurable: true,
     get(this: Creep): StructureTower[] {
-      return (this.TickCache.towers ??= AdjacentTo(this.pos, this.AssignedRoom.Towers));
+      return (this.TickCache.towers ??= AdjacentTo(this.pos, this.room.Towers));
     },
   },
   NearbyMyCreeps: {
     configurable: true,
     get(this: Creep): Creep[] {
-      return (this.TickCache.myCreeps ??= AdjacentTo(this.pos, this.room.MyCreeps).filter(c => c.id !== this.id));
+      return (this.TickCache.ownedCreeps ??= AdjacentTo(this.pos, this.room.OwnedCreeps).filter(c => c.id !== this.id));
     },
   },
   NearbyMyCreepsOfRole: {
@@ -81,10 +81,8 @@ Object.defineProperties(Creep.prototype, {
   NearbyUsableStorage: {
     configurable: true,
     get(this: Creep): StructureStorage | null {
-      const state = this.TickCache;
-      if (state.usableStorage !== undefined) return state.usableStorage;
-      const storage = this.AssignedRoom.UsableStorage;
-      return (state.usableStorage = storage !== null && this.pos.isNearTo(storage) ? storage : null);
+      return (this.TickCache.usableStorage ??=
+        this.room.UsableStorage && this.pos.isNearTo(this.room.UsableStorage) ? this.room.UsableStorage : null);
     },
   },
 });

@@ -50,7 +50,7 @@ export class Worker extends CreepRoleBase implements CreepRole {
   }
 
   SelectNextTask(creep: Creep): CreepTask | null {
-    const haulerCount = creep.AssignedRoom.GetAssignedCreepsOfRole('Hauler').length;
+    const haulerCount = creep.AssignedRoom.OwnedCreeps.filter(c => c.role.roleName === 'Hauler').length;
 
     // Store any non-energy resources first
     if (creep.HasNonEnergy) {
@@ -61,7 +61,7 @@ export class Worker extends CreepRoleBase implements CreepRole {
     // ------ SUPPLY ------
     if (creep.HasEnergy) {
       let spend: CreepTask | null = UpgradeController.maintain(creep);
-      if (haulerCount === 0) spend ??= Transfer.Supply(creep, creep.AssignedRoom.SpawnsOrExtensions);
+      if (haulerCount === 0) spend ??= Transfer.SupplySpawns(creep);
       spend ??= this.NearestRepair(creep);
       spend ??= this.NearestConstruction(creep);
       spend ??= UpgradeController.upgrade(creep);

@@ -13,6 +13,7 @@ export interface RoomTickCache extends TickCacheBase {
   repairPriority?: AnyStructure[] | null;
   towers?: StructureTower[];
   labs?: StructureLab[];
+  ownedCreeps?: Creep[];
   assignedCreeps?: Creep[];
   assignedCreepsOfRole: { [roleName: CreepRole['roleName']]: Creep[] };
   assignedCreepsOfRoleGroup: { [roleGroupName: CreepRole['groupName']]: Creep[] };
@@ -28,7 +29,6 @@ export interface RoomTickCache extends TickCacheBase {
   containers?: StructureContainer[];
   droppedResources?: Resource[];
   tombstones?: Tombstone[];
-  myCreeps?: Creep[];
   links?: StructureLink[];
   usableStorage?: StructureStorage | null;
   eventsAccumulated: boolean;

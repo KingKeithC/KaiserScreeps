@@ -319,6 +319,20 @@ export class Transfer extends TargetTask<ResourceContainer> {
 
   /**
    *
+   * Alias to supply energy to all spawns and extensions in the assigned room.
+   *
+   * @param supplier The creep that will supply energy to the spawns and extensions.
+   * @param options Additional constraints to apply when finding a transfer target.
+   * @returns A Transfer task if a suitable target is found, otherwise null.
+   */
+  public static SupplySpawns(supplier: Creep, options: TransferOptions = {}): Transfer | null {
+    options.minTransferrableAmount = 1;
+    options.retainAmount = 0;
+    return Transfer.Supply(supplier, supplier.AssignedRoom.SpawnsOrExtensions, options);
+  }
+
+  /**
+   *
    * Collects energy from the colony's storage in the assigned room,
    * or any other storage structures if the one in the assigned room is not sufficient.
    *
