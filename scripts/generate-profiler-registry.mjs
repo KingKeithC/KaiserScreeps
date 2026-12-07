@@ -141,6 +141,8 @@ ${targetLines.join('\n')}
   }
   writeFileSync(outFile, formatted);
   console.log(`Regenerated ${path.relative(root, outFile)} with ${entries.length} profiler targets.`);
+  console.log(`You should add the updated file to your current or next commit.`);
+  process.exitCode = 1;
 }
 
 main().catch(err => {
