@@ -284,16 +284,19 @@ export class Transfer extends TargetTask<ResourceContainer> {
    * @param options Additional constraints to apply when finding a transfer target.
    * @returns A Transfer task if a suitable target is found, otherwise null.
    */
-  public static Gather(collector: Creep, candidates?: Candidate[], options: TransferOptions = {}): Transfer | null {
-    if (!candidates) {
-      candidates = [];
-      for (const roomName of collector.AssignedRoom.WorkableAreaRoomNames)
-        for (const resourceType of options.resourceTypes ?? RESOURCES_ALL)
-          candidates.push(...collector.colony.Logistics.Sources([roomName], resourceType).map(source => source[0]));
-    }
+  public static Gather(collector: Creep, candidates: Candidate[] = [], options: TransferOptions = {}): Transfer | null {
+    options.allowedRooms ??= collector.colony.FlatMapOverWorkableRooms(room => [room.name]);
+
+    if (candidates.length === 0)
+      // Populate default candidates from the workable area
+      for (const [source, _s] of collector.colony.Logistics.Sources(
+        options.allowedRooms,
+        (options.resourceTypes ??= RESOURCES_ALL),
+      ))
+        candidates.push(source);
 
     if (candidates.length === 0) {
-      collector.log.warn('No collection candidates found for Gather task.');
+      collector.log.warn('No collection candidates found for Gather task.', { transferOptions: options });
       return null;
     }
 
@@ -360,8 +363,8 @@ export class Transfer extends TargetTask<ResourceContainer> {
     } = constraints;
 
     // Filter the search area to only include allowed rooms if specified.
-    if (allowedRooms && allowedRooms.length > 0)
-      searchArea = searchArea.filter(room => allowedRooms.includes(room.name));
+    if (!allowedRooms || allowedRooms.length === 0)
+      searchArea = searchArea.filter(room => !allowedRooms || allowedRooms.includes(room.name));
 
     // If no rooms remain in the search area after filtering, no transfer can occur.
     if (searchArea.length === 0) {
@@ -380,7 +383,7 @@ export class Transfer extends TargetTask<ResourceContainer> {
     const candidates: (ResourceContainer | null | undefined)[] | undefined =
       constraints.collectCandidates ?? constraints.supplyCandidates;
     if (!candidates || candidates.length === 0) {
-      creep.log.warn(`No target candidates specified.`);
+      creep.log.warn(`No target candidates specified.`, { transferOptions: constraints });
       return null;
     }
 

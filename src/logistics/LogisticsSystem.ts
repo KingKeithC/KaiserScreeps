@@ -57,14 +57,19 @@ export class LogisticsSystem {
   }
 
   // Collectable sources of a resource in the given rooms, with their amounts at the start of the tick.
-  Sources(roomNames: Room['name'][], resourceType: ResourceConstant): ContainerAndAmount[] {
-    const found: ContainerAndAmount[] = [];
+  *Sources(
+    roomNames: Room['name'][],
+    resourceTypes: ResourceConstant[],
+  ): Generator<ContainerAndAmount, void, undefined> {
     for (const roomName of roomNames) {
-      const sources = this.rooms.get(roomName)?.sources.get(resourceType);
+      const sources = this.rooms.get(roomName)?.sources;
       if (sources === undefined) continue;
-      for (const entry of sources.values()) found.push(entry);
+      for (const resourceType of resourceTypes) {
+        const bySource = sources.get(resourceType);
+        if (bySource === undefined) continue;
+        for (const entry of bySource.values()) yield entry;
+      }
     }
-    return found;
   }
 
   // Capacity already promised to collectors of a source this tick.

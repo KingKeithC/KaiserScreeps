@@ -34,7 +34,7 @@ export abstract class EnergyBasedQuotaRole extends DynamicQuotaRole {
 
   override RoomTickStart(room: Room): void {
     const sourceEnergy = sum(
-      room.colony.Logistics.Sources(room.WorkableAreaRoomNames, RESOURCE_ENERGY).map(source => source[1]),
+      Array.from(room.colony.Logistics.Sources(room.WorkableAreaRoomNames, [RESOURCE_ENERGY]), source => source[1]),
     );
     const workerEnergy = sum(
       room.GetAssignedCreepsOfRole('Worker').map(creep => creep.store.getUsedCapacity(RESOURCE_ENERGY) ?? 0),
