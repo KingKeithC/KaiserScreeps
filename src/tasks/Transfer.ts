@@ -321,6 +321,21 @@ export class Transfer extends TargetTask<ResourceContainer> {
   }
 
   /**
+   *
+   * Collects energy from the colony's storage in the assigned room,
+   * or any other storage structures if the one in the assigned room is not sufficient.
+   *
+   * @param creep The creep that will collect resources from storage.
+   * @returns A Transfer task if a suitable storage target is found, otherwise null.
+   */
+  public static RetrieveEnergyFromStorage(creep: Creep, respectBuffer = true) {
+    return this.Gather(creep, creep.colony.Storage(creep.AssignedRoom), {
+      resourceTypes: [RESOURCE_ENERGY],
+      retainAmount: respectBuffer ? creep.AssignedRoom.StorageWartimeEnergyBuffer : 0,
+    });
+  }
+
+  /**
    * Finds the best transfer task based on the given constraints and search area.
    *
    * @param creep The creep that will perform the transfer.
