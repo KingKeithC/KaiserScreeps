@@ -233,14 +233,14 @@ export abstract class CreepRoleBase implements CreepRole {
     const towers = FilterActive(room, room.Towers).filter(
       st => !(st.pos.findInRange(room.GetAssignedCreepsOfRoleGroup('Miners') ?? [], 1).length > 0),
     );
-    const towerSupply = Transfer.Find(creep, { supplyCandidates: towers, minTransferrableAmount: minFreepCapacity });
+    const towerSupply = Transfer.Supply(creep, towers, { minTransferrableAmount: minFreepCapacity });
     if (towerSupply) return towerSupply;
     return null;
   }
 
   CollectFromMiner(creep: Creep): CreepTask | null {
     const miners = creep.AssignedRoom.GetAssignedCreepsOfRole('Miner').filter(m => m.UsedCapacity() > 0);
-    const task = Transfer.Find(creep, { collectCandidates: miners });
+    const task = Transfer.Gather(creep, miners);
     if (task) return task;
     return null;
   }

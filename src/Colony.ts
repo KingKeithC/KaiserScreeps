@@ -20,6 +20,8 @@ import { Logger } from 'utils/Logger';
 import { IsAHighway } from 'utils/RoomUtils';
 import { GetProfilerTargets } from 'profiling/ProfilerTargets.generated';
 import { INVADER_USERNAME, RoomPathCosts } from 'Data';
+import { ResourceContainer } from 'types/position';
+import { flatten } from 'lodash';
 
 declare global {
   interface Memory {
@@ -490,6 +492,12 @@ export class Colony {
     this.claimFlagsTick = Game.time;
     this.claimFlags = Object.values(Game.flags).filter(flag => flag.name.startsWith('Claim'));
     this.claimFlagRooms = new Set(this.claimFlags.map(flag => flag.pos.roomName));
+  }
+
+  Storage(room: Room, excludeGivenRoom = false): (ResourceContainer | null)[] {
+    const mapper = (r: Room | Room['name']) => (r instanceof Room ? r.UsableStorage : null);
+    const mapping = room.MapWithRoomsInClaimedArea(mapper, !excludeGivenRoom).map(r => r[1]);
+    return flatten(mapping);
   }
 
   GetClaimFlags(): Flag[] {

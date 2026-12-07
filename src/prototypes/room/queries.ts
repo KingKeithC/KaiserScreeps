@@ -110,12 +110,9 @@ Object.defineProperties(Room.prototype, {
   SpawnsOrExtensions: {
     configurable: true,
     get(this: Room): (StructureExtension | StructureSpawn)[] {
-      const state = this.TickCache;
-      if (state.spawnsOrExtensions !== undefined) return state.spawnsOrExtensions;
-      return (state.spawnsOrExtensions = FilterActive(
-        this,
-        this.find(FIND_MY_STRUCTURES, { filter: Filters.StructureSpawnOrExtension }),
-      ));
+      return (this.TickCache.spawnsOrExtensions ??= this.find(FIND_MY_STRUCTURES, {
+        filter: Filters.StructureSpawnOrExtension,
+      }));
     },
   },
   Containers: {

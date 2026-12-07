@@ -5,6 +5,7 @@ import { TryTransferToAdjacent } from 'utils/CreepUtils';
 import { FilterActive } from 'utils/RoomUtils';
 import { CreepRoleBase } from './Role';
 import type { CreepRole } from 'types/roles';
+import { RESOURCES_NON_ENERGY } from 'Data';
 
 export class Hauler extends CreepRoleBase implements CreepRole {
   override roleName = 'Hauler';
@@ -44,7 +45,7 @@ export class Hauler extends CreepRoleBase implements CreepRole {
 
     if (creep.HasEnergy) {
       // Resupply the spawns/extensions
-      const spawnSupply = Transfer.Find(creep, { supplyCandidates: creep.AssignedRoom.SpawnsOrExtensions });
+      const spawnSupply = Transfer.Supply(creep, creep.AssignedRoom.SpawnsOrExtensions);
       if (spawnSupply) return spawnSupply;
 
       // Or refill towers needing energy that aren't next to a miner
@@ -72,24 +73,11 @@ export class Hauler extends CreepRoleBase implements CreepRole {
       const linkReceiver = creep.AssignedRoom.LinkReceivers.find(
         link => link.isActive() && link.store.getFreeCapacity(RESOURCE_ENERGY) > 0,
       );
-      if (linkReceiver) gather = Transfer.Find(creep, { collectCandidates: [linkReceiver] });
+      if (linkReceiver) gather = Transfer.Gather(creep, [linkReceiver]);
 
-      // Generally, look for energy in the workable area of the assigned room
-      gather ??= Transfer.Find(creep, {
-        collectCandidates: creep.colony.Logistics.Sources(
-          creep.AssignedRoom.WorkableAreaRoomNames,
-          RESOURCE_ENERGY,
-        ).map(source => source[0]),
-        resourceTypes: [RESOURCE_ENERGY],
-        excludeStructureTypes: [STRUCTURE_STORAGE],
-      });
-
-      // But if no energy was found, look for any available containers to gather anything else
-      gather ??= Transfer.Find(creep, {
-        collectCandidates: creep.AssignedRoom.Containers,
-        resourceTypes: RESOURCES_ALL,
-        excludeStructureTypes: [STRUCTURE_STORAGE],
-      });
+      // Look for energy first, and then anything else
+      gather ??= Transfer.Gather(creep, undefined, { resourceTypes: [RESOURCE_ENERGY] });
+      gather ??= Transfer.Gather(creep, undefined, { resourceTypes: RESOURCES_NON_ENERGY });
       if (gather) return gather;
     }
 

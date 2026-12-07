@@ -1,5 +1,4 @@
 import type { Colony } from 'Colony';
-import { flatten } from 'lodash';
 import { RegisterTask } from 'tasks/types';
 import { ResourceContainerUsedRatio } from 'utils/Collections';
 import type { ResourceContainer, RoomPositionString } from 'types/position';
@@ -23,6 +22,8 @@ declare const global: { Colony: Colony };
 export const MAX_TRANSFER_QUANTITY = 10_000;
 const DEFAULT_ENTRIES: TransferEntry[] = [[RESOURCE_ENERGY, MAX_TRANSFER_QUANTITY]];
 
+type Candidate = ResourceContainer | null | undefined;
+
 /**
  * Constraints for searching for a transfer Task.
  */
@@ -32,14 +33,14 @@ export interface TransferConstraints {
    *
    * If a candidate is null or undefined, it will be ignored.
    */
-  supplyCandidates?: (ResourceContainer | null | undefined)[];
+  supplyCandidates?: Candidate[];
 
   /**
    * Candidates to consider collecting resources from.
    *
    * If a candidate is null or undefined, it will be ignored.
    */
-  collectCandidates?: (ResourceContainer | null | undefined)[];
+  collectCandidates?: Candidate[];
 
   /**
    * List of resources to consider for transfer. Defaults to energy.
@@ -66,6 +67,8 @@ export interface TransferConstraints {
    */
   excludeStructureTypes?: StructureConstant[];
 }
+
+export type TransferOptions = Omit<TransferConstraints, 'collectCandidates' | 'supplyCandidates'>;
 
 /* ------------- Helpers ------------- */
 
@@ -221,43 +224,34 @@ export class Transfer extends TargetTask<ResourceContainer> {
     if (taking > 0) global.Colony.Logistics.Reserve(target.pos.roomName, target.id, taking);
   }
 
-  /** Collect from the storage of any owned room, leaving `minimumStorageThreshold` behind. */
-  public static FromStorage(
-    creep: Creep,
-    minimumStorageThreshold?: number,
-    resourceType: ResourceConstant = RESOURCE_ENERGY,
-  ): Transfer | null {
-    return Transfer.Find(creep, {
-      collectCandidates: Array.from(creep.colony.MyRooms, room => room.storage),
-      resourceTypes: [resourceType],
-      retainAmount: minimumStorageThreshold ?? (c => (c as StructureStorage).room.StorageWartimeEnergyBuffer),
-    });
-  }
-
   /**
    *
-   * Deposit all carried resources into the storage of any owned room.
+   * Find the best storage to deposit resources into, prioritizing the assigned room's storage first.
    *
    * @param creep The creep that will deposit resources into storage.
    * @returns A Transfer task for depositing resources into storage, or null if no suitable storage is found.
    */
-  public static ToStorage(creep: Creep, limitRooms?: Room['name'][]): Transfer | null {
-    const resourceTypes = Object.keys(creep.store) as ResourceConstant[];
-    const supplyCandidates = [];
+  public static ToStorage(
+    creep: Creep,
+    resourceTypes = Object.keys(creep.store) as ResourceConstant[],
+    retainAmount: TransferOptions['retainAmount'] = creep.AssignedRoom.StorageWartimeEnergyBuffer,
+    options: TransferOptions = {},
+  ): Transfer | null {
+    const supplyCandidates: StructureStorage[] = [];
 
-    if (creep.AssignedRoom.UsableStorage) {
-      // If the assigned room has storage, try to transfer there.
-      supplyCandidates.push(creep.AssignedRoom.UsableStorage);
-    } else {
-      // Assigned room has no usable storage, look for storage in other owned rooms.
-      for (const room of creep.colony.MyRooms) {
-        if (!room.storage) continue;
-        if (limitRooms && limitRooms.length > 0 && !limitRooms.includes(room.name)) continue;
-        supplyCandidates.push(room.storage);
-      }
+    // If the assigned room has storage, try to transfer there first.
+    if (creep.AssignedRoom.storage && creep.AssignedRoom.storage.store.getFreeCapacity() > 0)
+      supplyCandidates.push(creep.AssignedRoom.storage);
+
+    // Add all other storages from owned rooms
+    for (const room of creep.colony.MyRooms) {
+      if (!room.storage) continue;
+      if (room === creep.AssignedRoom) continue;
+      if (room.storage.store.getFreeCapacity() === 0) continue;
+      supplyCandidates.push(room.storage);
     }
 
-    return Transfer.Find(creep, { supplyCandidates, resourceTypes });
+    return Transfer.Find(creep, { ...options, supplyCandidates, resourceTypes, retainAmount });
   }
 
   /** Structures to supply, in priority order. */
@@ -282,27 +276,61 @@ export class Transfer extends TargetTask<ResourceContainer> {
 
   /**
    *
-   * Alias for Find which always excludes storage structures from the collection candidates.
+   * Alias to invoke Find for just collection candidates.
+   *
+   * Collects Energy from the Workable Area of the assigned room if no specific candidates are provided.
    *
    * @param collector The creep that will perform the collection.
-   * @param constraints Additional constraints to apply when finding a transfer target.
+   * @param options Additional constraints to apply when finding a transfer target.
    * @returns A Transfer task if a suitable target is found, otherwise null.
    */
-  public static Collect(collector: Creep, constraints: TransferConstraints = {}): Transfer | null {
-    constraints.excludeStructureTypes = constraints.excludeStructureTypes
-      ? constraints.excludeStructureTypes.concat([STRUCTURE_STORAGE])
-      : [STRUCTURE_STORAGE];
-    return Transfer.Find(collector, constraints);
+  public static Gather(collector: Creep, candidates?: Candidate[], options: TransferOptions = {}): Transfer | null {
+    if (!candidates) {
+      candidates = [];
+      for (const roomName of collector.AssignedRoom.WorkableAreaRoomNames)
+        for (const resourceType of options.resourceTypes ?? RESOURCES_ALL)
+          candidates.push(...collector.colony.Logistics.Sources([roomName], resourceType).map(source => source[0]));
+    }
+
+    if (candidates.length === 0) {
+      collector.log.warn('No collection candidates found for Gather task.');
+      return null;
+    }
+
+    return Transfer.Find(collector, {
+      ...options,
+      excludeStructureTypes: [STRUCTURE_STORAGE],
+      collectCandidates: candidates,
+    });
   }
 
   /**
-   * Find the best Transfer task given the constraints.
    *
-   * With `collectCandidates`, collects from them; otherwise supplies `supplyCandidates` (default: the
-   * spawns, extensions, towers, containers and storage of every searched room). Rooms are exhausted in
-   * order: the creep's room, its assigned room, then other owned rooms. Within a room the first priority
-   * (see `SupplyPriorities` and `CollectPriorities`) with a candidate able to move at least
-   * `minTransferrableAmount` wins, and the nearest such candidate is chosen.
+   * Alias to invoke Find for just supply candidates.
+   *
+   * @param supplier The creep that will perform the supply.
+   * @param candidates The structures to supply.
+   * @param options Additional constraints to apply when finding a transfer target.
+   * @returns A Transfer task if a suitable target is found, otherwise null.
+   */
+  public static Supply(supplier: Creep, candidates: Candidate[], options: TransferOptions = {}): Transfer | null {
+    return Transfer.Find(supplier, { ...options, supplyCandidates: candidates });
+  }
+
+  /**
+   * Finds the best transfer task based on the given constraints and search area.
+   *
+   * @param creep The creep that will perform the transfer.
+   * @param constraints The constraints to apply when finding a transfer target.
+   * @param searchArea The rooms to search for transfer candidates.
+   * @param defaultRetainAmount The default amount of resources to retain.
+   * @param defaultMinTransferrableAmount The default minimum amount of resources that can be transferred.
+   * @param defaultTargetCandidates The default function to get target candidates in a room.
+   * @param defaultResourceTypes The default resource types to consider.
+   * @param defaultCollectPriorities The default collection priorities.
+   * @param defaultSupplyPriorities The default supply priorities.
+   * @returns A Transfer task if a suitable target is found, otherwise null.
+   *
    */
   public static Find(
     creep: Creep,
@@ -310,13 +338,7 @@ export class Transfer extends TargetTask<ResourceContainer> {
     searchArea = [creep.room, creep.AssignedRoom, ...creep.colony.MyRooms],
     defaultRetainAmount = 0,
     defaultMinTransferrableAmount = 50,
-    defaultTargetCandidates = (room: Room) => [
-      ...room.SpawnsOrExtensions,
-      ...room.Towers,
-      ...room.Containers,
-      room.storage,
-    ],
-    defaultResourceTypes = [RESOURCE_ENERGY],
+    defaultResourceTypes = RESOURCES_ALL,
     defaultCollectPriorities = Transfer.CollectPriorities,
     defaultSupplyPriorities = Transfer.SupplyPriorities,
   ): Transfer | null {
@@ -354,9 +376,13 @@ export class Transfer extends TargetTask<ResourceContainer> {
       return null;
     }
 
-    // Get the initial set of target candidates (we already know if it's a supply vs collection task).
-    const candidates: (ResourceContainer | null | undefined)[] =
-      constraints.collectCandidates ?? constraints.supplyCandidates ?? flatten(searchArea.map(defaultTargetCandidates));
+    // Get the initial set of target candidates
+    const candidates: (ResourceContainer | null | undefined)[] | undefined =
+      constraints.collectCandidates ?? constraints.supplyCandidates;
+    if (!candidates || candidates.length === 0) {
+      creep.log.warn(`No target candidates specified.`);
+      return null;
+    }
 
     // Filter out invalid candidates based on whether the creep is
     // collecting or supplying and room restrictions.
@@ -364,6 +390,8 @@ export class Transfer extends TargetTask<ResourceContainer> {
       (c): c is ResourceContainer =>
         !!c && (isCollecting || canReceive(c)) && (allowedRooms === undefined || allowedRooms.includes(c.pos.roomName)),
     );
+
+    if (validCandidates.length === 0) return null;
 
     // Keep track of which targets have already been supplied to avoid over-assigning tasks.
     const supplied = new Set<string>();

@@ -51,8 +51,7 @@ export class Worker extends CreepRoleBase implements CreepRole {
     // ------ SUPPLY ------
     if (creep.HasEnergy) {
       let spend: CreepTask | null = UpgradeController.maintain(creep);
-      if (haulerCount === 0)
-        spend ??= Transfer.Find(creep, { supplyCandidates: creep.AssignedRoom.SpawnsOrExtensions });
+      if (haulerCount === 0) spend ??= Transfer.Supply(creep, creep.AssignedRoom.SpawnsOrExtensions);
       spend ??= this.NearestRepair(creep);
       spend ??= this.NearestConstruction(creep);
       spend ??= UpgradeController.upgrade(creep);
@@ -61,15 +60,13 @@ export class Worker extends CreepRoleBase implements CreepRole {
 
     // ------ GATHER ------
     if (!creep.IsFull) {
-      let gather: CreepTask | null = Transfer.FromStorage(creep);
-      gather ??= this.CollectFromMiner(creep);
+      let gather: CreepTask | null = Transfer.Gather(creep);
       gather ??= Transfer.Find(creep, {
-        collectCandidates: creep.colony.FlatMapOverWorkableRooms(r => [
-          ...r.Containers,
-          ...r.DroppedResources,
-          ...r.Tombstones,
-        ]),
+        collectCandidates: this.colony.Storage(creep.AssignedRoom),
+        resourceTypes: [RESOURCE_ENERGY],
+        retainAmount: creep.AssignedRoom.StorageWartimeEnergyBuffer,
       });
+      gather ??= this.CollectFromMiner(creep);
       if (creep.getActiveBodyparts(WORK) > 0) gather ??= Mine.anyUnfilled(creep.AssignedRoom);
       if (gather) return gather;
     }
