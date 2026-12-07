@@ -16,7 +16,7 @@
       "type": "process",
       "command": "rm",
       "problemMatcher": [],
-      "args": ["-rvf", "dist/", "node_modules/", "server/logs/", ".cache/", "profiles/"],
+      "args": ["-rvf", "dist/", "node_modules/", "server/logs/", ".cache/", "profiles/", "diagnostics/"],
       "options": { "cwd": "${workspaceFolder}" }
     },
     { "type": "npm", "script": "format", "label": "format", "dependsOn": "install" },
