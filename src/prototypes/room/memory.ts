@@ -1,8 +1,44 @@
 import { GetHostileInfo, GetMiningPositions } from 'utils/RoomUtils';
 import { Logger } from 'utils/Logger';
-import type { MiningPosition } from 'types/room';
+import type { DepositInfo, HostileInfo, MineralInfo, MiningPosition } from 'types/room';
 
 declare global {
+  interface RoomMemory {
+    lastVisited?: number;
+    hasController?: boolean;
+    numberOfSources?: number;
+    status?: RoomStatus;
+    describeExits?: Partial<Record<ExitKey, string>> | null;
+    owner?: string;
+    reservation?: ReservationDefinition;
+    mineral?: MineralInfo;
+    deposit?: DepositInfo;
+    hostiles?: HostileInfo[];
+    scoutedFromOutpost?: string;
+    distFromOutpost?: number;
+    mines?: MiningPosition[];
+    minHostilesForResponse?: number;
+    storeOverUpgrade?: boolean;
+    enableRepairOverlay?: boolean;
+    attackHostiles?: boolean;
+    disableWarriors?: boolean;
+    disableTowers?: boolean;
+    disableTowerAttacks?: boolean;
+    towerAttackRange?: number;
+    towerAttackRangeTiles?: number;
+    towerCriticalSupplyRatio?: number;
+    hostileNotificationThreshold?: number;
+    storageWartimeEnergyBuffer?: number;
+    linkGroups?: { [key: string]: Id<StructureLink>[] };
+    enableCostMatrixOverlay?: boolean;
+    foreverRepair?: boolean;
+    eventCounts?: { [key: string]: number };
+    eventAmounts?: { [key: string]: number };
+    controllerSign?: string;
+    allowStorageDraw?: boolean;
+    enablePathOverlay?: boolean;
+  }
+
   interface Room {
     readonly ControllerSign: string | undefined;
     Mines: NonNullable<RoomMemory['mines']>;

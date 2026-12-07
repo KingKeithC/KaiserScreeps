@@ -1,10 +1,25 @@
 import { flatten } from 'lodash';
 import { DEFAULT_RANGE, MAX_PATHABLE_COST, RoomPathCosts } from 'Data';
-import type { MoveGoal, MoveGoals, MoveMode, MovePath } from 'types/position';
+import type { MoveGoal, MoveGoals, MoveMode, MovePath, SerializedMovePath } from 'types/position';
 import { EdgeStoodNextTo, EdgeStoodOn, FromEdgeIntoRoom as DirectionIntoRoomFromEdge } from 'utils/CreepUtils';
 import { DeserializeMovePath, OK_MOVE_DONE, SerializeMovePath, SerializePath } from 'utils/Position';
 
 declare global {
+  interface CreepMemory {
+    moveMode?: MoveMode;
+    movePath?: SerializedMovePath;
+    ownedRoomPathCost?: number;
+    allyRoomPathCost?: number;
+    rivalRoomPathCost?: number;
+    neutralRoomPathCost?: number;
+    highwayRoomPathCost?: number;
+    neverSeenRoomPathCost?: number;
+    invaderRoomPathCost?: number;
+    claimedRoomPathCost?: number;
+    enableSwitchMoveMode?: boolean;
+    _move?: { dest: { x: number; y: number; room: string }; time: number; path: string; room: string };
+  }
+
   interface Creep {
     MovePath: MovePath | null;
     MoveMode: MoveMode;

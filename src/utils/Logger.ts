@@ -2,6 +2,12 @@
 import type { CreepRole } from 'types/roles';
 
 declare global {
+  interface Memory {
+    logLevelName?: string;
+    logFormat?: string;
+    enableStructuredLogs?: boolean;
+  }
+
   interface Console {
     logUnsafe(message: string): void;
   }

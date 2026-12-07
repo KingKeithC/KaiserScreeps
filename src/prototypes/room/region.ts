@@ -6,6 +6,12 @@ import { RingWeight } from 'utils/Position';
 import { GetHostileInfo, GetMinesForRoom, IsWalkable } from 'utils/RoomUtils';
 
 declare global {
+  interface RoomMemory {
+    claimedNearby?: string[];
+    pathfindingCostMatrixDate?: number;
+    pathfindingCostMatrix?: number[];
+  }
+
   interface Room {
     readonly ClaimFlags: Flag[];
     readonly TryToReserve: boolean;

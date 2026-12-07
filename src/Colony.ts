@@ -21,6 +21,28 @@ import { Logger } from 'utils/Logger';
 import { IsAHighway } from 'utils/RoomUtils';
 import { INVADER_USERNAME, RoomPathCosts } from 'Data';
 
+declare global {
+  interface Memory {
+    profiler: object;
+    rooms: Record<Room['name'], RoomMemory>;
+    flags: Record<Flag['name'], FlagMemory>;
+    creeps: Record<Creep['name'], CreepMemory>;
+    globalEnableProfiling?: boolean;
+    globalEnableErrorMapper?: boolean;
+    globalEnablePathVisuals?: boolean;
+    clearTasksOnReset?: boolean;
+    scoutInterval?: number;
+    username?: string;
+    colonyStateReportFrequency?: number;
+    cpuSkipRatio?: number;
+    minCpuBucket?: number;
+    allies?: string[];
+    rivals?: string[];
+    maxStuckTicks?: number;
+    maxAvoidTicks?: number;
+  }
+}
+
 declare const global: { Colony: Colony };
 
 export class Colony {

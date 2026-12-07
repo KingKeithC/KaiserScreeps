@@ -10,6 +10,12 @@ import { TryCollectFromAdjacent, TryTransferToAdjacent } from 'utils/CreepUtils'
 import { Logger } from 'utils/Logger';
 import { FilterActive, FirstBodyByEnergyCapacity } from 'utils/RoomUtils';
 
+declare global {
+  interface RoomMemory {
+    roleLimits?: Record<string, number>;
+  }
+}
+
 export abstract class CreepRoleBase implements CreepRole {
   readonly roleName: string;
   readonly groupName: string;

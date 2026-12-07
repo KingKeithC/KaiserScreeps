@@ -3,6 +3,11 @@ import { FmtRatios, LerpColour } from 'utils/Collections';
 import { FormatHostileInfos } from 'utils/RoomUtils';
 
 declare global {
+  interface RoomMemory {
+    enableVisuals?: boolean;
+    lastViewed?: number;
+  }
+
   interface Room {
     readonly EnableVisuals: boolean;
     AcumulateEvents(): void;

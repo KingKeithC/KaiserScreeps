@@ -1,7 +1,19 @@
 import { DeserializeRoomPosition, Filters, SerializeRoomPosition, Sorts } from 'utils/Collections';
 import { SerializeMovePath } from 'utils/Position';
+import type { RoomPositionString } from 'types/position';
 
 declare global {
+  interface CreepMemory {
+    stuckTicks?: number;
+    lastPos?: RoomPositionString;
+    lastRoom?: string | null;
+    successfulAvoidMoves?: number;
+    spawning?: boolean;
+    lifetimeIdle?: number;
+    lifetimeStuck?: number;
+    intendedToMove?: boolean;
+  }
+
   interface Creep {
     readonly IsStuck: boolean;
     StuckTicks: number;

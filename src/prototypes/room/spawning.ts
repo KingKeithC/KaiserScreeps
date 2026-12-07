@@ -16,6 +16,10 @@ interface SpawnableRoleDetails {
 }
 
 declare global {
+  interface RoomMemory {
+    lastSpawnTick?: Record<string, number>;
+  }
+
   interface Room {
     LastSpawnTick(roleName: string): number;
     SetLastSpawnTick(roleName: string, value: number): void;

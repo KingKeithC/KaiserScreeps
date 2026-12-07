@@ -5,6 +5,10 @@ import { SerializeRoomPosition } from 'utils/Collections';
 import { OK_MOVE_DONE } from 'utils/Position';
 
 declare global {
+  interface CreepMemory {
+    currentTask?: CreepTask | null;
+  }
+
   interface Creep {
     CurrentTask: CreepTask | null;
     BlockMovement: boolean;

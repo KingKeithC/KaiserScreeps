@@ -3,6 +3,12 @@ import { countBy, sum } from 'lodash';
 import { Filters, MapNamed } from 'utils/Collections';
 import type { ColonyStats, ColonyStatsData, NumericRecord, Schema } from 'types/stats';
 
+declare global {
+  interface Memory {
+    stats?: ColonyStats;
+  }
+}
+
 /* eslint-disable camelcase */
 
 const ColonyStatsSchema: Schema<ColonyStatsData> = {

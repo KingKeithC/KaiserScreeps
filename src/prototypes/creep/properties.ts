@@ -5,6 +5,11 @@ import { Logger } from 'utils/Logger';
 declare const global: { Colony: Colony };
 
 declare global {
+  interface CreepMemory {
+    role?: string;
+    room?: string;
+  }
+
   interface Creep {
     readonly colony: Colony;
     readonly log: Logger<Creep>;

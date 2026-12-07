@@ -2,6 +2,22 @@ import { Colony } from 'Colony';
 import { Sorts } from 'utils/Collections';
 import { Logger } from 'utils/Logger';
 
+declare global {
+  interface Memory {
+    tradeEnabled?: boolean;
+    profitableAbovePPU?: number;
+    profitableAboveUnits?: number;
+    lowCostFullfill?: number;
+    tradeLockoutDuration?: number;
+    terminals: Record<Id<StructureTerminal>, TerminalMemory>;
+  }
+
+  interface TerminalMemory {
+    roomName: Room['name'];
+    lastInventory: StoreDefinition;
+  }
+}
+
 interface OrderAnalysis {
   time: number;
   terminal: Id<StructureTerminal>;
