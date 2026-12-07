@@ -1,9 +1,9 @@
 import type { Colony } from 'Colony';
 import { flatten } from 'lodash';
 import { RegisterTask } from 'tasks/types';
-import { ResourceContainerUsedRatio, RoomPositionString } from 'utils/Collections';
+import { ResourceContainerUsedRatio } from 'utils/Collections';
+import type { ResourceContainer, RoomPositionString } from 'types/position';
 import { Ledger, StoreId } from 'logistics/Ledger';
-import { ResourceContainer } from 'utils/RoomUtils';
 import { TargetTask } from './TargetTask';
 
 /** A positive quantity moves resources from the creep into the target; a negative one moves them out. */

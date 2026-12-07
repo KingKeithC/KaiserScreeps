@@ -1,7 +1,7 @@
-import type { CreepTask } from '../src/tasks/types';
-import type { ColonyStats } from '../src/Stats';
-import type { RoomPositionString, SerializedMovePath, MoveMode } from '../src/utils/Position';
-import type { DepositInfo, HostileInfo, MineralInfo, MiningPosition } from '../src/utils/RoomUtils';
+import type { CreepTask } from 'types/tasks';
+import type { ColonyStats } from 'types/stats';
+import type { MoveMode, RoomPositionString, SerializedMovePath } from 'types/position';
+import type { DepositInfo, HostileInfo, MineralInfo, MiningPosition } from 'types/room';
 
 declare global {
   interface CreepMemory {

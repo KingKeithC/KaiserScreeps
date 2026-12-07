@@ -1,8 +1,9 @@
 import { Claim, Move } from 'tasks';
-import { CreepTask } from 'tasks/types';
+import type { CreepTask } from 'types/tasks';
 import { GetValueByName, MakeBody } from 'utils/Collections';
 import { FirstBodyByEnergyCapacity } from 'utils/RoomUtils';
-import { CreepRoleBase, CreepRole } from './Role';
+import { CreepRoleBase } from './Role';
+import type { CreepRole } from 'types/roles';
 
 export class Claimer extends CreepRoleBase implements CreepRole {
   readonly groupName = 'Warriors';

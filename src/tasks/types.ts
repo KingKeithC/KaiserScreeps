@@ -1,7 +1,4 @@
-export interface TaskClass<Task extends CreepTask = CreepTask> {
-  readonly action: Task['action'];
-  readonly prototype: Task;
-}
+import type { CreepTask, TaskClass } from 'types/tasks';
 
 export const TaskPrototypes = new Map<string, CreepTask>();
 
@@ -24,20 +21,6 @@ export function DeserializeTask(value: unknown): CreepTask | null {
   return task;
 }
 
-export interface TaskActionResult {
-  target: { pos: RoomPosition };
-  result: number;
-  range: number;
-}
-
-export interface CreepTask {
-  readonly action: string;
-  isCompleteFlag: boolean;
-  toString(): string;
-  act(creep: Creep): TaskActionResult | null;
-  handleOutcome(creep: Creep, outcome: TaskActionResult | null): TaskActionResult | null;
-}
-
 export abstract class TaskBase {
   public readonly action: string;
 
@@ -53,5 +36,3 @@ export abstract class TaskBase {
     return `${this.action} ${this.toStringDetails()}`;
   }
 }
-
-export type Targetable = _HasId & _HasRoomPosition;

@@ -1,4 +1,4 @@
-import type { ResourceContainer } from './Position';
+import type { ResourceContainer } from 'types/position';
 
 export {
   AddDirectionToPosition,
@@ -8,15 +8,6 @@ export {
   RoomMapCoordinates,
   SerializePath,
   SerializeRoomPosition,
-} from './Position';
-
-export type {
-  ContainerAndAmount,
-  ResourceContainer,
-  RoomPositionString,
-  SerializedPath,
-  StoreAmount,
-  StoreTargetable,
 } from './Position';
 
 export interface NamedEntity {

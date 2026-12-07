@@ -1,42 +1,11 @@
 import { groupBy } from 'lodash';
 import { Filters, SerializeRoomPosition } from './Collections';
-import { AddDirectionToPosition, RoomMapCoordinates, RoomPositionString } from './Position';
+import { AddDirectionToPosition, RoomMapCoordinates } from './Position';
+import type { HostileInfo, MiningPosition } from 'types/room';
 import { BodyCost, PartCounts } from './CreepUtils';
 import { Logger } from './Logger';
 
 export { AddDirectionToPosition, RoomMapCoordinates };
-export type { ContainerAndAmount, ResourceContainer, StoreAmount, StoreTargetable } from './Position';
-
-export interface HostileInfo {
-  type: 'creep' | BuildableStructureConstant;
-  id: Id<_HasId & _HasRoomPosition>;
-  ownerUsername: string;
-  pos: RoomPositionString;
-  bodyCost?: number;
-  partCounts?: { [part: string]: number };
-}
-
-export interface MiningPosition {
-  source: Id<Source> | Id<StructureExtractor>;
-  pos: RoomPositionString;
-  priority: 1 | 2 | 3;
-}
-
-export interface MineralInfo {
-  id: Id<Mineral>;
-  density: DensityConstant;
-  mineralAmount: number;
-  mineralType: MineralConstant;
-  ticksToRegeneration?: number | undefined;
-}
-
-export interface DepositInfo {
-  id: Id<Deposit>;
-  depositType: DepositConstant;
-  cooldown: number;
-  lastCooldown: number;
-  ticksToDecay: number;
-}
 
 /*
 

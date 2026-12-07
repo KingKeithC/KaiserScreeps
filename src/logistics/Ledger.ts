@@ -1,4 +1,4 @@
-import { ResourceContainer, StoreAmount } from 'utils/RoomUtils';
+import type { ResourceContainer, StoreAmount } from 'types/position';
 
 export type StoreId = Id<ResourceContainer>;
 

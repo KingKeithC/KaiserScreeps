@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
-import { CreepTask, Targetable, TaskActionResult, TaskBase } from 'tasks/types';
-import { DeserializeRoomPosition, RoomPositionString, SerializeRoomPosition } from 'utils/Collections';
+import { TaskBase } from 'tasks/types';
+import type { CreepTask, Targetable, TaskActionResult } from 'types/tasks';
+import { DeserializeRoomPosition, SerializeRoomPosition } from 'utils/Collections';
+import type { RoomPositionString } from 'types/position';
 import { Logger } from 'utils/Logger';
 
 export abstract class TargetTask<Target extends Targetable> extends TaskBase implements CreepTask {

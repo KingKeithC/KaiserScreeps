@@ -1,5 +1,7 @@
-import { CreepTask, RegisterTask, TaskActionResult, TaskBase } from 'tasks/types';
-import { DeserializeRoomPosition, RoomPositionString, SerializeRoomPosition } from 'utils/Collections';
+import { RegisterTask, TaskBase } from 'tasks/types';
+import type { CreepTask, TaskActionResult } from 'types/tasks';
+import { DeserializeRoomPosition, SerializeRoomPosition } from 'utils/Collections';
+import type { RoomPositionString } from 'types/position';
 
 export class Move extends TaskBase implements CreepTask {
   static readonly action = '👣' as const;

@@ -1,5 +1,6 @@
 import { Logger } from 'utils/Logger';
-import { RegisterTask, TaskActionResult } from 'tasks/types';
+import { RegisterTask } from 'tasks/types';
+import type { TaskActionResult } from 'types/tasks';
 import { TargetTask } from './TargetTask';
 
 export class UpgradeController extends TargetTask<StructureController> {

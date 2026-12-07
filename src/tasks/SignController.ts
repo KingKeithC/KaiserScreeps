@@ -2,7 +2,8 @@ import { Filters } from 'utils/Collections';
 import { IterRing } from 'utils/Position';
 import { IsWalkable } from 'utils/RoomUtils';
 import { TargetTask } from './TargetTask';
-import { RegisterTask, CreepTask } from './types';
+import { RegisterTask } from './types';
+import type { CreepTask } from 'types/tasks';
 
 export class SignController extends TargetTask<StructureController> implements CreepTask {
   static readonly action = '✍️' as const;

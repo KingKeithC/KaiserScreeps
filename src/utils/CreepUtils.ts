@@ -1,5 +1,6 @@
 import { countBy, Dictionary } from 'lodash';
-import { DeserializeRoomPosition, RoomPositionString } from './Position';
+import { DeserializeRoomPosition } from './Position';
+import type { RoomPositionString } from 'types/position';
 
 export function BodyCost(body: (BodyPartConstant | BodyPartDefinition)[]): number {
   let cost = 0;

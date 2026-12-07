@@ -1,9 +1,10 @@
 import { flatten, groupBy } from 'lodash';
 import { Dismantle, GuardTask } from 'tasks';
 import { Attack } from 'tasks/Attack';
-import { CreepTask } from 'tasks/types';
+import type { CreepTask } from 'types/tasks';
 import { Filters, MakeBody } from 'utils/Collections';
-import { CreepRoleBase, CreepRole } from './Role';
+import { CreepRoleBase } from './Role';
+import type { CreepRole } from 'types/roles';
 
 export class Defender extends CreepRoleBase implements CreepRole {
   readonly groupName = 'Warriors';

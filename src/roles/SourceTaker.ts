@@ -3,17 +3,14 @@ import { Colony } from 'Colony';
 // eslint-disable-next-line id-blacklist
 import { any, some, sum } from 'lodash';
 import { Dismantle, Move, Transfer } from 'tasks';
-import { CreepTask } from 'tasks/types';
+import type { CreepTask } from 'types/tasks';
 import { MakeBody, Filters } from 'utils/Collections';
 import { BodyCost, FromEdgeIntoRoom, InvertDirection } from 'utils/CreepUtils';
-import {
-  RoomPositionString,
-  SerializeRoomPosition,
-  DeserializeRoomPosition,
-  PositionsAreAdjacent,
-} from 'utils/Position';
+import { SerializeRoomPosition, DeserializeRoomPosition, PositionsAreAdjacent } from 'utils/Position';
+import type { RoomPositionString } from 'types/position';
 import { AddDirectionToPosition, FindClosestOfRoom, IsWalkable } from 'utils/RoomUtils';
-import { CreepRole, CreepRoleBase } from './Role';
+import { CreepRoleBase } from './Role';
+import type { CreepRole } from 'types/roles';
 
 export class SourceTaker extends CreepRoleBase implements CreepRole {
   override roleName = 'SourceTaker';

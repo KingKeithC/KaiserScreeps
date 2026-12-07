@@ -1,5 +1,5 @@
 /* eslint-disable no-underscore-dangle */
-import { CreepRole } from 'roles/Role';
+import type { CreepRole } from 'types/roles';
 
 declare global {
   interface Console {

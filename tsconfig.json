@@ -6,6 +6,7 @@
     "moduleResolution": "Node",
     "outDir": "dist",
     "baseUrl": "src/",
+    "paths": { "types/*": ["../types/*"] },
     "sourceMap": true,
     "strict": true,
     "experimentalDecorators": true,

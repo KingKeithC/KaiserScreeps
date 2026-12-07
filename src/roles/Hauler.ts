@@ -1,9 +1,10 @@
 import { Transfer } from 'tasks';
-import { CreepTask } from 'tasks/types';
+import type { CreepTask } from 'types/tasks';
 import { MakeBody } from 'utils/Collections';
 import { TryTransferToAdjacent } from 'utils/CreepUtils';
 import { FilterActive } from 'utils/RoomUtils';
-import { CreepRole, CreepRoleBase } from './Role';
+import { CreepRoleBase } from './Role';
+import type { CreepRole } from 'types/roles';
 
 export class Hauler extends CreepRoleBase implements CreepRole {
   override roleName = 'Hauler';

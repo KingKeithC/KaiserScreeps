@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { some } from 'lodash';
 import { Build, Mine, Repair, Transfer, UpgradeController } from 'tasks';
-import { CreepTask } from 'tasks/types';
+import type { CreepTask } from 'types/tasks';
 import { MakeBody } from 'utils/Collections';
-import { CreepRoleBase, CreepRole } from './Role';
+import { CreepRoleBase } from './Role';
+import type { CreepRole } from 'types/roles';
 
 export class Worker extends CreepRoleBase implements CreepRole {
   readonly priority: number = 10;

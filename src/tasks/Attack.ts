@@ -1,4 +1,5 @@
-import { CreepTask, RegisterTask } from 'tasks/types';
+import { RegisterTask } from 'tasks/types';
+import type { CreepTask } from 'types/tasks';
 import { TargetTask } from './TargetTask';
 
 export class Attack extends TargetTask<Creep> implements CreepTask {

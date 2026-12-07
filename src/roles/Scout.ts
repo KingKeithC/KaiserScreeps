@@ -1,8 +1,9 @@
 import { Move } from 'tasks';
-import { CreepTask } from 'tasks/types';
+import type { CreepTask } from 'types/tasks';
 import { Filters, MakeBody } from 'utils/Collections';
 import { RefreshRoomSnapshot } from 'utils/RoomUtils';
-import { CreepRoleBase, CreepRole } from './Role';
+import { CreepRoleBase } from './Role';
+import type { CreepRole } from 'types/roles';
 
 export class Scout extends CreepRoleBase implements CreepRole {
   readonly groupName = 'Scouts';

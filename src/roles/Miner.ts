@@ -1,9 +1,10 @@
 import { sum } from 'lodash';
 import { Mine } from 'tasks';
-import { CreepTask } from 'tasks/types';
+import type { CreepTask } from 'types/tasks';
 import { Sorts, MakeBody } from 'utils/Collections';
 import { TryCollectFromAdjacent, TryTransferToAdjacent } from 'utils/CreepUtils';
-import { CreepRole, CreepRoleBase } from './Role';
+import { CreepRoleBase } from './Role';
+import type { CreepRole } from 'types/roles';
 
 export class Miner extends CreepRoleBase implements CreepRole {
   readonly groupName = 'Miners';

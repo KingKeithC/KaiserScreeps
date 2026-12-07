@@ -1,4 +1,4 @@
-import { ContainerAndAmount, ResourceContainer, StoreAmount, StoreTargetable } from 'utils/RoomUtils';
+import type { ContainerAndAmount, ResourceContainer, StoreAmount, StoreTargetable } from 'types/position';
 import { Ledger, StoreId } from './Ledger';
 
 export type HolderRole = 'source' | 'store' | 'creep';

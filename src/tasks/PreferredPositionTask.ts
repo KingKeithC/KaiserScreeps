@@ -1,5 +1,5 @@
-import type { Targetable } from 'tasks/types';
-import { RoomPositionString } from 'utils/Collections';
+import type { Targetable } from 'types/tasks';
+import type { RoomPositionString } from 'types/position';
 import { TargetTask } from './TargetTask';
 
 // The creep is pinned to the preferred position, so the movement range is 0 and the class range is unused.
