@@ -219,7 +219,6 @@ export abstract class CreepRoleBase implements CreepRole {
         ...creep.NearbyLinkReceivers,
         ...creep.NearbyDroppedResources,
         ...creep.NearbyTombstones,
-        ...[creep.NearbyUsableStorage],
       ]) === OK
     )
       return true;

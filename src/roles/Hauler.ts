@@ -91,12 +91,12 @@ export class Hauler extends CreepRoleBase implements CreepRole {
   }
 
   TickCreep(creep: Creep): void {
-    const isCollecting =
-      creep.CurrentTask && creep.CurrentTask.action === Transfer.action && (creep.CurrentTask as Transfer).hasTake;
+    const isTransferring = creep.CurrentTask && creep.CurrentTask.action === Transfer.action;
+    const isCollecting = isTransferring && (creep.CurrentTask as Transfer).hasTake;
 
     // Only do the common transfers if we are not on a collection task
     if (!isCollecting && this.AmbientWorkerTransfers(creep)) return;
-    if (isCollecting && TryTransferToAdjacent(creep, [creep.NearbyUsableStorage]) === OK) return;
+    if (isTransferring && TryTransferToAdjacent(creep, [creep.NearbyUsableStorage]) === OK) return;
 
     // Otherwise, try to transfer energy to nearby workers who have free capacity
     if (

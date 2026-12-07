@@ -5,6 +5,7 @@ import type { CreepTask } from 'types/tasks';
 import { MakeBody } from 'utils/Collections';
 import { CreepRoleBase } from './Role';
 import type { CreepRole } from 'types/roles';
+import { TryCollectFromAdjacent, TryTransferToAdjacent } from 'utils/CreepUtils';
 
 export class Worker extends CreepRoleBase implements CreepRole {
   readonly priority: number = 10;
@@ -28,7 +29,16 @@ export class Worker extends CreepRoleBase implements CreepRole {
   }
 
   TickCreep(creep: Creep): void {
-    this.AmbientWorkerTransfers(creep);
+    const isTransferring = creep.CurrentTask && creep.CurrentTask.action === Transfer.action;
+    const isStoring = isTransferring && !(creep.CurrentTask as Transfer).hasTake;
+
+    // Try to transfer to adjacent usable storage if carrying non-energy resources.
+    if (creep.HasNonEnergy && !isStoring) if (TryTransferToAdjacent(creep, [creep.NearbyUsableStorage]) === OK) return;
+
+    // Try to collect from adjacent usable storage if not full.
+    if (!creep.IsFull) if (TryCollectFromAdjacent(creep, [creep.NearbyUsableStorage], [RESOURCE_ENERGY]) === OK) return;
+
+    if (this.AmbientWorkerTransfers(creep)) return;
   }
 
   GetMinQuota(room: Room) {
