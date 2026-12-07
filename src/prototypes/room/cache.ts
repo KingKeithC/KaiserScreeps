@@ -29,8 +29,7 @@ export interface RoomTickCache extends TickCacheBase {
   droppedResources?: Resource[];
   tombstones?: Tombstone[];
   myCreeps?: Creep[];
-  linkReceivers?: StructureLink[];
-  linkSenders?: StructureLink[];
+  links?: StructureLink[];
   usableStorage?: StructureStorage | null;
   eventsAccumulated: boolean;
   spawnBlocked: boolean;

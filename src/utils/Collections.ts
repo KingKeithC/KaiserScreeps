@@ -142,6 +142,7 @@ export const Filters = {
   StructureRoad: (structure: AnyStructure): structure is StructureRoad => structure.structureType === STRUCTURE_ROAD,
   StructureLab: (structure: AnyStructure): structure is StructureLab => structure.structureType === STRUCTURE_LAB,
   StructureSpawn: (structure: AnyStructure): structure is StructureSpawn => structure.structureType === STRUCTURE_SPAWN,
+  StructureLink: (structure: AnyStructure): structure is StructureLink => structure.structureType === STRUCTURE_LINK,
   StructureWallOrRampart: (structure: AnyStructure) =>
     structure.structureType === STRUCTURE_WALL || structure.structureType === STRUCTURE_RAMPART,
   StructureSpawnOrExtension: (structure: AnyStructure): structure is StructureSpawn | StructureExtension =>

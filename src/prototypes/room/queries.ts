@@ -22,6 +22,7 @@ declare global {
     readonly Tombstones: Tombstone[];
     readonly MyCreeps: Creep[];
     readonly ConstructionSites: ConstructionSite[];
+    readonly Links: StructureLink[];
     readonly LinkReceivers: StructureLink[];
     readonly LinkSenders: StructureLink[];
   }
@@ -149,26 +150,22 @@ Object.defineProperties(Room.prototype, {
       return ret;
     },
   },
+  Links: {
+    configurable: true,
+    get(this: Room): StructureLink[] {
+      return (this.TickCache.links ??= this.find(FIND_MY_STRUCTURES, { filter: Filters.StructureLink }));
+    },
+  },
   LinkReceivers: {
     configurable: true,
     get(this: Room): StructureLink[] {
-      return (this.TickCache.linkReceivers ??= getLinks(this, 'Receivers'));
+      return this.Links.filter(link => this.LinkGroups.Receivers.includes(link.id));
     },
   },
   LinkSenders: {
     configurable: true,
     get(this: Room): StructureLink[] {
-      return (this.TickCache.linkSenders ??= getLinks(this, 'Senders'));
+      return this.Links.filter(link => this.LinkGroups.Senders.includes(link.id));
     },
   },
 });
-
-function getLinks(room: Room, groupName: 'Receivers' | 'Senders'): StructureLink[] {
-  const links: StructureLink[] = [];
-  for (const id of room.LinkGroups[groupName] ?? []) {
-    const link = Game.getObjectById(id);
-    if (!link || typeof link.isActive !== 'function') continue;
-    links.push(link);
-  }
-  return links;
-}
