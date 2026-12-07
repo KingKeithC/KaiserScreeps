@@ -32,6 +32,7 @@ declare global {
     globalEnableProfiling?: boolean;
     globalEnableErrorMapper?: boolean;
     globalEnablePathVisuals?: boolean;
+    globalEnableMemHack?: boolean;
     clearTasksOnReset?: boolean;
     scoutInterval?: number;
     username?: Owner['username'];
@@ -45,7 +46,7 @@ declare global {
   }
 }
 
-declare const global: { Colony: Colony };
+declare const global: { Colony: Colony; Memory?: Memory; RawMemory: RawMemory };
 
 export class Colony {
   readonly Roles: { [name in CreepRole['roleName']]: CreepRoleBase } = {
@@ -121,6 +122,31 @@ export class Colony {
     return ErrorMapper.wrapLoop(lambda);
   }
 
+  private WrapWithMemHack(lambda: () => void): () => void {
+    if (!this.GlobalEnableMemHack) return lambda;
+
+    let memory: Memory | undefined;
+    let lastTick: number | undefined;
+
+    return () => {
+      if (lastTick && lastTick + 1 === Game.time && memory) {
+        // Use the cached global memory if the last tick was the previous tick.
+        delete global.Memory;
+        global.Memory = memory;
+      } else {
+        // Initialize global memory cache with existing memory
+        memory = global.Memory;
+      }
+      lastTick = Game.time;
+
+      // Run the main loop
+      lambda();
+
+      // eslint-disable-next-line no-underscore-dangle
+      (RawMemory as RawMemory & { _parsed?: Memory })._parsed = memory;
+    };
+  }
+
   get Allies(): string[] {
     return (Memory.allies ??= []);
   }
@@ -156,6 +182,9 @@ export class Colony {
   }
   set GlobalEnableErrorMapper(value) {
     Memory.globalEnableErrorMapper = value;
+  }
+  get GlobalEnableMemHack() {
+    return (Memory.globalEnableMemHack ??= true);
   }
   get ColonyStateReportFrequency(): number {
     return (Memory.colonyStateReportFrequency ??= 1000);
@@ -279,8 +308,11 @@ export class Colony {
     }
 
     this.log.crit('Global state reset.', {
+      isSimulation: this.IsSimulation,
       profilingEnabled: this.GlobalEnableProfiling,
       errorMapperEnabled: this.GlobalEnableErrorMapper,
+      memHackEnabled: this.GlobalEnableMemHack,
+      clearTasksOnReset: this.ClearTasksOnReset,
     });
   }
 
@@ -290,7 +322,7 @@ export class Colony {
   public GetMainLoop(): () => void {
     this.OnGlobalReset();
     // Resolved at call time so the profiler's wrapper on MainLoop is used.
-    return this.WrapWithProfiling(this.WrapWithErrorMapper(() => this.MainLoop()));
+    return this.WrapWithMemHack(this.WrapWithProfiling(this.WrapWithErrorMapper(() => this.MainLoop())));
   }
 
   MyRooms: Set<Room> = new Set();
