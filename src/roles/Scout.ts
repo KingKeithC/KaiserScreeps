@@ -23,7 +23,7 @@ export class Scout extends CreepRoleBase implements CreepRole {
   }
 
   IsSpawnNeeded(): boolean {
-    return false;
+    return true;
   }
 
   OnSpawn(creep: Creep): void {
