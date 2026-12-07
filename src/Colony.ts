@@ -10,15 +10,15 @@ import { SourceTaker } from 'roles/SourceTaker';
 import { Hauler } from 'roles/Hauler';
 import { GetColonyStats } from 'Stats';
 import type { ColonyStats } from 'types/stats';
-import { TargetTask, TaskPrototypes, Transfer } from 'tasks';
+import { TaskPrototypes, Transfer } from 'tasks';
 import type { CreepTask, TaskClass } from 'types/tasks';
-import { Ledger } from 'logistics/Ledger';
 import { LogisticsSystem } from 'logistics/LogisticsSystem';
 import { TradingSystem } from 'Trading';
 import { AssignedTasksWithEntity, FmtRatios, TasksOfEntities } from 'utils/Collections';
 import { ErrorMapper } from 'utils/ErrorMapper';
 import { Logger } from 'utils/Logger';
 import { IsAHighway } from 'utils/RoomUtils';
+import { GetProfilerTargets } from 'profiling/ProfilerTargets.generated';
 import { INVADER_USERNAME, RoomPathCosts } from 'Data';
 
 declare global {
@@ -95,15 +95,19 @@ export class Colony {
 
     // Register Profiler only if enabled.
     /* eslint-disable @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access */
-    profiler.registerClass(ErrorMapper, 'ErrorMapper');
-    profiler.registerClass(CreepRoleBase, 'CreepRoleBase');
-    profiler.registerClass(TargetTask, 'TargetTask');
-    for (const [name, roleType] of Object.entries(this.Roles)) profiler.registerClass(roleType.constructor, name);
-    for (const [action, taskType] of TaskPrototypes) profiler.registerClass(taskType, action);
-    profiler.registerClass(TradingSystem, 'TradingSystem');
-    profiler.registerClass(LogisticsSystem, 'LogisticsSystem');
-    profiler.registerClass(Ledger, 'Ledger');
-    profiler.registerClass(Colony, 'Colony');
+    // Runtime registries go first so their labels (role names, task actions) are used in output.
+    const registered = new Set<unknown>();
+    const register = (target: object, label: string) => {
+      // Task prototypes are registered directly, so key on the prototype to avoid wrapping methods twice.
+      const key: unknown = typeof target === 'function' ? (target.prototype ?? target) : target;
+      if (registered.has(key)) return;
+      registered.add(key);
+      profiler.registerClass(target, label);
+    };
+    for (const [name, role] of Object.entries(this.Roles)) register(role.constructor, name);
+    for (const [action, taskPrototype] of TaskPrototypes) register(taskPrototype, action);
+    register(Colony, 'Colony');
+    for (const [label, target] of GetProfilerTargets()) register(target, label);
     profiler.enable();
     // eslint-disable-next-line @typescript-eslint/no-unsafe-return
     return () => profiler.wrap(lambda);
