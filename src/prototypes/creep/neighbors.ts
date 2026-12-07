@@ -1,3 +1,4 @@
+import type { CreepRole } from 'types/roles';
 import { AdjacentTo } from 'utils/Position';
 
 declare global {
@@ -11,8 +12,8 @@ declare global {
     readonly NearbyTowers: StructureTower[];
     readonly NearbyMyCreeps: Creep[];
     readonly NearbyUsableStorage: StructureStorage | null;
-    NearbyMyCreepsOfRole(roleName: string): Creep[];
-    NearbyMyCreepsOfRoleGroup(groupName: string): Creep[];
+    NearbyMyCreepsOfRole(roleName: CreepRole['roleName']): Creep[];
+    NearbyMyCreepsOfRoleGroup(groupName: CreepRole['groupName']): Creep[];
   }
 }
 
@@ -67,13 +68,13 @@ Object.defineProperties(Creep.prototype, {
   },
   NearbyMyCreepsOfRole: {
     configurable: true,
-    value(this: Creep, roleName: string): Creep[] {
+    value(this: Creep, roleName: CreepRole['roleName']): Creep[] {
       return this.NearbyMyCreeps.filter(creep => creep.role && creep.role.roleName === roleName);
     },
   },
   NearbyMyCreepsOfRoleGroup: {
     configurable: true,
-    value(this: Creep, groupName: string): Creep[] {
+    value(this: Creep, groupName: CreepRole['groupName']): Creep[] {
       return this.NearbyMyCreeps.filter(creep => creep.role && creep.role.groupName === groupName);
     },
   },

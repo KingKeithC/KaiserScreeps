@@ -1,3 +1,5 @@
+import type { MoveGoal } from 'types/position';
+
 export interface TaskClass<Task extends CreepTask = CreepTask> {
   readonly action: Task['action'];
   readonly prototype: Task;
@@ -6,7 +8,7 @@ export interface TaskClass<Task extends CreepTask = CreepTask> {
 export interface TaskActionResult {
   target: { pos: RoomPosition };
   result: number;
-  range: number;
+  range: MoveGoal['range'];
 }
 
 export interface CreepTask {

@@ -4,13 +4,13 @@ import type { RoomPositionString } from 'types/position';
 
 declare global {
   interface CreepMemory {
-    stuckTicks?: number;
+    stuckTicks?: Creep['StuckTicks'];
     lastPos?: RoomPositionString;
-    lastRoom?: string | null;
-    successfulAvoidMoves?: number;
-    spawning?: boolean;
-    lifetimeIdle?: number;
-    lifetimeStuck?: number;
+    lastRoom?: Room['name'] | null;
+    successfulAvoidMoves?: Creep['SuccessfulAvoidMoves'];
+    spawning?: Creep['spawning'];
+    lifetimeIdle?: Creep['LifetimeIdle'];
+    lifetimeStuck?: Creep['LifetimeStuck'];
     intendedToMove?: boolean;
   }
 
@@ -21,7 +21,7 @@ declare global {
     LifetimeIdle: number;
     LifetimeStuck: number;
     LastPos: RoomPosition;
-    LastRoom: string | null;
+    LastRoom: Room['name'] | null;
     OnLastTickOfLife(): void;
     StartOfTick(): void;
     EndOfTick(): void;
@@ -82,10 +82,10 @@ Object.defineProperties(Creep.prototype, {
   },
   LastRoom: {
     configurable: true,
-    get(this: Creep): string | null {
+    get(this: Creep): Room['name'] | null {
       return (this.memory.lastRoom ??= null);
     },
-    set(this: Creep, value: string | null) {
+    set(this: Creep, value: Room['name'] | null) {
       this.memory.lastRoom = value;
     },
   },

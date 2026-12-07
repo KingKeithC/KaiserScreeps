@@ -12,7 +12,7 @@ import { FilterActive, FirstBodyByEnergyCapacity } from 'utils/RoomUtils';
 
 declare global {
   interface RoomMemory {
-    roleLimits?: Record<string, number>;
+    roleLimits?: Record<CreepRole['roleName'], number>;
   }
 }
 

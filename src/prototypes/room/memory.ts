@@ -1,20 +1,20 @@
 import { GetHostileInfo, GetMiningPositions } from 'utils/RoomUtils';
 import { Logger } from 'utils/Logger';
-import type { DepositInfo, HostileInfo, MineralInfo, MiningPosition } from 'types/room';
+import type { ControllerSignText, DepositInfo, HostileInfo, MineralInfo, MiningPosition } from 'types/room';
 
 declare global {
   interface RoomMemory {
-    lastVisited?: number;
+    lastVisited?: Game['time'];
     hasController?: boolean;
     numberOfSources?: number;
     status?: RoomStatus;
-    describeExits?: Partial<Record<ExitKey, string>> | null;
-    owner?: string;
+    describeExits?: Partial<Record<ExitKey, Room['name']>> | null;
+    owner?: Owner['username'];
     reservation?: ReservationDefinition;
     mineral?: MineralInfo;
     deposit?: DepositInfo;
     hostiles?: HostileInfo[];
-    scoutedFromOutpost?: string;
+    scoutedFromOutpost?: Room['name'];
     distFromOutpost?: number;
     mines?: MiningPosition[];
     minHostilesForResponse?: number;
@@ -34,13 +34,13 @@ declare global {
     foreverRepair?: boolean;
     eventCounts?: { [key: string]: number };
     eventAmounts?: { [key: string]: number };
-    controllerSign?: string;
+    controllerSign?: ControllerSignText;
     allowStorageDraw?: boolean;
     enablePathOverlay?: boolean;
   }
 
   interface Room {
-    readonly ControllerSign: string | undefined;
+    readonly ControllerSign: ControllerSignText | undefined;
     Mines: NonNullable<RoomMemory['mines']>;
     LastVisited: RoomMemory['lastVisited'];
     HasController: NonNullable<RoomMemory['hasController']>;
@@ -77,10 +77,10 @@ declare global {
 Object.defineProperties(Room.prototype, {
   ControllerSign: {
     configurable: true,
-    get(this: Room): string | undefined {
+    get(this: Room): ControllerSignText | undefined {
       return this.memory.controllerSign;
     },
-    set(this: Room, value: string | undefined) {
+    set(this: Room, value: ControllerSignText | undefined) {
       this.memory.controllerSign = value;
     },
   },

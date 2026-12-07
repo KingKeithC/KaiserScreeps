@@ -18,10 +18,10 @@ export interface SerializedMovePath {
   origin: RoomPositionString;
   goal: RoomPositionString;
   path: SerializedPath;
-  time: number;
+  time: Game['time'];
   moveMode: MoveMode;
-  range: number;
-  allowedRooms: string[];
+  range: MoveGoal['range'];
+  allowedRooms: Room['name'][];
   reversed?: boolean;
 }
 
@@ -29,9 +29,9 @@ export interface MovePath {
   origin: RoomPosition;
   goal: RoomPosition;
   path: RoomPosition[];
-  time: number;
+  time: Game['time'];
   moveMode: MoveMode;
-  range: number;
-  allowedRooms: string[];
+  range: MoveGoal['range'];
+  allowedRooms: Room['name'][];
   reversed?: boolean;
 }

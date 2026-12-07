@@ -5,7 +5,7 @@ import { FormatHostileInfos } from 'utils/RoomUtils';
 declare global {
   interface RoomMemory {
     enableVisuals?: boolean;
-    lastViewed?: number;
+    lastViewed?: Game['time'];
   }
 
   interface Room {

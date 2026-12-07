@@ -19,7 +19,7 @@ declare global {
 }
 
 interface OrderAnalysis {
-  time: number;
+  time: Game['time'];
   terminal: Id<StructureTerminal>;
   terminalRoom: Room['name'];
   order: Order;

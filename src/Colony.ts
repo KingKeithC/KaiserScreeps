@@ -32,12 +32,12 @@ declare global {
     globalEnablePathVisuals?: boolean;
     clearTasksOnReset?: boolean;
     scoutInterval?: number;
-    username?: string;
+    username?: Owner['username'];
     colonyStateReportFrequency?: number;
     cpuSkipRatio?: number;
     minCpuBucket?: number;
-    allies?: string[];
-    rivals?: string[];
+    allies?: Owner['username'][];
+    rivals?: Owner['username'][];
     maxStuckTicks?: number;
     maxAvoidTicks?: number;
   }

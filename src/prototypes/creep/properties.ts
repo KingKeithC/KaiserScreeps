@@ -6,8 +6,8 @@ declare const global: { Colony: Colony };
 
 declare global {
   interface CreepMemory {
-    role?: string;
-    room?: string;
+    role?: CreepRole['roleName'];
+    room?: Room['name'];
   }
 
   interface Creep {

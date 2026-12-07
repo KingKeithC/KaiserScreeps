@@ -1,14 +1,14 @@
 import { flatten, unique } from 'lodash';
 import { RoomPathCosts } from 'Data';
-import type { MiningPosition } from 'types/room';
+import type { MiningPosition, RoomOrName } from 'types/room';
 import { Filters } from 'utils/Collections';
 import { RingWeight } from 'utils/Position';
 import { GetHostileInfo, GetMinesForRoom, IsWalkable } from 'utils/RoomUtils';
 
 declare global {
   interface RoomMemory {
-    claimedNearby?: string[];
-    pathfindingCostMatrixDate?: number;
+    claimedNearby?: Room['name'][];
+    pathfindingCostMatrixDate?: Game['time'];
     pathfindingCostMatrix?: number[];
   }
 
@@ -16,22 +16,22 @@ declare global {
     readonly ClaimFlags: Flag[];
     readonly TryToReserve: boolean;
     readonly TryToClaim: boolean;
-    ClaimedNearby: string[];
+    ClaimedNearby: Room['name'][];
     readonly IsWorkable: boolean;
-    readonly HostilesByRoom: [string | Room, Creep[]][];
+    readonly HostilesByRoom: [RoomOrName, Creep[]][];
     readonly WorkableClaimedRooms: Room[];
     // This room plus the claimed rooms it works, by name.
-    readonly WorkableAreaRoomNames: string[];
+    readonly WorkableAreaRoomNames: Room['name'][];
     readonly StructuresCostMatrix: CostMatrix;
     readonly CreepsCostMatrix: CostMatrix;
     CostMatrixIsStale: boolean;
-    readonly WorkableClaimedMiningPositions: [Room | string, MiningPosition[]][];
+    readonly WorkableClaimedMiningPositions: [RoomOrName, MiningPosition[]][];
     HasWorkableMiningPosition(source: MiningPosition['source'], pos: MiningPosition['pos']): boolean;
     readonly WorkableClaimedSources: (Id<Source> | Id<StructureExtractor>)[];
-    OnClaimBecomesHostile(disowned: Room | string): void;
+    OnClaimBecomesHostile(disowned: RoomOrName): void;
     OnClaimBecomesSelfSufficient(room: Room): void;
     ClearStructureDependentData(): void;
-    MapWithRoomsInClaimedArea<T>(mapper: (r: Room | string) => T, includeMainRoom?: boolean): [Room | string, T][];
+    MapWithRoomsInClaimedArea<T>(mapper: (r: RoomOrName) => T, includeMainRoom?: boolean): [RoomOrName, T][];
   }
 }
 
@@ -60,10 +60,10 @@ Object.defineProperties(Room.prototype, {
   },
   ClaimedNearby: {
     configurable: true,
-    get(this: Room): string[] {
+    get(this: Room): Room['name'][] {
       return (this.memory.claimedNearby ??= []);
     },
-    set(this: Room, value: string[]) {
+    set(this: Room, value: Room['name'][]) {
       this.memory.claimedNearby = unique(value);
     },
   },
@@ -75,7 +75,7 @@ Object.defineProperties(Room.prototype, {
   },
   HostilesByRoom: {
     configurable: true,
-    get(this: Room): [string | Room, Creep[]][] {
+    get(this: Room): [RoomOrName, Creep[]][] {
       return this.MapWithRoomsInClaimedArea(mr => (mr instanceof Room ? mr.Hostiles : []), true);
     },
   },
@@ -141,7 +141,7 @@ Object.defineProperties(Room.prototype, {
   },
   WorkableAreaRoomNames: {
     configurable: true,
-    get(this: Room): string[] {
+    get(this: Room): Room['name'][] {
       const state = this.TickCache;
       return (state.workableAreaRoomNames ??= [this.name, ...this.WorkableClaimedRooms.map(room => room.name)]);
     },
@@ -195,7 +195,7 @@ Object.defineProperties(Room.prototype, {
   },
   WorkableClaimedMiningPositions: {
     configurable: true,
-    get(this: Room): [Room | string, MiningPosition[]][] {
+    get(this: Room): [RoomOrName, MiningPosition[]][] {
       const state = this.TickCache;
       if (state.workableClaimedMiningPositions !== undefined) return state.workableClaimedMiningPositions;
       const username = this.colony.username;
@@ -235,10 +235,10 @@ Room.prototype.HasWorkableMiningPosition = function (
 
 Room.prototype.MapWithRoomsInClaimedArea = function <T>(
   this: Room,
-  mapper: (r: Room | string) => T,
+  mapper: (r: RoomOrName) => T,
   includeMainRoom = true,
-): [Room | string, T][] {
-  const ret: [Room | string, T][] = [];
+): [RoomOrName, T][] {
+  const ret: [RoomOrName, T][] = [];
 
   if (includeMainRoom) ret.push([this, mapper(this)]);
   for (const name of this.ClaimedNearby) {
@@ -250,7 +250,7 @@ Room.prototype.MapWithRoomsInClaimedArea = function <T>(
   return ret;
 };
 
-Room.prototype.OnClaimBecomesHostile = function (this: Room, disowned: Room | string): void {
+Room.prototype.OnClaimBecomesHostile = function (this: Room, disowned: RoomOrName): void {
   const hostileInfo = disowned instanceof Room ? '\n' + JSON.stringify(GetHostileInfo(disowned)) : '';
   const roomName = disowned instanceof Room ? disowned.name : disowned;
   notify(`OH NO! Room ${roomName} (claimed by ${this.name}) is now hostile as of ${Game.time}!${hostileInfo}`);

@@ -1,5 +1,6 @@
 import { Claim, Mine } from 'tasks';
 import { SignController } from 'tasks/SignController';
+import type { CreepRole } from 'types/roles';
 import type { CreepTask, TaskClass } from 'types/tasks';
 import type { MiningPosition } from 'types/room';
 import { AssignedTasksWithEntity, DeserializeRoomPosition, Filters, TasksOfEntities } from 'utils/Collections';
@@ -8,8 +9,8 @@ declare global {
   interface Room {
     readonly AssignedCreeps: Creep[];
     readonly UnworkedClaims: Room['name'][];
-    GetAssignedCreepsOfRole(...roleNames: string[]): Creep[];
-    GetAssignedCreepsOfRoleGroup(roleGroupName: string): Creep[];
+    GetAssignedCreepsOfRole(...roleNames: CreepRole['roleName'][]): Creep[];
+    GetAssignedCreepsOfRoleGroup(roleGroupName: CreepRole['groupName']): Creep[];
     /** Pass `excluding` to omit a creep's own (possibly just-completed) task from the results. */
     AssignedTasks<Task extends CreepTask = CreepTask>(
       taskClass?: TaskClass<Task>,
@@ -53,7 +54,7 @@ Object.defineProperties(Room.prototype, {
   },
 });
 
-Room.prototype.GetAssignedCreepsOfRole = function (this: Room, ...roleNames: string[]): Creep[] {
+Room.prototype.GetAssignedCreepsOfRole = function (this: Room, ...roleNames: CreepRole['roleName'][]): Creep[] {
   if (roleNames.length === 0) return [];
   const cache = this.TickCache.assignedCreepsOfRole;
   const ret: Creep[] = [];
@@ -64,7 +65,7 @@ Room.prototype.GetAssignedCreepsOfRole = function (this: Room, ...roleNames: str
   return ret;
 };
 
-Room.prototype.GetAssignedCreepsOfRoleGroup = function (this: Room, roleGroupName: string): Creep[] {
+Room.prototype.GetAssignedCreepsOfRoleGroup = function (this: Room, roleGroupName: CreepRole['groupName']): Creep[] {
   const cache = this.TickCache.assignedCreepsOfRoleGroup;
   return (cache[roleGroupName] ??= this.AssignedCreeps.filter(Filters.CreepRoleGroupName(roleGroupName)));
 };

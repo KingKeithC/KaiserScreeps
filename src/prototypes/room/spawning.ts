@@ -4,9 +4,9 @@ import { BodyCost } from 'utils/CreepUtils';
 
 interface SpawnableRoleDetails {
   role: CreepRole;
-  name: string;
+  name: Creep['name'];
   body: BodyPartConstant[];
-  available: number;
+  available: Room['energyAvailable'];
   needed: number;
   roomQuota: number;
   roomCount: number;
@@ -17,28 +17,28 @@ interface SpawnableRoleDetails {
 
 declare global {
   interface RoomMemory {
-    lastSpawnTick?: Record<string, number>;
+    lastSpawnTick?: Record<CreepRole['roleName'], Game['time']>;
   }
 
   interface Room {
-    LastSpawnTick(roleName: string): number;
-    SetLastSpawnTick(roleName: string, value: number): void;
+    LastSpawnTick(roleName: CreepRole['roleName']): Game['time'];
+    SetLastSpawnTick(roleName: CreepRole['roleName'], value: Game['time']): void;
     GetSpawnableRoles(): SpawnableRoleDetails[];
     CheckSpawns(): void;
-    TrySpawnRole(role: CreepRole, name: string, body: BodyPartConstant[]): boolean;
+    TrySpawnRole(role: CreepRole, name: Creep['name'], body: BodyPartConstant[]): boolean;
   }
 }
 
 Object.defineProperties(Room.prototype, {
   LastSpawnTick: {
     configurable: true,
-    value(this: Room, roleName: string): number {
+    value(this: Room, roleName: CreepRole['roleName']): Game['time'] {
       return ((this.memory.lastSpawnTick ??= {})[roleName] ??= 0);
     },
   },
   SetLastSpawnTick: {
     configurable: true,
-    value(this: Room, roleName: string, value: number): void {
+    value(this: Room, roleName: CreepRole['roleName'], value: Game['time']): void {
       (this.memory.lastSpawnTick ??= {})[roleName] = value;
     },
   },
@@ -145,7 +145,12 @@ Room.prototype.CheckSpawns = function (this: Room): void {
   }
 };
 
-Room.prototype.TrySpawnRole = function (this: Room, role: CreepRole, name: string, body: BodyPartConstant[]): boolean {
+Room.prototype.TrySpawnRole = function (
+  this: Room,
+  role: CreepRole,
+  name: Creep['name'],
+  body: BodyPartConstant[],
+): boolean {
   for (const sp of this.find(FIND_MY_SPAWNS, { filter: s => !s.spawning })) {
     // Get directions to surrounding roads
     const nearbyRoads = sp.pos.findInRange(this.Roads, 1).map(nr => sp.pos.getDirectionTo(nr.pos.x, nr.pos.y));

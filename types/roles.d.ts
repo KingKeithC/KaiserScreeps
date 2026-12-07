@@ -14,7 +14,7 @@ export interface CreepRole {
   RoomTickEnd(room: Room): void; // Called after ticking the creeps in the room.
   EndOfTick(): void; // Called at the end of the tick, after ticking rooms.
 
-  GetNewCreepName(room: Room): string; // Return a new name for a newly spawned creep.
+  GetNewCreepName(room: Room): Creep['name']; // Return a new name for a newly spawned creep.
   GetNewCreepBody(room: Room): BodyPartConstant[]; // Return a new body for creeps of this role. See also https://screepspl.us/services/creep-calculator/
   SelectNextTask(creep: Creep): CreepTask | null; // Given a creep who just finished a task, find a new task for them.
 
@@ -25,9 +25,9 @@ export interface CreepRole {
   GetRoomCreepsInRole(room: Room): Creep[]; // Get all creeps  assigned to this role in the room
 
   IsSpawnNeeded(room: Room): boolean; // Decide if a spawn is needed for a room.
-  OnSpawnScheduled(room: Room, name: string): void; // Run after a creep is started spawning.
+  OnSpawnScheduled(room: Room, name: Creep['name']): void; // Run after a creep is started spawning.
   OnSpawn(creep: Creep): void; // Run on the first tick after a creep is spawned.
-  OnCleanup(room: Room, creepName: string, creepMemory: CreepMemory): void;
+  OnCleanup(room: Room, creepName: Creep['name'], creepMemory: CreepMemory): void;
 }
 
 export interface RoleClass<Role extends CreepRole = CreepRole> {

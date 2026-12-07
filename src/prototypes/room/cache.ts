@@ -1,5 +1,5 @@
 import type { CreepRole } from 'types/roles';
-import type { MiningPosition } from 'types/room';
+import type { MiningPosition, RoomOrName } from 'types/room';
 import type { Logger } from 'utils/Logger';
 import { GetOrCreateCache, TickCacheBase } from 'utils/TickCache';
 
@@ -17,9 +17,9 @@ export interface RoomTickCache extends TickCacheBase {
   assignedCreepsOfRole: { [roleName: CreepRole['roleName']]: Creep[] };
   assignedCreepsOfRoleGroup: { [roleGroupName: CreepRole['groupName']]: Creep[] };
   workableClaimedRooms?: Room[];
-  workableAreaRoomNames?: string[];
+  workableAreaRoomNames?: Room['name'][];
   workableClaimedSources?: (Id<Source> | Id<StructureExtractor>)[];
-  workableClaimedMiningPositions?: [Room | string, MiningPosition[]][];
+  workableClaimedMiningPositions?: [RoomOrName, MiningPosition[]][];
   miningPositionKeys?: Set<string>;
   structuresCostMatrix?: CostMatrix;
   creepsCostMatrix?: CostMatrix;
