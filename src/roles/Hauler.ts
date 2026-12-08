@@ -67,18 +67,18 @@ export class Hauler extends CreepRoleBase implements CreepRole {
       for (const lab of labs) return new Transfer(lab);
     }
 
+    // If there are no other haulers in the assigned room, restrict allowed rooms to just the assigned room.
+    let allowedRooms = creep.colony.FlatMapOverWorkableRooms(room => [room.name]);
+    if (creep.AssignedRoom.find(FIND_MY_CREEPS, { filter: c => c.role.roleName === 'Hauler' }).length === 0)
+      allowedRooms = [creep.AssignedRoom.name];
+
     if (!creep.IsFull) {
       let gather;
       // Prioritize LinkReceivers
       const linkReceiver = creep.AssignedRoom.LinkReceivers.find(
         link => link.isActive() && link.store.getFreeCapacity(RESOURCE_ENERGY) > 0,
       );
-      if (linkReceiver) gather = Transfer.Gather(creep, [linkReceiver]);
-
-      // If there are no other haulers in the assigned room, restrict allowed rooms to just the assigned room.
-      let allowedRooms = creep.colony.FlatMapOverWorkableRooms(room => [room.name]);
-      if (creep.AssignedRoom.find(FIND_MY_CREEPS, { filter: c => c.role.roleName === 'Hauler' }).length === 0)
-        allowedRooms = [creep.AssignedRoom.name];
+      if (linkReceiver) gather = Transfer.Gather(creep, [linkReceiver], { allowedRooms });
 
       // Look for energy first, and then anything else
       gather ??= Transfer.Gather(creep, undefined, { resourceTypes: [RESOURCE_ENERGY], allowedRooms });
