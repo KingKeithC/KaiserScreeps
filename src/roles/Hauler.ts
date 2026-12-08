@@ -15,7 +15,7 @@ export class Hauler extends CreepRoleBase implements CreepRole {
   static override readonly MaxTaskAttempts = 2;
 
   GetMinQuota() {
-    return 2;
+    return 1;
   }
 
   PossibleBodies = [
@@ -24,6 +24,7 @@ export class Hauler extends CreepRoleBase implements CreepRole {
     MakeBody([MOVE, 9], [CARRY, 17]), // 1300, RCL4
     MakeBody([MOVE, 6], [CARRY, 10]), // 800, RCL3
     MakeBody([MOVE, 4], [CARRY, 7]), // 550, RCL2
+    MakeBody([MOVE, 2], [CARRY, 4]), // 300, RCL1
   ];
 
   GetNewCreepBody(room: Room): BodyPartConstant[] {
@@ -35,7 +36,7 @@ export class Hauler extends CreepRoleBase implements CreepRole {
   }
 
   IsSpawnNeeded(room: Room): boolean {
-    return (room.controller?.level ?? 0) > 1;
+    return room.controller?.my ?? false;
   }
 
   SelectNextTask(creep: Creep): CreepTask | null {
@@ -69,6 +70,12 @@ export class Hauler extends CreepRoleBase implements CreepRole {
       // Or refill lab energy
       const labs = FilterActive(room, room.Labs).filter(lab => lab.store.getFreeCapacity(RESOURCE_ENERGY) > 0);
       for (const lab of labs) return new Transfer(lab);
+
+      const workerNeedingEnergy = Transfer.Supply(
+        creep,
+        creep.AssignedRoom.GetAssignedCreepsOfRole('Worker').filter(c => c.FreeCapacity() > 0),
+      );
+      if (workerNeedingEnergy) return workerNeedingEnergy;
     }
 
     // If there are no other haulers in the assigned room, restrict allowed rooms to just the assigned room.
@@ -90,6 +97,8 @@ export class Hauler extends CreepRoleBase implements CreepRole {
       // Then look for anything and everything in other allowed rooms
       if (allowedRooms.length > 1 && haulerCount > 1)
         gather ??= Transfer.Gather(creep, undefined, { resourceTypes: RESOURCES_NON_ENERGY });
+
+      gather ??= this.CollectFromMiner(creep);
 
       if (gather) return gather;
     }

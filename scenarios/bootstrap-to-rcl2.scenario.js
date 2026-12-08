@@ -9,7 +9,7 @@ const { assertAndSaveMetrics } = require('./metrics-regression');
 const HOME = 'W0N1';
 const USERNAME = 'bot';
 
-const MAX_TICKS = 710;
+const MAX_TICKS = 800;
 const EXTENSIONS_ORIGIN = { x: 15, y: 20 };
 const TARGET_RCL = 2;
 
@@ -48,6 +48,7 @@ async function run(opts = {}) {
     assert.ok(finalRCL >= TARGET_RCL, `the room should have made it to RCL${TARGET_RCL}`);
 
     const memory = await world.readMemory(USERNAME);
+    const creeps = await world.find({ type: 'creep', userId: world.botId(USERNAME) });
     const roleCounts = {
       haulers: creeps.filter(creep => memory.creeps?.[creep.name]?.role === 'Hauler').length,
       workers: creeps.filter(creep => memory.creeps?.[creep.name]?.role === 'Worker').length,

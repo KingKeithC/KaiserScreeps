@@ -27,3 +27,7 @@ E28S47 - Current Home
   - based on structure matrix
   - lift the value of all walkable spaces by 2
   - and set all spaces adjacent to spawns/extensions to 1
+
+## Handy Links
+
+[Creep Calculator for MMO](https://codepen.io/o4kapuk/full/ZKeorE)

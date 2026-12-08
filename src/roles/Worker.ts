@@ -19,13 +19,14 @@ export class Worker extends CreepRoleBase implements CreepRole {
     MakeBody([WORK, 10], [CARRY, 7], [MOVE, 9]), // 1800, RCL 5
     MakeBody([WORK, 6], [CARRY, 7], [MOVE, 7]), // 1300, RCL 4
     MakeBody([WORK, 2], [CARRY, 4], [MOVE, 3]), // 550, RCL 2
+    MakeBody([WORK, 2], [CARRY, 1], [MOVE, 1]), // 300, RCL 1
   ];
 
   GetNewCreepBody(room: Room): BodyPartConstant[] {
     return this.GetFirstAvailableBodyWithZygote(
       this.PossibleBodies,
       room,
-      MakeBody([CARRY, 2], [WORK, 1], [MOVE, 2]),
+      MakeBody([CARRY, 1], [WORK, 1], [MOVE, 1]),
       CREEP_LIFE_TIME * 1.5,
     );
   }

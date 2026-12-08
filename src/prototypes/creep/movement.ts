@@ -1,4 +1,3 @@
-import { flatten, some } from 'lodash';
 import { DEFAULT_RANGE, MAX_PATHABLE_COST, RoomPathCosts } from 'Data';
 import type { MoveCreepOpts, MoveGoal, MoveMode, MovePath, SerializedMovePath, SerializedPath } from 'types/position';
 import { EdgeStoodNextTo, EdgeStoodOn, FromEdgeIntoRoom as DirectionIntoRoomFromEdge } from 'utils/CreepUtils';
@@ -200,7 +199,7 @@ Creep.prototype.FindPath = function <Goal extends MoveGoal = MoveGoal>(
         // Since the room is invisible, we can't tell where creeps are and
         // can't respect the value of `avoidCreeps`.
         const mem = Memory.rooms[roomName];
-        matrix = !!mem?.pathfindingCostMatrix
+        matrix = mem?.pathfindingCostMatrix
           ? PathFinder.CostMatrix.deserialize(mem.pathfindingCostMatrix)
           : new PathFinder.CostMatrix();
       } else {

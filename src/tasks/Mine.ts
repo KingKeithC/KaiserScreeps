@@ -1,9 +1,9 @@
-import { RegisterTask } from 'tasks/types';
-import { DeserializeRoomPosition, Sorts } from 'utils/Collections';
-import type { RoomPositionString } from 'types/position';
+import { RoomPositionString } from 'types/position';
+import { MiningPosition } from 'types/room';
+import { Sorts } from 'utils/Collections';
 import { Logger } from 'utils/Logger';
-import type { MiningPosition } from 'types/room';
 import { PreferredPositionTask } from './PreferredPositionTask';
+import { RegisterTask } from './types';
 
 export class Mine extends PreferredPositionTask<Source | StructureExtractor> {
   static readonly action = '⛏️' as const;

@@ -258,8 +258,7 @@ export class Transfer extends TargetTask<ResourceContainer> {
   /** Structures to supply, in priority order. */
   // prettier-ignore
   static readonly SupplyPriorities: ((s: ResourceContainer) => boolean)[] = [
-    s => s instanceof StructureExtension,
-    s => s instanceof StructureSpawn,
+    s => s instanceof StructureExtension || s instanceof StructureSpawn,
     s => s instanceof StructureTower,
     () => true,
   ];
@@ -442,8 +441,9 @@ export class Transfer extends TargetTask<ResourceContainer> {
           if (planned.length > 0) plans.set(candidate, planned);
         }
 
+        let plan;
         const nearest = WorldClosestTo(creep.pos, Array.from(plans.keys()));
-        if (nearest && plans.has(nearest)) return new Transfer(nearest, ...plans.get(nearest)!);
+        if (nearest && (plan = plans.get(nearest))) return new Transfer(nearest, ...plan);
       }
     }
     return null;
