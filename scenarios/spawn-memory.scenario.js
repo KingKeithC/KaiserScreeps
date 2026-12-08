@@ -41,7 +41,7 @@ async function run(opts = {}) {
       }
     }
     await world.run();
-    exportDiagnostics('spawn-memory', world.report);
+    exportDiagnostics('spawn-memory', world);
     assertNoErrors(world.report);
     assert.ok(observed.size > 0, 'the bot must spawn at least one creep');
     return world.report;

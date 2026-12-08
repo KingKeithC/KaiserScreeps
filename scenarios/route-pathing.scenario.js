@@ -182,7 +182,7 @@ async function run(opts = {}) {
 
   try {
     await world.run();
-    exportDiagnostics('route-pathing', world.report);
+    exportDiagnostics('route-pathing', world);
     assertNoErrors(world.report);
     assert.ok(world.report.ticksRun < MAX_TICKS, `scenario reached the ${MAX_TICKS}-tick limit without completing`);
     assert.ok(succeeded, 'scout move task did not complete within range of the target');

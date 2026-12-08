@@ -39,7 +39,7 @@ async function run(opts = {}) {
 
   try {
     await world.run();
-    exportDiagnostics('bootstrap-to-rcl2', world.report);
+    exportDiagnostics('bootstrap-to-rcl2', world);
     assertBotWorked(world.report);
     const loggedErrors = world.report.logs.filter(line => line.includes('ERROR'));
     assert.deepEqual(loggedErrors.slice(0, 3), [], 'the bot must not log errors');

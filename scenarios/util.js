@@ -6,12 +6,20 @@ const path = require('node:path');
 const DIAGNOSTICS_DIR = path.join(__dirname, '..', 'diagnostics');
 
 /** Write the world report to diagnostics/ so failed runs can be inspected. Call before the final assertions. */
-function exportDiagnostics(scenario, report) {
+function exportDiagnostics(scenarioName, scenarioWorld) {
+  const { report, server } = scenarioWorld;
+  const diagnostics = { report, env: server.common.storage.env };
+
+  console.log(`${scenarioName} @ T=${report.ticksRun}: Exporting Diagnostics...`);
+
   fs.mkdirSync(DIAGNOSTICS_DIR, { recursive: true });
-  const file = path.join(DIAGNOSTICS_DIR, `${scenario}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+  const file = path.join(
+    DIAGNOSTICS_DIR,
+    `${scenarioName}-T${report.ticksRun}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`,
+  );
   fs.writeFileSync(
     file,
-    JSON.stringify(report, (_k, v) => (typeof v === 'bigint' ? v.toString() : v), 2),
+    JSON.stringify(diagnostics, (_k, v) => (typeof v === 'bigint' ? v.toString() : v), 2),
   );
   return file;
 }

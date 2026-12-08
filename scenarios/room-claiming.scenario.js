@@ -105,7 +105,7 @@ async function run(opts = {}) {
       USERNAME,
     );
     await world.tick(1);
-    exportDiagnostics('room-claiming', world.report);
+    exportDiagnostics('room-claiming', world);
     assertBotWorked(world.report);
     const { rooms, flags } = await initialState;
 
@@ -119,9 +119,8 @@ async function run(opts = {}) {
 
     // Run to completion
     await world.run();
-    exportDiagnostics('room-claiming', world.report);
+    exportDiagnostics('room-claiming', world);
     assertBotWorked(world.report);
-    console.log(`Finished after ${world.report.ticksRun} ticks.`);
 
     // Gather results for Assertions
     const memory = await world.readMemory(USERNAME);

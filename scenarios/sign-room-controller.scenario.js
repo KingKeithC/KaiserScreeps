@@ -69,7 +69,7 @@ async function run(opts = {}) {
 
   try {
     await world.run();
-    exportDiagnostics('sign-room-controller', world.report);
+    exportDiagnostics('sign-room-controller', world);
     assertNoErrors(world.report);
 
     const memory = await world.readMemory(USERNAME);

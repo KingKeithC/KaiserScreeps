@@ -74,7 +74,7 @@ async function run(opts = {}) {
 
   try {
     await world.run();
-    exportDiagnostics('room-exit', world.report);
+    exportDiagnostics('room-exit', world);
     assertNoErrors(world.report);
     assert.ok(observedExit, 'the test creep must reach an exit');
     assert.ok(crossedRoom, 'the test creep must cross into the neighboring room');

@@ -158,7 +158,7 @@ async function run(opts = {}) {
 
   try {
     await world.run();
-    exportDiagnostics('oscilating-long-move', world.report);
+    exportDiagnostics('oscilating-long-move', world);
     assertBotWorked(world.report);
     assert.ok(
       world.report.ticksRun > 10,

@@ -30,7 +30,7 @@ async function run(opts = {}) {
 
   try {
     await world.run();
-    exportDiagnostics('labs-reverse-reaction', world.report);
+    exportDiagnostics('labs-reverse-reaction', world);
     assertBotWorked(world.report);
   } finally {
     await world.dispose();

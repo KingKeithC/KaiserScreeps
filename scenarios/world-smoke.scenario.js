@@ -22,7 +22,7 @@ async function run(opts = {}) {
 
   try {
     await world.run();
-    exportDiagnostics('world-smoke', world.report);
+    exportDiagnostics('world-smoke', world);
     assertBotWorked(world.report);
     assertNoErrors(world.report);
     assert.equal(world.report.ticksRun, 10);

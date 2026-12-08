@@ -27,7 +27,7 @@ async function run(opts = {}) {
     await world.spawnCreep(spec.creep(START.x, START.y, { roomName: ROOM, name: CREEP_NAME, body: [WORK, MOVE] }));
     await world.run();
 
-    exportDiagnostics('creep-lifecycle', world.report);
+    exportDiagnostics('creep-lifecycle', world);
 
     assertNoErrors(world.report);
     const memory = await world.readMemory(USERNAME);

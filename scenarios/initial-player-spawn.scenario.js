@@ -39,7 +39,7 @@ async function run(opts = {}) {
     await world.run(1);
 
     // Assert state after initial tick
-    exportDiagnostics('initial-player-spawn', world.report);
+    exportDiagnostics('initial-player-spawn', world);
     assertBotWorked(world.report);
 
     const spawn = await world.findOne({ room: HOME, type: 'spawn' });
@@ -53,7 +53,7 @@ async function run(opts = {}) {
 
     // Assert state after the MAX_TICKS'th tick
     await world.run();
-    exportDiagnostics('initial-player-spawn', world.report);
+    exportDiagnostics('initial-player-spawn', world);
     assertBotWorked(world.report);
     assert.equal(world.report.ticksRun, 5, 'the bot must run for all five ticks');
     assert.deepEqual(errorMessages, [], `bot error channel should be empty: ${errorMessages.join('\n')}`);
