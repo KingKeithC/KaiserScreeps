@@ -32,6 +32,9 @@ export abstract class CreepRoleBase implements CreepRole {
   static readonly NeverSeenRoomPathCost: number = RoomPathCosts.NeverSeen;
   static readonly InvaderRoomPathCost: number = RoomPathCosts.Invader;
 
+  // Task attempts per tick; a finished task chains into the next attempt.
+  static readonly MaxTaskAttempts: number = 1;
+
   // Must be supplied by derived roles.
   abstract GetNewCreepBody(room: Room): BodyPartConstant[];
   abstract SelectNextTask(creep: Creep): CreepTask | null;

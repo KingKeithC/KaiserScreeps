@@ -1,5 +1,6 @@
 import { Mine, Transfer } from 'tasks';
 import { DeserializeTask } from 'tasks/types';
+import type { CreepRoleBase } from 'roles/Role';
 import type { CreepTask } from 'types/tasks';
 import { SerializeRoomPosition } from 'utils/Collections';
 import { OK_MOVE_DONE } from 'utils/Position';
@@ -13,7 +14,7 @@ declare global {
     CurrentTask: CreepTask | null;
     BlockMovement: boolean;
     finishCurrentTask(): void;
-    DoTasks(maxAttempts?: number): void;
+    DoTasks(): void;
     IsAMiningMiner(): boolean;
     IsInAssignedMiningPosition(): boolean;
   }
@@ -171,7 +172,8 @@ function doTask(creep: Creep, currentTask: CreepTask | null): CreepTask | null {
   return task;
 }
 
-Creep.prototype.DoTasks = function (this: Creep, maxAttempts = 5): void {
+Creep.prototype.DoTasks = function (this: Creep): void {
+  const maxAttempts = (this.role.constructor as typeof CreepRoleBase).MaxTaskAttempts;
   for (let i = 0; i < maxAttempts; i++) {
     if (!canStillAct(this, maxAttempts)) return;
     const task = doTask(this, this.CurrentTask);

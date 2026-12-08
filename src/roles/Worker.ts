@@ -12,6 +12,8 @@ export class Worker extends CreepRoleBase implements CreepRole {
   readonly groupName = 'Workers';
   readonly roleName: string = 'Worker';
 
+  static override readonly MaxTaskAttempts = 2;
+
   PossibleBodies = [
     // MakeBody([WORK, 12], [CARRY, 9], [MOVE, 11]), // 2300, RCL 6
     MakeBody([WORK, 10], [CARRY, 7], [MOVE, 9]), // 1800, RCL 5

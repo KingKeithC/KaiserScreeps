@@ -12,6 +12,8 @@ export class Hauler extends CreepRoleBase implements CreepRole {
   override groupName = 'Workers';
   override priority = 12;
 
+  static override readonly MaxTaskAttempts = 2;
+
   GetMinQuota() {
     return 2;
   }
