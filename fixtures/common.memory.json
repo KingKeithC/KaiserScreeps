@@ -1,0 +1,1 @@
+{ "enableStructuredLogs": true, "maxStuckTicks": 2, "globalEnableProfiling": true, "logLevelName": "DEBUG" }

@@ -3,15 +3,18 @@
 const assert = require('node:assert/strict');
 const { createWorld, spec } = require('screeps-integration-tests');
 const { assertNoErrors } = require('screeps-integration-tests/assertions');
+const { exportDiagnostics } = require('./util');
 
 const ROOM = 'W0N1';
 const TICKS = 12;
+const USERNAME = 'bot';
 
 async function run(opts = {}) {
   const observed = new Set();
   const world = await createWorld({
     rooms: [spec.baseRoom(ROOM)],
-    bots: [{ username: 'bot', rooms: [ROOM] }],
+    bots: [{ username: USERNAME, rooms: [ROOM] }],
+    memory: 'common',
     ticks: TICKS,
     ...opts,
   });
@@ -26,12 +29,10 @@ async function run(opts = {}) {
         visible: !!Game.rooms[creep.memory.room],
         owned: !!Game.rooms[creep.memory.room]?.controller?.my
       })))`,
-        'bot',
+        USERNAME,
       );
       await world.tick(1);
-      let hasData = false;
       for (const creep of await snapshot) {
-        hasData = true;
         assert.ok(creep.role, `${creep.name} must have a role`);
         assert.ok(creep.room, `${creep.name} must have an assigned room`);
         assert.ok(creep.visible, `${creep.name}'s assigned room must be visible`);
@@ -40,6 +41,7 @@ async function run(opts = {}) {
       }
     }
     await world.run();
+    exportDiagnostics('spawn-memory', world);
     assertNoErrors(world.report);
     assert.ok(observed.size > 0, 'the bot must spawn at least one creep');
     return world.report;

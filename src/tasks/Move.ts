@@ -1,6 +1,7 @@
-import { CreepExtra } from 'Creep';
-import { CreepTask, RegisterTask, TaskActionResult, TaskBase } from 'tasks/types';
+import { RegisterTask, TaskBase } from 'tasks/types';
+import type { CreepTask, TaskActionResult } from 'types/tasks';
 import { DeserializeRoomPosition, SerializeRoomPosition } from 'utils/Collections';
+import type { RoomPositionString } from 'types/position';
 
 export class Move extends TaskBase implements CreepTask {
   static readonly action = '👣' as const;
@@ -10,14 +11,22 @@ export class Move extends TaskBase implements CreepTask {
     RegisterTask(this);
   }
 
-  public readonly targetPos: string;
+  public readonly targetPos: RoomPositionString;
 
   public constructor(
-    targetPos: RoomPosition | { pos: RoomPosition },
+    targetPos: RoomPosition | RoomPositionString | { pos: RoomPosition | RoomPositionString },
     public readonly minDistance: number = 5,
   ) {
     super();
-    this.targetPos = SerializeRoomPosition('pos' in targetPos ? targetPos.pos : targetPos);
+    if (typeof targetPos === 'object') {
+      if ('pos' in targetPos) {
+        this.targetPos = typeof targetPos.pos === 'string' ? targetPos.pos : SerializeRoomPosition(targetPos.pos);
+      } else {
+        this.targetPos = SerializeRoomPosition(targetPos);
+      }
+    } else {
+      this.targetPos = targetPos;
+    }
   }
 
   public toRoomPosition(): RoomPosition {
@@ -32,7 +41,7 @@ export class Move extends TaskBase implements CreepTask {
     return { range: this.minDistance, result: ERR_NOT_IN_RANGE, target: { pos: this.toRoomPosition() } };
   }
 
-  public handleOutcome(creep: CreepExtra, outcome: TaskActionResult | null): TaskActionResult | null {
+  public handleOutcome(creep: Creep, outcome: TaskActionResult | null): TaskActionResult | null {
     // Not done, so don't update isCompleteFlag
     if (creep.room.name !== this.toRoomPosition().roomName) return outcome;
 

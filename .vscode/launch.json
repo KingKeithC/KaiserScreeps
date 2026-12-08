@@ -5,37 +5,102 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "args": ["--opts", "${workspaceFolder}/test/mocha.opts", "${workspaceFolder}/test/**/*.ts"],
-      "internalConsoleOptions": "openOnSessionStart",
-      "name": "Mocha Tests",
-      "program": "${workspaceFolder}/node_modules/mocha/bin/_mocha",
-      "preLaunchTask": "build",
-      "request": "launch",
-      "skipFiles": ["<node_internals>/**", "${workspaceFolder}/node_modules/**"],
-      "type": "node",
-      "cwd": "${workspaceFolder}"
-    },
-    {
-      "name": "Viewer",
+      "name": "All Scenarios runner",
       "type": "node",
       "request": "launch",
-      "runtimeExecutable": "yarn",
-      "runtimeArgs": ["run", "test:viewer"],
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "--require",
+        "${workspaceFolder}/.vscode/bot-debug-preload.cjs",
+        "--dns-result-order=ipv4first",
+        "./node_modules/screeps-integration-tests/bin/screeps-integration-tests.js",
+        "--build",
+        "--jobs",
+        "1"
+      ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "autoAttachChildProcesses": true,
-      "skipFiles": ["<node_internals>/**", "${workspaceFolder}/node_modules/**"]
+      "env": { "KAISER_DEBUG": "1", "KAISER_WAIT_FOR_BOT_DEBUGGER": "1", "KAISER_DEBUG_VM_TIMEOUT_MS": "unlimited" },
+      "preLaunchTask": "install"
     },
     {
-      "name": "Test",
+      "name": "All Scenarios runner (with Viewer)",
       "type": "node",
       "request": "launch",
-      "runtimeExecutable": "yarn",
-      "runtimeArgs": ["run", "test"],
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "--require",
+        "${workspaceFolder}/.vscode/bot-debug-preload.cjs",
+        "--dns-result-order=ipv4first",
+        "./node_modules/screeps-integration-tests/bin/screeps-integration-tests.js",
+        "--build",
+        "--viewer",
+        "--jobs",
+        "1"
+      ],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "autoAttachChildProcesses": true,
-      "skipFiles": ["<node_internals>/**", "${workspaceFolder}/node_modules/**"]
+      "env": { "KAISER_DEBUG": "1", "KAISER_WAIT_FOR_BOT_DEBUGGER": "1", "KAISER_DEBUG_VM_TIMEOUT_MS": "unlimited" },
+      "preLaunchTask": "install"
+    },
+    {
+      "name": "Specific Scenario runner",
+      "type": "node",
+      "request": "launch",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "--require",
+        "${workspaceFolder}/.vscode/bot-debug-preload.cjs",
+        "--dns-result-order=ipv4first",
+        "./node_modules/screeps-integration-tests/bin/screeps-integration-tests.js",
+        "--build",
+        "--only",
+        "${input:scenario}",
+        "--jobs",
+        "1"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "autoAttachChildProcesses": true,
+      "env": { "KAISER_DEBUG": "1", "KAISER_WAIT_FOR_BOT_DEBUGGER": "1", "KAISER_DEBUG_VM_TIMEOUT_MS": "unlimited" },
+      "preLaunchTask": "install"
+    },
+    {
+      "name": "Bot attach",
+      "type": "node",
+      "request": "attach",
+      "address": "127.0.0.1",
+      "port": 9230,
+      "timeout": 60000,
+      "restart": true,
+      "sourceMaps": true,
+      "pauseForSourceMap": true,
+      "outFiles": ["${workspaceFolder}/dist/**/*.js"],
+      "sourceMapPathOverrides": { "../src/*": "${workspaceFolder}/src/*" },
+      "resolveSourceMapLocations": ["${workspaceFolder}/**", "**/node_modules/**"]
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Debug Specific Scenario",
+      "configurations": ["Specific Scenario runner", "Bot attach"],
+      "stopAll": true
+    },
+    { "name": "Debug All Scenarios", "configurations": ["All Scenarios runner", "Bot attach"], "stopAll": true },
+    {
+      "name": "Debug All Scenarios (Viewer)",
+      "configurations": ["All Scenarios runner (with Viewer)", "Bot attach"],
+      "stopAll": true
+    }
+  ],
+  "inputs": [
+    {
+      "id": "scenario",
+      "type": "promptString",
+      "description": "Scenario name (without .scenario.js)",
+      "default": "blocked-long-move"
     }
   ]
 }

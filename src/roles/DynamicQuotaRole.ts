@@ -1,0 +1,70 @@
+import { GetValueByName } from 'utils/Collections';
+import { CreepRoleBase } from './Role';
+
+export abstract class DynamicQuotaRole extends CreepRoleBase {
+  private currentRoomQuotas: { [roomName: Room['name']]: number } = {};
+  private roomQuotaChangeCheckTimes: { [roomName: Room['name']]: number } = {};
+  protected RoleQuotaChangeFrequency = 500;
+
+  abstract GetQuotaChange(room: Room): number;
+
+  GetMaxQuota(room: Room): number {
+    return this.GetMinQuota(room);
+  }
+
+  private CurrentQuota(room: Room): number {
+    const current = GetValueByName(this.currentRoomQuotas, room, () => this.GetRoomCreepsInRole(room).length);
+    return this.QuotaOverride(room) ?? Math.min(this.GetMaxQuota(room), Math.max(this.GetMinQuota(room), current));
+  }
+
+  protected ChangeQuota(
+    room: Room,
+    quotaDelta: number | ((curr: number) => number),
+    updateCheckTime = true,
+    current = this.CurrentQuota(room),
+    minQuota = this.GetMinQuota(room),
+    maxQuota = this.GetMaxQuota(room),
+  ): number {
+    if (updateCheckTime) this.roomQuotaChangeCheckTimes[room.name] = Game.time;
+    if (typeof quotaDelta !== 'number') quotaDelta = quotaDelta(current);
+    let newQuota = current + quotaDelta;
+    if (quotaDelta === 0 || newQuota === current) return current;
+
+    if (newQuota > maxQuota) {
+      this.log.warn('Clamping newQuota to maximum.', {
+        '<room>': room,
+        current,
+        minQuota,
+        newQuota,
+        quotaDelta,
+        maxQuota,
+      });
+      newQuota = maxQuota;
+    }
+    if (newQuota < minQuota) {
+      this.log.warn('Clamping newQuota to minimum.', {
+        '<room>': room,
+        current,
+        minQuota,
+        newQuota,
+        quotaDelta,
+        maxQuota,
+      });
+      newQuota = minQuota;
+    }
+    if (newQuota === current) return current;
+
+    this.log.info('Changing quota.', { '<room>': room, current, quotaDelta, newQuota });
+    return (this.currentRoomQuotas[room.name] = newQuota);
+  }
+
+  protected TimeSinceQuotaUpdate(room: Room): number {
+    return Game.time - GetValueByName(this.roomQuotaChangeCheckTimes, room, () => Game.time);
+  }
+
+  override GetRoomQuota(room: Room, current = this.CurrentQuota(room)): number {
+    if (this.TimeSinceQuotaUpdate(room) > this.RoleQuotaChangeFrequency)
+      return this.ChangeQuota(room, this.GetQuotaChange(room), true, current);
+    return current;
+  }
+}

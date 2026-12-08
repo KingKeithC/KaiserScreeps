@@ -8,7 +8,11 @@ import commonjs from '@rollup/plugin-commonjs';
 import resolve from '@rollup/plugin-node-resolve';
 import screeps from 'rollup-plugin-screeps';
 import typescript from 'rollup-plugin-typescript2';
-import { readFileSync } from 'fs';
+import { readFileSync, writeFileSync } from 'fs';
+import { resolve as resolvePath } from 'path';
+import { pathToFileURL } from 'url';
+
+const debugBuild = process.env.KAISER_DEBUG === '1';
 
 function readScreepsFile() {
   try {
@@ -48,13 +52,50 @@ if (!(cfg = getScreepsSettings())) console.log('No destination specified - code 
 
 export default {
   input: 'src/Main.ts',
-  output: { file: 'dist/main.js', format: 'cjs', sourcemap: true },
+  external: ['screeps-profiler'],
+  output: {
+    file: 'dist/main.js',
+    format: 'cjs',
+    sourcemap: true,
+    sourcemapFile: debugBuild ? resolvePath('dist/main.js.map') : undefined,
+  },
 
   plugins: [
     clear({ targets: ['dist'] }),
     resolve({ rootDir: 'src' }),
     commonjs(),
     typescript({ tsconfig: './tsconfig.json', include: ['**/*.ts'], exclude: [] }),
-    screeps({ config: cfg, dryRun: cfg === null }),
+    {
+      name: 'screeps-profiler-module',
+      generateBundle() {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'screeps-profiler.js',
+          source: readFileSync(require.resolve('screeps-profiler'), 'utf8'),
+        });
+      },
+    },
+    ...(debugBuild
+      ? [
+          {
+            name: 'debug-source-map-url',
+            writeBundle() {
+              const bundlePath = resolvePath('dist/main.js');
+              const mapPath = resolvePath('dist/main.js.map');
+              const bundleCode = readFileSync(bundlePath, 'utf8');
+              const sourceMap = JSON.parse(readFileSync(mapPath, 'utf8'));
+              sourceMap.mappings = `;${sourceMap.mappings}`;
+              writeFileSync(mapPath, JSON.stringify(sourceMap));
+              writeFileSync(
+                bundlePath,
+                bundleCode.replace(
+                  /\/\/# sourceMappingURL=.*$/m,
+                  `//# sourceMappingURL=${pathToFileURL(resolvePath('dist/main.js.map')).href}`,
+                ),
+              );
+            },
+          },
+        ]
+      : [screeps({ config: cfg, dryRun: cfg === null })]),
   ],
 };

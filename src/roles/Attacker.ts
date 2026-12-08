@@ -1,13 +1,21 @@
-import { CreepExtra } from 'Creep';
 import { Move, Dismantle } from 'tasks';
 import { Attack } from 'tasks/Attack';
-import { CreepTask } from 'tasks/types';
+import type { CreepTask } from 'types/tasks';
 import { FormatStructureHits, MakeBody, SerializeRoomPosition, Sorts } from 'utils/Collections';
 import { BodyCost, PartCounts } from 'utils/CreepUtils';
-import { HostileInfo } from 'utils/RoomUtils';
-import { CreepRoleBase, CreepRole } from './Role';
+import type { HostileInfo } from 'types/room';
+import { CreepRoleBase } from './Role';
+import type { CreepRole } from 'types/roles';
 
 type AttackType = 'Rally' | 'NearestStructure' | 'Creeps';
+
+declare global {
+  interface FlagMemory {
+    attackIndex?: number;
+    attackType?: AttackType;
+    done?: boolean;
+  }
+}
 
 export class Attacker extends CreepRoleBase implements CreepRole {
   readonly groupName = 'Warriors';
@@ -144,11 +152,11 @@ export class Attacker extends CreepRoleBase implements CreepRole {
     // Undefined attack type is never complete
   }
 
-  public OnSpawn(creep: CreepExtra): void {
+  public OnSpawn(creep: Creep): void {
     creep.notifyWhenAttacked(false);
   }
 
-  TickCreep(creep: CreepExtra): void {
+  TickCreep(creep: Creep): void {
     this.AttackOrHeal(creep);
   }
 

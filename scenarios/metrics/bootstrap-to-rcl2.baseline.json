@@ -1,0 +1,8 @@
+{
+  "metrics": {
+    "rooms": {
+      "W0N1": [{ "tick": 0, "creepCount": 1.6451612903225807, "energyAvailable": 114.3225806451613, "rcl": 1 }]
+    }
+  },
+  "completionTicks": 770
+}

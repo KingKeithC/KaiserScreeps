@@ -1,4 +1,3 @@
-import { CreepExtra } from 'Creep';
 import { RegisterTask } from 'tasks/types';
 import { TargetTask } from './TargetTask';
 
@@ -16,7 +15,7 @@ export class Dismantle extends TargetTask<AnyStructure> {
     super(target, 1);
   }
 
-  protected registerIntent(creep: CreepExtra, target: NonNullable<AnyStructure>): ScreepsReturnCode {
+  protected registerIntent(creep: Creep, target: NonNullable<AnyStructure>): ScreepsReturnCode {
     return creep.dismantle(target);
   }
 
@@ -28,7 +27,7 @@ export class Dismantle extends TargetTask<AnyStructure> {
     return true; // If the creep is alive, then it should still be good to go
   }
 
-  isCompleteWhenTargetValid(creep: CreepExtra, target: NonNullable<AnyStructure>): boolean {
+  isCompleteWhenTargetValid(creep: Creep, target: NonNullable<AnyStructure>): boolean {
     return target.hits === 0;
   }
 

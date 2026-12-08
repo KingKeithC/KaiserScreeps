@@ -1,8 +1,13 @@
 /* eslint-disable no-underscore-dangle */
-import { CreepExtra } from 'Creep';
-import { CreepRole } from 'roles/Role';
+import type { CreepRole } from 'types/roles';
 
 declare global {
+  interface Memory {
+    logLevelName?: string;
+    logFormat?: string;
+    enableStructuredLogs?: boolean;
+  }
+
   interface Console {
     logUnsafe(message: string): void;
   }
@@ -10,7 +15,6 @@ declare global {
 
 export enum LogLevel {
   DEBUG,
-  VERBOSE,
   INFO,
   REPORT, // Like info, but without the header
   WARNING,
@@ -20,7 +24,7 @@ export enum LogLevel {
 
 type FormatProperty =
   '<time>' | '<wrapped>' | '<level>' | '<msg>' | '<room>' | '<role>' | '<creep>' | '<creep>' | '<rate>' | string;
-type Loggable = string | object | number | boolean | CreepExtra | Room | null | CreepRole | { toString(): string };
+type Loggable = string | object | number | boolean | Creep | Room | null | CreepRole | { toString(): string };
 type LogArg = Partial<Record<FormatProperty, Loggable>>;
 
 export interface LoggerOptions {
@@ -63,26 +67,44 @@ export class Logger<T extends Loggable> {
 
   static NameToLevel(name?: string): LogLevel | null {
     switch (name) {
-      case 'DBUG' || 'DEBUG' || 'D':
+      case 'DBUG':
+      case 'DEBUG':
+      case 'D':
         return LogLevel.DEBUG;
-      case 'INFO' || 'INFORMATION' || 'I':
+      case 'INFO':
+      case 'INFORMATION':
+      case 'I':
         return LogLevel.INFO;
       case 'REPORT':
         return LogLevel.REPORT;
-      case 'WARNING' || 'WARNING' || 'W':
+      case 'WARNING':
+      case 'WARN':
+      case 'W':
         return LogLevel.WARNING;
-      case 'ERROR' || 'ERR' || 'W':
+      case 'ERROR':
+      case 'ERR':
+      case 'E':
         return LogLevel.ERROR;
-      case 'CRITICAL' || 'CRIT' || 'C':
+      case 'CRITICAL':
+      case 'CRIT':
+      case 'C':
         return LogLevel.CRITICAL;
       default:
         return null;
     }
   }
 
+  private cachedEnabledStructuredLogs?: boolean;
+  get EnableStructuredLogs(): boolean {
+    if (this.cachedEnabledStructuredLogs === undefined) {
+      this.cachedEnabledStructuredLogs = Memory.enableStructuredLogs ??= true;
+    }
+    return this.cachedEnabledStructuredLogs;
+  }
+
   constructor(wrapped: T, opts?: LoggerOptions) {
     this._wrapped = wrapped;
-    this._level = opts?.level ?? Logger.NameToLevel(Memory.logLevelName) ?? LogLevel.INFO;
+    this._level = opts?.level ?? Logger.NameToLevel(Memory.logLevelName) ?? LogLevel.DEBUG;
     this._fmt = opts?.format ?? Memory.logFormat ?? Logger.DefaultLogFormat;
     this._commonArgs = opts?.formatArgs ?? {};
   }
@@ -110,7 +132,6 @@ export class Logger<T extends Loggable> {
     else console.log(msg);
   }
 
-  EnableStructuredLogs = true;
   log(level: LogLevel, msg: string, ...args: LogArg[]): void {
     // Checked before formatting, since logStructured does not filter by level.
     if (level < this._level) return;
@@ -119,11 +140,11 @@ export class Logger<T extends Loggable> {
 
     // If we have a creep but not a room, get the room from the creep
     if (typeof formatArgs.get('<creep>') === 'object' && formatArgs.get('<room>') === '')
-      formatArgs.set('<room>', (formatArgs.get('<creep>') as CreepExtra).AssignedRoom);
+      formatArgs.set('<room>', (formatArgs.get('<creep>') as Creep).AssignedRoom);
 
     // If we have a creep but not a role, get the role from the creep
     if (typeof formatArgs.get('<creep>') === 'object' && formatArgs.get('<role>') === '')
-      formatArgs.set('<role>', (formatArgs.get('<creep>') as CreepExtra).role);
+      formatArgs.set('<role>', (formatArgs.get('<creep>') as Creep).role);
 
     const rate = formatArgs.get('<rate>') === '' ? 1 : (formatArgs.get('<rate>') as number);
     if (rate === 1 || Game.time % rate === 0)
@@ -137,13 +158,13 @@ export class Logger<T extends Loggable> {
       if (format.get(k) === '' || format.get(k) === undefined || format.get(k) === null) format.delete(k);
 
     // Replace objects with their string identifiers
-    if (typeof format.get('<creep>') === 'object') format.set('<creep>', (format.get('<creep>') as CreepExtra).name);
+    if (typeof format.get('<creep>') === 'object') format.set('<creep>', (format.get('<creep>') as Creep).name);
     if (typeof format.get('<role>') === 'object') format.set('<role>', (format.get('<role>') as CreepRole).roleName);
     if (typeof format.get('<room>') === 'object') format.set('<room>', (format.get('<room>') as Room).name);
 
     // !! Important - After this point, values inside formatArgs must be
     // primitive objects capable of being JSON.strinigified.
-    // Custom objects like CreepExtra and CreepRole will cause loops in the JSON serializer.
+    // Custom objects like Creep and CreepRole will cause loops in the JSON serializer.
 
     const cleanedFormatArgs: { [key: string]: Loggable } = {};
     for (const [k, v] of format.entries()) {
@@ -177,8 +198,6 @@ export class Logger<T extends Loggable> {
     // Render the FormatProperties into the log line.
     let finalLine = this._fmt;
     for (const [key, value] of format.entries()) finalLine = finalLine.replace(key, String(value));
-
-    // TODO - Replace ${...} placeholders in the msg as well with values from `format`
 
     // Handle padding specifiers
     const paddingMatch = '%(';

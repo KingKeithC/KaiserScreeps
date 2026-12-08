@@ -36,6 +36,16 @@ repos:
         pass_filenames: false
         verbose: true
 
+      - id: profiler-targets
+        name: Regenerate profiler targets
+        additional_dependencies:
+          - package.json
+        language: node
+        entry: yarn profiler-targets
+        files: ^src/.*\.ts$
+        pass_filenames: false
+        verbose: true
+
       - id: builds
         name: Build project
         additional_dependencies:

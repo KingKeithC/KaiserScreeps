@@ -1,22 +1,25 @@
 {
   "version": "2.0.0",
   "tasks": [
-    { "type": "npm", "script": "push", "problemMatcher": "$tsc", "label": "push" },
-    { "type": "npm", "script": "build", "problemMatcher": "$tsc", "label": "build" },
+    { "type": "npm", "script": "safe-push", "problemMatcher": "$tsc", "label": "safe-push", "dependsOn": "install" },
+    { "type": "npm", "script": "build", "problemMatcher": "$tsc", "label": "build", "dependsOn": "install" },
     {
       "type": "npm",
       "label": "lint",
       "script": "lint",
       "problemMatcher": "$eslint-stylish",
-      "options": { "cwd": "${workspaceFolder}" }
+      "options": { "cwd": "${workspaceFolder}" },
+      "dependsOn": "install"
     },
     {
       "label": "clean",
       "type": "process",
       "command": "rm",
       "problemMatcher": [],
-      "args": ["-r", "dist/", "node_modules/", "server/"]
+      "args": ["-rvf", "dist/", "node_modules/", "server/logs/", ".cache/", "profiles/", "diagnostics/"],
+      "options": { "cwd": "${workspaceFolder}" }
     },
+    { "type": "npm", "script": "format", "label": "format", "dependsOn": "install" },
     {
       "type": "shell",
       "label": "install",
@@ -25,20 +28,55 @@
       "options": { "cwd": "${workspaceFolder}" }
     },
     {
+      "type": "shell",
+      "label": "test-ff",
+      "command": "yarn",
+      "args": ["test", "--build", "--bail", "--jobs", "1", "--timeout", "3600000"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "dependsOn": "install"
+    },
+    {
       "type": "npm",
       "label": "test",
       "script": "test",
       "problemMatcher": "$tsc",
-      "options": { "cwd": "${workspaceFolder}" }
+      "options": { "cwd": "${workspaceFolder}" },
+      "dependsOn": "install"
     },
     {
       "type": "npm",
       "label": "test:viewer",
       "script": "test:viewer",
       "problemMatcher": "$tsc",
-      "options": { "cwd": "${workspaceFolder}" }
+      "options": { "cwd": "${workspaceFolder}" },
+      "dependsOn": "install"
     },
-    { "type": "npm", "script": "push-sim", "problemMatcher": [], "label": "push-sim" },
-    { "type": "npm", "script": "watch-sim", "problemMatcher": [], "label": "watch-sim" }
+    { "type": "npm", "script": "push-sim", "problemMatcher": [], "label": "push-sim", "dependsOn": "install" },
+    { "type": "npm", "script": "watch-sim", "problemMatcher": [], "label": "watch-sim", "dependsOn": "install" },
+    { "type": "npm", "script": "push", "problemMatcher": "$tsc", "label": "push", "dependsOn": "install" },
+    {
+      "type": "shell",
+      "command": "nix-shell -p docker-compose --run 'npm run ui -- --agent'",
+      "options": { "cwd": "${workspaceFolder}/../screeps-dojo" },
+      "label": "start-dojo"
+    },
+    {
+      "type": "shell",
+      "command": "nix-shell -p docker-compose --run 'npm run ui:down'",
+      "options": { "cwd": "${workspaceFolder}/../screeps-dojo" },
+      "label": "stop-dojo"
+    },
+    {
+      "type": "shell",
+      "label": "kcachegrind",
+      "command": "bash",
+      "args": [
+        "-c",
+        "cd profiles && COLUMNS=1 && select file in *; do [ -f \"$file\" ] && exec kcachegrind \"$file\"; done"
+      ],
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "focus": true, "panel": "dedicated" },
+      "options": { "cwd": "${workspaceFolder}" }
+    }
   ]
 }

@@ -133,3 +133,42 @@ export const CreepActionRanges = {
   upgradeController: 3,
   withdraw: 1,
 };
+
+export const MAX_PATHABLE_COST = 254;
+export const RoomPathCosts = {
+  // Room Level Costs for routing
+  Owned: 1,
+  Claimed: 2,
+  Highway: 2,
+  Neutral: 3,
+  Ally: 7,
+  OtherOwned: Infinity,
+  Rival: Infinity,
+  NeverSeen: Infinity,
+  Invader: Infinity,
+
+  // Tile Level Costs for pathing
+  RoadCost: 1,
+  PlainCost: 2,
+  SwampCost: 3,
+  ExitCost: 5,
+  Unwalkable: 255,
+
+  // Path Ops costs (1 ~= 0.01 CPU, default: 2000)
+  MaxPathCostLong: 5000,
+  MaxPathCostAvoid: 1000,
+
+  // Source Biasing in a ring around each source
+  SourceRadius: 3, // The radius around each source to apply a bias
+  SourceBiasMax: 6, // Start biasing at Sources with this cost (since sources are unwalkable so only applies for Radius >= 1 )
+  SourceBiasMin: 4, // Do not bias lower than this cost around Sources
+  SourceBiasFalloff: 1, // Decrease the cost by this much per additional radius
+
+  // Controller Biasing in a ring around the controller
+  ControllerBiasRadius: 2, // The radius around the controller to apply a bias
+  ControllerBiasMax: 6, // Start biasing at the controller with this cost (since controller is unwalkable so only applies for Radius >= 1 )
+  ControllerBiasMin: 4, // Do not bias lower than this cost around the controller
+  ControllerBiasFalloff: 1, // Decrease the cost by this much per additional radius
+} as const;
+
+export const DEFAULT_RANGE = 1;

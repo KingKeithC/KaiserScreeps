@@ -3,16 +3,19 @@
 const assert = require('node:assert/strict');
 const { createWorld, spec } = require('screeps-integration-tests');
 const { assertNoErrors } = require('screeps-integration-tests/assertions');
+const { exportDiagnostics } = require('./util');
 const { WORK, MOVE } = require('screeps-integration-tests/constants');
 
 const ROOM = 'W0N1';
 const CREEP_NAME = 'memory-test-creep';
 const START = { x: 20, y: 20 };
+const USERNAME = 'bot';
 
 async function run(opts = {}) {
   const world = await createWorld({
     rooms: [spec.baseRoom(ROOM)],
-    bots: [{ username: 'bot', rooms: [ROOM] }],
+    bots: [{ username: USERNAME, rooms: [ROOM] }],
+    memory: 'common',
     memoryOverrides: {
       creeps: { [CREEP_NAME]: { role: 'Worker', room: ROOM }, staleCreep: { role: 'Worker', room: ROOM } },
     },
@@ -24,8 +27,10 @@ async function run(opts = {}) {
     await world.spawnCreep(spec.creep(START.x, START.y, { roomName: ROOM, name: CREEP_NAME, body: [WORK, MOVE] }));
     await world.run();
 
+    exportDiagnostics('creep-lifecycle', world);
+
     assertNoErrors(world.report);
-    const memory = await world.readMemory('bot');
+    const memory = await world.readMemory(USERNAME);
     assert.equal(memory.creeps[CREEP_NAME].role, 'Worker');
     assert.equal(memory.creeps[CREEP_NAME].room, ROOM);
     assert.equal(memory.creeps.staleCreep, undefined);

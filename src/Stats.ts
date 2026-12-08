@@ -1,85 +1,15 @@
 import { Colony } from 'Colony';
 import { countBy, sum } from 'lodash';
 import { Filters, MapNamed } from 'utils/Collections';
+import type { ColonyStats, ColonyStatsData, NumericRecord, Schema } from 'types/stats';
 
-interface SchemaField {
-  unit: 'ticks' | 'number' | 'cpu' | 'bytes';
-  description: string;
-  labelKeys?: readonly string[];
+declare global {
+  interface Memory {
+    stats?: ColonyStats;
+  }
 }
-
-type Schema<T extends object> = { [k in keyof T]: SchemaField };
-
-interface StatsFrame<S extends object> {
-  schema: Schema<S>;
-  data: S;
-}
-
-type NumericRecord<TKey extends string = string> = Record<TKey, number>;
-type LabeledNumericRecord = Record<string, NumericRecord>;
 
 /* eslint-disable camelcase */
-// Every top-level key is one metric. Label values are nested map keys in schema.labelKeys order;
-// the numeric leaves are the samples. Metrics without labels are plain numbers.
-interface ColonyStatsData {
-  // Global Stats
-  game_time_ticks: number;
-  program_reset_time_ticks: number;
-
-  // Performance
-  cpu_bucket: number;
-  cpu_used: number;
-  cpu_limit: number;
-  cpu_tick_limit: number;
-  heap_stat_bytes: NumericRecord;
-
-  // Account
-  resource_amount: NumericRecord;
-  visible_rooms_count: number;
-
-  // Global Control Level
-  gcl_level: number;
-  gcl_progress: number;
-  gcl_progress_total: number;
-
-  // Global Power Level
-  gpl_level: number;
-  gpl_progress: number;
-  gpl_progress_total: number;
-
-  // Room
-  hostile_creep_count: NumericRecord;
-  dropped_energy_amount: NumericRecord;
-  storage_capacity: NumericRecord;
-  storage_energy: NumericRecord;
-  spawn_energy: NumericRecord;
-  source_energy: NumericRecord;
-  spawn_energy_capacity: NumericRecord;
-  container_energy: NumericRecord;
-  creep_energy: NumericRecord;
-  link_energy: NumericRecord;
-  spawns_in_progress: NumericRecord;
-  rcl_level: NumericRecord;
-  rcl_progress: NumericRecord;
-  rcl_progress_total: NumericRecord;
-
-  // Room-Structure
-  room_neutral_structure_count: LabeledNumericRecord;
-  room_my_structure_count: LabeledNumericRecord;
-  room_my_construction_site_count: LabeledNumericRecord;
-  room_hostile_structure_count: LabeledNumericRecord;
-
-  // Room-Event
-  room_event_count_total: LabeledNumericRecord;
-  room_event_amount_total: LabeledNumericRecord;
-
-  // Role-Room
-  role_room_quota: LabeledNumericRecord;
-  role_room_assigned_creep_count: LabeledNumericRecord;
-  role_room_lifetime_idle_ticks: LabeledNumericRecord;
-  role_room_lifetime_stuck_ticks: LabeledNumericRecord;
-  role_room_my_creep_count: LabeledNumericRecord;
-}
 
 const ColonyStatsSchema: Schema<ColonyStatsData> = {
   game_time_ticks: {
@@ -226,8 +156,25 @@ const ColonyStatsSchema: Schema<ColonyStatsData> = {
   },
 } as const;
 
-export type ColonyStats = StatsFrame<ColonyStatsData>;
 export function GetColonyStats(colony: Colony): ColonyStats {
+  const creepsByRoom = new Map<string, Creep[]>();
+  const structuresByRoom = new Map<string, AnyStructure[]>();
+  const myCreeps = (room: Room): Creep[] => {
+    let creeps = creepsByRoom.get(room.name);
+    if (creeps === undefined) {
+      creeps = room.find(FIND_MY_CREEPS);
+      creepsByRoom.set(room.name, creeps);
+    }
+    return creeps;
+  };
+  const structures = (room: Room): AnyStructure[] => {
+    let found = structuresByRoom.get(room.name);
+    if (found === undefined) {
+      found = room.find(FIND_STRUCTURES);
+      structuresByRoom.set(room.name, found);
+    }
+    return found;
+  };
   const previousStatsData = Memory.stats?.data as
     { program_reset_time_ticks?: number; last_reset_time?: number } | undefined;
 
@@ -250,7 +197,7 @@ export function GetColonyStats(colony: Colony): ColonyStats {
       game_time_ticks: Game.time,
       program_reset_time_ticks:
         previousStatsData?.program_reset_time_ticks ?? previousStatsData?.last_reset_time ?? Game.time,
-      visible_rooms_count: Object.keys(Game.rooms).length,
+      visible_rooms_count: colony.Rooms.size,
       gcl_level: Game.gcl.level,
       gcl_progress: Game.gcl.progress,
       gcl_progress_total: Game.gcl.progressTotal,
@@ -263,7 +210,9 @@ export function GetColonyStats(colony: Colony): ColonyStats {
       cpu_tick_limit: Game.cpu.tickLimit,
       resource_amount: resources,
       heap_stat_bytes: meminfo,
-      role_room_quota: MapNamed(Object.values(colony.Roles), r => MapNamed(colony.MyRooms, ro => r.GetRoomQuota(ro))),
+      role_room_quota: MapNamed(Object.values(colony.Roles), r =>
+        MapNamed(colony.MyRooms, ro => (r.IsSpawnNeeded(ro) ? r.GetRoomQuota(ro) : 0)),
+      ),
       role_room_assigned_creep_count: MapNamed(Object.values(colony.Roles), r =>
         MapNamed(colony.MyRooms, ro => r.GetRoomCreepsInRole(ro).length),
       ),
@@ -274,61 +223,52 @@ export function GetColonyStats(colony: Colony): ColonyStats {
         MapNamed(colony.MyRooms, ro => sum(r.GetRoomCreepsInRole(ro), cir => cir.LifetimeStuck)),
       ),
       role_room_my_creep_count: MapNamed(Object.values(colony.Roles), r =>
-        MapNamed(
-          colony.MyRooms,
-          ro => ro.find(FIND_MY_CREEPS, { filter: Filters.CreepMemoryRoleName(r.roleName) }).length,
+        MapNamed(colony.MyRooms, ro => myCreeps(ro).filter(Filters.CreepMemoryRoleName(r.roleName)).length),
+      ),
+      room_neutral_structure_count: MapNamed(colony.Rooms.values(), vr =>
+        countBy(
+          structures(vr).filter(s => !('owner' in s)),
+          s => s.structureType,
         ),
       ),
-      room_neutral_structure_count: MapNamed(Object.values(Game.rooms), vr =>
-        countBy(vr.find(FIND_STRUCTURES, { filter: s => !('owner' in s) }), s => s.structureType),
-      ),
-      hostile_creep_count: MapNamed(Object.values(Game.rooms), vr => vr.find(FIND_HOSTILE_CREEPS).length),
-      room_my_structure_count: MapNamed(Object.values(Game.rooms), vr =>
+      hostile_creep_count: MapNamed(colony.Rooms.values(), vr => vr.Hostiles.length),
+      room_my_structure_count: MapNamed(colony.Rooms.values(), vr =>
         countBy(vr.find(FIND_MY_STRUCTURES), s => s.structureType),
       ),
-      room_hostile_structure_count: MapNamed(Object.values(Game.rooms), vr =>
+      room_hostile_structure_count: MapNamed(colony.Rooms.values(), vr =>
         countBy(vr.find(FIND_HOSTILE_STRUCTURES), s => s.structureType),
       ),
-      dropped_energy_amount: MapNamed(Object.values(Game.rooms), vr =>
+      dropped_energy_amount: MapNamed(colony.Rooms.values(), vr =>
         sum(vr.find(FIND_DROPPED_RESOURCES), r => (r.resourceType === RESOURCE_ENERGY ? r.amount : 0)),
       ),
-      room_my_construction_site_count: MapNamed(Object.values(Game.rooms), vr =>
-        countBy(vr.find(FIND_MY_CONSTRUCTION_SITES), s => s.structureType),
+      room_my_construction_site_count: MapNamed(colony.Rooms.values(), vr =>
+        countBy(vr.MyConstructionSites, s => s.structureType),
       ),
-      storage_capacity: MapNamed(Object.values(Game.rooms), vr => vr.storage?.store.getCapacity() ?? 0),
-      storage_energy: MapNamed(
-        Object.values(Game.rooms),
-        vr => vr.storage?.store.getUsedCapacity(RESOURCE_ENERGY) ?? 0,
+      storage_capacity: MapNamed(colony.Rooms.values(), vr => vr.storage?.store.getCapacity() ?? 0),
+      storage_energy: MapNamed(colony.Rooms.values(), vr => vr.storage?.store.getUsedCapacity(RESOURCE_ENERGY) ?? 0),
+      spawn_energy: MapNamed(colony.Rooms.values(), vr => vr.energyAvailable),
+      source_energy: MapNamed(colony.Rooms.values(), vr => sum(vr.find(FIND_SOURCES).map(s => s.energy))),
+      spawn_energy_capacity: MapNamed(colony.Rooms.values(), vr => vr.energyCapacityAvailable),
+      container_energy: MapNamed(colony.Rooms.values(), vr =>
+        sum(structures(vr).map(s => (Filters.StructureContainer(s) ? s.store.getUsedCapacity(RESOURCE_ENERGY) : 0))),
       ),
-      spawn_energy: MapNamed(Object.values(Game.rooms), vr => vr.energyAvailable),
-      source_energy: MapNamed(Object.values(Game.rooms), vr => sum(vr.find(FIND_SOURCES).map(s => s.energy))),
-      spawn_energy_capacity: MapNamed(Object.values(Game.rooms), vr => vr.energyCapacityAvailable),
-      container_energy: MapNamed(Object.values(Game.rooms), vr =>
+      creep_energy: MapNamed(colony.Rooms.values(), vr =>
+        sum(myCreeps(vr).map(s => s.store.getUsedCapacity(RESOURCE_ENERGY))),
+      ),
+      link_energy: MapNamed(colony.Rooms.values(), vr =>
         sum(
-          vr
-            .find(FIND_STRUCTURES)
-            .map(s => (Filters.StructureContainer(s) ? s.store.getUsedCapacity(RESOURCE_ENERGY) : 0)),
-        ),
-      ),
-      creep_energy: MapNamed(Object.values(Game.rooms), vr =>
-        sum(vr.find(FIND_MY_CREEPS).map(s => s.store.getUsedCapacity(RESOURCE_ENERGY))),
-      ),
-      link_energy: MapNamed(Object.values(Game.rooms), vr =>
-        sum(
-          vr
-            .find(FIND_STRUCTURES)
-            .map(s => (s.structureType === STRUCTURE_LINK ? s.store.getUsedCapacity(RESOURCE_ENERGY) : 0)),
+          structures(vr).map(s => (s.structureType === STRUCTURE_LINK ? s.store.getUsedCapacity(RESOURCE_ENERGY) : 0)),
         ),
       ),
       spawns_in_progress: MapNamed(
-        Object.values(Game.rooms),
+        colony.Rooms.values(),
         vr => vr.find(FIND_MY_SPAWNS).filter(s => s.spawning !== null && s.spawning !== undefined).length,
       ),
-      rcl_progress_total: MapNamed(colony.MyRooms, mr => mr.controller?.progressTotal ?? 0),
-      rcl_progress: MapNamed(colony.MyRooms, mr => mr.controller?.progress ?? 0),
-      rcl_level: MapNamed(colony.MyRooms, mr => mr.controller?.level ?? 0),
-      room_event_count_total: MapNamed(colony.MyRooms, mr => mr.EventCounts),
-      room_event_amount_total: MapNamed(colony.MyRooms, mr => mr.EventAmounts),
+      rcl_progress_total: MapNamed(Array.from(colony.Rooms.values()), mr => mr.controller?.progressTotal ?? 0),
+      rcl_progress: MapNamed(Array.from(colony.Rooms.values()), mr => mr.controller?.progress ?? 0),
+      rcl_level: MapNamed(Array.from(colony.Rooms.values()), mr => mr.controller?.level ?? 0),
+      room_event_count_total: MapNamed(Array.from(colony.Rooms.values()), mr => mr.EventCounts),
+      room_event_amount_total: MapNamed(Array.from(colony.Rooms.values()), mr => mr.EventAmounts),
     },
   };
 }

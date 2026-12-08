@@ -1,7 +1,4 @@
-import type { CreepExtra } from 'Creep';
 import { RegisterTask } from 'tasks/types';
-import { Filters, Sorts } from 'utils/Collections';
-import { PickByLocation } from 'utils/CreepUtils';
 import { TargetTask } from './TargetTask';
 
 export class Build extends TargetTask<ConstructionSite<BuildableStructureConstant>> {
@@ -9,30 +6,6 @@ export class Build extends TargetTask<ConstructionSite<BuildableStructureConstan
 
   static {
     RegisterTask(this);
-  }
-
-  // Highest priority first; within a priority, the closest site in our room, then the most finished remote one.
-  static readonly ConstructionPriorities: ((c: ConstructionSite) => boolean)[] = [
-    Filters.ConstructionRampartOrWall,
-    Filters.ConstructionType(STRUCTURE_SPAWN),
-    Filters.ConstructionType(STRUCTURE_EXTENSION),
-    Filters.ConstructionType(STRUCTURE_ROAD),
-    () => true, // Everything else
-  ];
-
-  /** The site to build next for `creep`, or null when there are no candidates. */
-  public static nearestPriority(
-    creep: CreepExtra,
-    candidates: ConstructionSite[] = creep.AssignedRoom.ConstructionSites,
-  ): Build | null {
-    for (const p of Build.ConstructionPriorities) {
-      const group = candidates.filter(p);
-      if (group.length === 0) continue;
-
-      const target = PickByLocation(creep, group, tier => [...tier].sort(Sorts.ConstructionProgressRatioAsc).pop());
-      if (target) return new Build(target);
-    }
-    return null;
   }
 
   protected static override readonly requiredBodyPart = WORK;
@@ -46,7 +19,7 @@ export class Build extends TargetTask<ConstructionSite<BuildableStructureConstan
     return `%${progress.toExponential(2)}`;
   }
 
-  protected registerIntent(creep: CreepExtra, target: ConstructionSite<BuildableStructureConstant>): ScreepsReturnCode {
+  protected registerIntent(creep: Creep, target: ConstructionSite<BuildableStructureConstant>): ScreepsReturnCode {
     return creep.build(target);
   }
 
@@ -54,11 +27,11 @@ export class Build extends TargetTask<ConstructionSite<BuildableStructureConstan
     return false;
   }
 
-  public isCreepAbleToContinue(creep: CreepExtra): boolean {
+  public isCreepAbleToContinue(creep: Creep): boolean {
     return creep.HasEnergy;
   }
 
-  public isCompleteWhenTargetValid(creep: CreepExtra, target: ConstructionSite<BuildableStructureConstant>): boolean {
+  public isCompleteWhenTargetValid(creep: Creep, target: ConstructionSite<BuildableStructureConstant>): boolean {
     return target.progress >= target.progressTotal;
   }
 }

@@ -1,13 +1,14 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
-import { CreepExtra } from 'Creep';
-import { CreepTask, Targetable, TaskActionResult, TaskBase } from 'tasks/types';
-import { DeserializeRoomPosition, RoomPositionString, SerializeRoomPosition } from 'utils/Collections';
+import { TaskBase } from 'tasks/types';
+import type { CreepTask, Targetable, TaskActionResult } from 'types/tasks';
+import { DeserializeRoomPosition, SerializeRoomPosition } from 'utils/Collections';
+import type { RoomPositionString } from 'types/position';
 import { Logger } from 'utils/Logger';
 
 export abstract class TargetTask<Target extends Targetable> extends TaskBase implements CreepTask {
   public targetId: Id<Target>;
   public targetPos: string;
-  public movementRange: number | undefined;
+  public movementRange: number;
   public isCompleteFlag = false;
   // Engine range of the intent; the creep must be this close before it registers the intent.
   protected static readonly minRangeToAct: number = 3;
@@ -54,13 +55,17 @@ export abstract class TargetTask<Target extends Targetable> extends TaskBase imp
     return this.movementRange ?? (this.constructor as typeof TargetTask).minRangeToAct;
   }
 
+  // Not cached: a cached RoomPosition would be persisted to Memory as a plain object and lose its prototype.
+  get targetPosition(): RoomPosition {
+    return DeserializeRoomPosition(this.targetPos);
+  }
+
   protected movementResult(
     result: number,
     target?: Targetable,
     range = this.range,
-    movementPosition?: RoomPosition,
+    pos: RoomPosition = this.targetPosition,
   ): TaskActionResult {
-    const pos = movementPosition ?? (target && range > 0 ? target.pos : DeserializeRoomPosition(this.targetPos));
     return { target: { pos }, range, result };
   }
 
@@ -68,9 +73,8 @@ export abstract class TargetTask<Target extends Targetable> extends TaskBase imp
     result: number,
     target?: Targetable,
     range = this.range,
-    movementPosition?: RoomPosition,
+    pos: RoomPosition = this.targetPosition,
   ): TaskActionResult {
-    const pos = movementPosition ?? (target && range > 0 ? target.pos : DeserializeRoomPosition(this.targetPos));
     if (result === ERR_NOT_IN_RANGE) {
       Logger.debug('Stationary result: not in range.', { target: target?.id, pos, range });
       result = OK;
@@ -83,29 +87,37 @@ export abstract class TargetTask<Target extends Targetable> extends TaskBase imp
     return Game.getObjectById(this.targetId);
   }
 
-  protected isInActionRange(creep: CreepExtra, target: Targetable): boolean {
+  protected isInActionRange(creep: Creep, target: Targetable): boolean {
     const range = (this.constructor as typeof TargetTask).minRangeToAct;
     return creep.pos.roomName === target.pos.roomName && creep.pos.inRangeTo(target.pos, range);
   }
 
   // Engine call for this task; reached only when in range and not blocked.
-  protected abstract registerIntent(creep: CreepExtra, target: NonNullable<Target>): number;
+  protected abstract registerIntent(creep: Creep, target: NonNullable<Target>): number;
 
-  actWhenTargetInvalid(_creep: CreepExtra, _targetRoom: Room): TaskActionResult | null {
+  actWhenTargetInvalid(_creep: Creep, _targetRoom: Room): TaskActionResult | null {
     return null;
   }
 
-  actWhenTargetInNonVisibleRoom(_creep: CreepExtra, targetPos: RoomPosition): TaskActionResult | null {
-    return this.movementResult(ERR_NOT_IN_RANGE, undefined, 23, targetPos);
+  /**
+   *
+   * Handles the case when the target is in a non-visible room.
+   *
+   * @param creep The creep performing the task.
+   * @param targetPos The position of the target in the non-visible room.
+   * @returns A TaskActionResult that moves us into the non-visible room.
+   */
+  actWhenTargetInNonVisibleRoom(creep: Creep, targetPos: RoomPosition): TaskActionResult | null {
+    return this.movementResult(ERR_NOT_IN_RANGE, undefined, undefined, targetPos);
   }
 
-  public act(creep: CreepExtra): TaskActionResult | null {
-    const targetPos = DeserializeRoomPosition(this.targetPos);
+  public act(creep: Creep): TaskActionResult | null {
     const target = this.target;
-    if (target === null || target === undefined)
-      if (targetPos.roomName in Game.rooms)
-        return this.actWhenTargetInvalid(creep, Game.rooms[targetPos.roomName]); // The target is in a visible room, and still can't see it, it must be invalid.
-      else return this.actWhenTargetInNonVisibleRoom(creep, targetPos); // The target is in a non-visible room, it could be invalid or we might just need to move into the room.
+    if (target === null || target === undefined) {
+      if (this.targetPosition.roomName in Game.rooms)
+        return this.actWhenTargetInvalid(creep, Game.rooms[this.targetPosition.roomName]); // The target is in a visible room, and still can't see it, it must be invalid.
+      return this.actWhenTargetInNonVisibleRoom(creep, this.targetPosition); // The target is in a non-visible room, it could be invalid or we might just need to move into the room.
+    }
 
     if (!this.canContinue(creep)) return null;
     if (!this.isInActionRange(creep, target)) return this.movementResult(ERR_NOT_IN_RANGE, target);
@@ -120,57 +132,55 @@ export abstract class TargetTask<Target extends Targetable> extends TaskBase imp
     return false;
   }
 
-  abstract isCreepAbleToContinue(creep: CreepExtra): boolean;
-  abstract isCompleteWhenTargetValid(creep: CreepExtra, target: NonNullable<Target>): boolean;
+  abstract isCreepAbleToContinue(creep: Creep): boolean;
+  abstract isCompleteWhenTargetValid(creep: Creep, target: NonNullable<Target>): boolean;
   // Flags when this tick's intent is known to fail; the task then waits without registering it.
-  protected abstract isIntentBlocked(creep: CreepExtra, target: NonNullable<Target>): boolean;
+  protected abstract isIntentBlocked(creep: Creep, target: NonNullable<Target>): boolean;
 
-  public handleOutcome(creep: CreepExtra, result: TaskActionResult | null): TaskActionResult | null {
+  public handleOutcome(creep: Creep, result: TaskActionResult | null): TaskActionResult | null {
     this.handleTargetCompletion(creep);
     return this.handleOutcomeExtra(creep, result);
   }
 
   // Body parts never return once lost, so a missing required part ends the task.
-  private canContinue(creep: CreepExtra): boolean {
+  private canContinue(creep: Creep): boolean {
     const requiredPart = (this.constructor as typeof TargetTask).requiredBodyPart;
     if (requiredPart !== undefined && creep.getActiveBodyparts(requiredPart) === 0) return false;
     return this.isCreepAbleToContinue(creep);
   }
 
-  private handleTargetCompletion(creep: CreepExtra): void {
+  private handleTargetCompletion(creep: Creep): void {
     // If creep can't continue, then we're done
     if (!this.canContinue(creep)) {
       this.isCompleteFlag = true;
       return;
     }
 
-    // Check if we're in a different room than the target
-    const targetPos = DeserializeRoomPosition(this.targetPos);
+    // A resolved target means its room is visible, so only a missing target needs the room checks.
+    const target = this.target;
+    if (target !== null && target !== undefined) {
+      this.isCompleteFlag = this.isCompleteWhenTargetValid(creep, target);
+      return;
+    }
+
+    const targetPos = this.targetPosition;
     if (targetPos.roomName !== creep.pos.roomName)
       if (!(targetPos.roomName in Game.rooms)) {
         this.isCompleteFlag = this.completeWhenTargetInNonVisibleRoom;
-        // TODO: Invoke move logic early before bothering to act?
         return;
       }
 
-    // We're in the same room as the target
-
-    if (this.target === null || this.target === undefined) {
-      if (targetPos.roomName in Game.rooms) {
-        this.isCompleteFlag = this.completeWhenTargetIsNullAndInVisibleRoom;
-        return;
-      } else {
-        Logger.warn('Target is null in a room that is not visible.', { '<creep>': creep, targetPos });
-        this.isCompleteFlag = true;
-        return;
-      }
+    if (targetPos.roomName in Game.rooms) {
+      this.isCompleteFlag = this.completeWhenTargetIsNullAndInVisibleRoom;
+      return;
     }
 
-    this.isCompleteFlag = this.isCompleteWhenTargetValid(creep, this.target);
+    Logger.warn('Target is null in a room that is not visible.', { '<creep>': creep, targetPos });
+    this.isCompleteFlag = true;
   }
 
   // Override for task-specific result handling; the shared completion logic always runs first.
-  protected handleOutcomeExtra(creep: CreepExtra, result: TaskActionResult | null): TaskActionResult | null {
+  protected handleOutcomeExtra(creep: Creep, result: TaskActionResult | null): TaskActionResult | null {
     return result;
   }
 

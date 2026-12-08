@@ -1,10 +1,9 @@
-import { CreepExtra } from 'Creep';
-import type { RoomExtra } from 'Room';
-import { RegisterTask } from 'tasks/types';
-import { DeserializeRoomPosition, RoomPositionString, Sorts } from 'utils/Collections';
+import { RoomPositionString } from 'types/position';
+import { MiningPosition } from 'types/room';
+import { Sorts } from 'utils/Collections';
 import { Logger } from 'utils/Logger';
-import { isEqualTo, MiningPosition } from 'utils/RoomUtils';
 import { PreferredPositionTask } from './PreferredPositionTask';
+import { RegisterTask } from './types';
 
 export class Mine extends PreferredPositionTask<Source | StructureExtractor> {
   static readonly action = '⛏️' as const;
@@ -16,8 +15,13 @@ export class Mine extends PreferredPositionTask<Source | StructureExtractor> {
   protected static override readonly minRangeToAct = 1;
   protected static override readonly requiredBodyPart = WORK;
 
+  // Reads memory instead of resolving the role object, which is much cheaper on hot paths.
+  public static isMiner(creep: Creep): boolean {
+    return creep.memory.role === 'Miner';
+  }
+
   /** A mining spot for an idle miner: an unassigned source first, otherwise any unfilled position. */
-  public static forMiner(room: RoomExtra, excluding?: CreepExtra): Mine | null {
+  public static forMiner(room: Room, excluding?: Creep): Mine | null {
     const available = room.AvailableMiningSources(excluding).sort(Sorts.MiningPositionPriorityAsc);
     if (available.length > 0) {
       const pos = available[0];
@@ -34,7 +38,7 @@ export class Mine extends PreferredPositionTask<Source | StructureExtractor> {
   }
 
   /** Any unfilled mining position, for creeps with spare capacity. */
-  public static anyUnfilled(room: RoomExtra, candidates = room.UnfilledMiningPositions()): Mine | null {
+  public static anyUnfilled(room: Room, candidates = room.UnfilledMiningPositions()): Mine | null {
     return Mine.firstResolved([...candidates].sort(Sorts.MiningPositionPriorityAsc));
   }
 
@@ -70,15 +74,15 @@ export class Mine extends PreferredPositionTask<Source | StructureExtractor> {
   }
 
   // Miners harvest only from their assigned tile, so they must be on it, not just in range.
-  protected override isInActionRange(creep: CreepExtra, source: Source | StructureExtractor): boolean {
-    if (creep.role?.groupName === 'Miners' && !creep.IsInAssignedMiningPosition()) return false;
+  protected override isInActionRange(creep: Creep, source: Source | StructureExtractor): boolean {
+    if (Mine.isMiner(creep) && !creep.IsInAssignedMiningPosition()) return false;
     return super.isInActionRange(creep, source);
   }
 
-  protected isIntentBlocked(creep: CreepExtra, source: Source | StructureExtractor): boolean {
+  protected isIntentBlocked(creep: Creep, source: Source | StructureExtractor): boolean {
     // For energy sources, block if the creep is full or the source is empty,
     // unless the creep is a Miner.
-    if (creep.role?.groupName !== 'Miners') {
+    if (!Mine.isMiner(creep)) {
       if (creep.store.getFreeCapacity() === 0) return true;
       if (source instanceof Source) return source.energy === 0;
     }
@@ -93,7 +97,7 @@ export class Mine extends PreferredPositionTask<Source | StructureExtractor> {
     return false;
   }
 
-  protected registerIntent(creep: CreepExtra, source: Source | StructureExtractor): ScreepsReturnCode {
+  protected registerIntent(creep: Creep, source: Source | StructureExtractor): ScreepsReturnCode {
     const harvestable = source instanceof Source ? source : Mine.mineralAt(source);
     if (harvestable === undefined) return ERR_INVALID_TARGET;
     const result = creep.harvest(harvestable);
@@ -104,37 +108,33 @@ export class Mine extends PreferredPositionTask<Source | StructureExtractor> {
     return extractor.pos.lookFor(LOOK_MINERALS)[0];
   }
 
-  public isCreepAbleToContinue(creep: CreepExtra): boolean {
-    return creep.AssignedRoom.WorkableClaimedMiningPositions.some(amp =>
-      amp[1].some(mp => isEqualTo(mp, this.miningPosition)),
-    );
+  public isCreepAbleToContinue(creep: Creep): boolean {
+    return creep.AssignedRoom.HasWorkableMiningPosition(this.targetId as MiningPosition['source'], this.targetPos);
   }
 
-  public isCompleteWhenTargetValid(creep: CreepExtra, source: Source | StructureExtractor): boolean {
-    const mineral: Mineral | undefined = source.pos.lookFor(LOOK_MINERALS)[0];
-    if (!mineral && source instanceof StructureExtractor) {
-      this.isCompleteFlag = true;
-      Logger.crit('Assigned extractor has no mineral beneath it.', {
-        '<creep>': creep,
-        extractor: source,
-        pos: source.pos,
-      });
-      return true;
-    }
+  public isCompleteWhenTargetValid(creep: Creep, source: Source | StructureExtractor): boolean {
+    if (source instanceof StructureExtractor) {
+      const mineral = Mine.mineralAt(source);
+      if (!mineral) {
+        this.isCompleteFlag = true;
+        Logger.crit('Assigned extractor has no mineral beneath it.', {
+          '<creep>': creep,
+          extractor: source,
+          pos: source.pos,
+        });
+        return true;
+      }
 
-    if (source instanceof StructureExtractor && mineral.mineralAmount === 0) {
-      // Force mines to refresh, to clear empty saved extractors
-      creep.AssignedRoom.memory.mines = undefined;
-      return true;
+      if (mineral.mineralAmount === 0) {
+        // Force mines to refresh, to clear empty saved extractors
+        creep.AssignedRoom.memory.mines = undefined;
+        return true;
+      }
     }
-    if (creep.role?.groupName === 'Miners') return false;
+    if (Mine.isMiner(creep)) return false;
 
-    const miningPosition = this.miningPosition;
-    if (miningPosition.pos !== undefined) {
-      const position = DeserializeRoomPosition(miningPosition.pos);
-      const occupier = position.lookFor(LOOK_CREEPS).pop();
-      if (occupier !== undefined && occupier.id !== creep.id) return true;
-    }
+    const occupier = this.targetPosition.lookFor(LOOK_CREEPS).pop();
+    if (occupier !== undefined && occupier.id !== creep.id) return true;
 
     return (source instanceof Source && source.energy === 0) || creep.store.getFreeCapacity(RESOURCE_ENERGY) === 0;
   }

@@ -4,7 +4,8 @@
     nixpkgs.url = "github:nixos/nixpkgs/nixpkgs-unstable";
   };
 
-  outputs = inputs:
+  outputs =
+    inputs:
     inputs.flake-utils.lib.eachDefaultSystem (
       system:
       let
@@ -17,6 +18,8 @@
           ];
           buildInputs = with pkgs; [
             yarn
+            nixd
+            nixfmt
             nodejs
             typescript
             typescript-language-server
@@ -24,7 +27,9 @@
             python3
             webpack-cli
             yarn
+            jq
             pre-commit
+            kdePackages.kcachegrind
           ];
         };
       }

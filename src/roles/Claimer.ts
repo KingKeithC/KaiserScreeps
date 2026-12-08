@@ -1,11 +1,9 @@
-import { CreepExtra } from 'Creep';
-import { unique } from 'lodash';
-import type { RoomExtra } from 'Room';
-import { Claim, Move } from 'tasks';
-import { CreepTask } from 'tasks/types';
+import { Claim, DeserializeTask } from 'tasks';
+import type { CreepTask } from 'types/tasks';
 import { GetValueByName, MakeBody } from 'utils/Collections';
 import { FirstBodyByEnergyCapacity } from 'utils/RoomUtils';
-import { CreepRoleBase, CreepRole } from './Role';
+import { CreepRoleBase } from './Role';
+import type { CreepRole } from 'types/roles';
 
 export class Claimer extends CreepRoleBase implements CreepRole {
   readonly groupName = 'Warriors';
@@ -17,109 +15,55 @@ export class Claimer extends CreepRoleBase implements CreepRole {
     MakeBody([MOVE, 1], [CLAIM, 1]), // 650
   ];
 
-  GetNewCreepBody(room: RoomExtra): BodyPartConstant[] {
+  GetNewCreepBody(room: Room): BodyPartConstant[] {
     return (
       FirstBodyByEnergyCapacity(room, ...this.PossibleBodies) ?? this.PossibleBodies[this.PossibleBodies.length - 1]
     );
   }
 
-  private dontSpawnBefore: { [roomName: RoomExtra['name']]: number } = {};
+  private dontSpawnBefore: { [roomName: Room['name']]: number } = {};
 
-  IsSpawnNeeded(room: RoomExtra): boolean {
+  IsSpawnNeeded(room: Room): boolean {
     const dontSpawnHereBefore = GetValueByName(this.dontSpawnBefore, room, () => Game.time);
     if (dontSpawnHereBefore > Game.time) return false;
-    return this.UnworkedClaims(room).length > 0;
+    return this.FindAvailableClaim(room) !== null;
   }
 
-  override GetMaxQuota(): number {
-    return 1;
+  // Claims already being worked still need their claimer, so they count toward quota.
+  override GetMinQuota(room: Room): number {
+    return this.ClaimRoomNames(room).size;
   }
 
-  override GetMinQuota(): number {
-    return 0;
+  override SelectNextTask(creep: Creep): CreepTask | null {
+    return this.FindAvailableClaim(creep.AssignedRoom, creep);
   }
 
-  override GetQuotaChange(): number {
-    return 1;
+  private ClaimRoomNames(room: Room): Set<Room['name']> {
+    const names = new Set<Room['name']>(room.ClaimedNearby);
+    for (const flag of room.colony.GetClaimFlags())
+      if (Game.map.getRoomLinearDistance(flag.pos.roomName, room.name) === 1) names.add(flag.pos.roomName);
+    return names;
   }
 
-  WorkedClaims(excluding?: CreepExtra): string[] {
-    return unique([...this.colony.AssignedTasks(Claim, excluding)].map(p => p.targetId));
-  }
-
-  get ClaimFlags(): Flag[] {
-    return Object.values(Game.flags).filter(f => f.name.startsWith('Claim'));
-  }
-
-  PotentialClaims(): string[] {
-    return unique(this.colony.AllClaimedNearby.concat(this.ClaimFlags.map(f => f.pos.roomName)));
-  }
-
-  UnworkedClaims(room: RoomExtra, excluding?: CreepExtra): string[] {
-    const worked = this.WorkedClaims(excluding).filter(c => room.ClaimedNearby.includes(c));
-    const username = this.colony.username;
-    const ret = [];
-    for (const claim of this.PotentialClaims()) {
-      if (room.ClaimedByOtherRoomsInThisColony.includes(claim)) continue;
-
-      const claimedRoom = Game.rooms[claim];
-      if (worked.includes(claim)) continue;
-      else if (
-        GetValueByName(this.dontSpawnBefore, room, () => Game.time) <= Game.time &&
-        username !== undefined &&
-        claimedRoom &&
-        claimedRoom.controller?.owner !== undefined &&
-        claimedRoom.controller.owner.username !== username &&
-        claimedRoom.controller.safeMode !== undefined
-      ) {
-        this.log.warn('Claimed room in safe mode, delaying spawn and lowering quota.');
-        this.ChangeQuota(room, -1, false);
-        this.dontSpawnBefore[room.name] = Game.time + claimedRoom.controller.safeMode;
-        continue;
-      } else ret.push(claim);
+  // Excludes claims that another creep is already working.
+  private FindAvailableClaim(room: Room, excluding?: Creep): Claim | null {
+    const taken = new Set<string>();
+    for (const task of room.colony.AssignedTasks(Claim, excluding)) taken.add(task.targetId);
+    for (const name of this.ClaimRoomNames(room)) {
+      const claim = this.ClaimForRoomName(name);
+      if (claim && !taken.has(claim.targetId)) return claim;
     }
-    return ret;
-  }
-
-  override SelectNextTask(creep: CreepExtra): CreepTask | null {
-    for (const c of this.UnworkedClaims(creep.AssignedRoom, creep))
-      if (c in Game.rooms) {
-        const controller = Game.rooms[c].controller;
-        if (controller !== undefined) return new Claim(controller, false);
-      } else {
-        const exit = creep.room.findExitTo(c);
-        if (exit === ERR_NO_PATH || exit === ERR_INVALID_ARGS) return null;
-        const expitPos = creep.pos.findClosestByPath(exit);
-        if (!expitPos) return null;
-
-        // Set the entry pos to be 2 linear tiles toward the exit dir
-        const entryPos = new RoomPosition(expitPos.x, expitPos.y, c);
-        if (expitPos.y === 0)
-          // MOVE UP
-          entryPos.y = 48;
-        else if (expitPos.x === 49)
-          // MOVE RIGHT
-          entryPos.x = 1;
-        else if (expitPos.y === 49)
-          // MOVE DOWN
-          entryPos.y = 1;
-        else if (expitPos.x === 0)
-          // LEFT
-          entryPos.x = 48;
-
-        return new Move(entryPos, 0);
-      }
     return null;
   }
 
-  TickCreep(creep: CreepExtra): void {
-    // If we are in a room claimed by a claim flag, and no others, than
-    if (
-      creep.pos.roomName !== creep.AssignedRoom.name &&
-      this.ClaimFlags.map(f => f.pos.roomName).includes(creep.pos.roomName) &&
-      !creep.AssignedRoom.ClaimedNearby.includes(creep.pos.roomName) &&
-      !creep.AssignedRoom.ClaimedByOtherRoomsInThisColony.includes(creep.pos.roomName)
-    )
-      creep.colony.StakeClaimOnRoom(creep, creep.pos.roomName);
+  // Visible rooms are live; invisible rooms use the claim saved when they were last seen.
+  private ClaimForRoomName(name: Room['name']): Claim | null {
+    const room = Game.rooms[name];
+    if (room) return room.ClaimTask;
+    return DeserializeTask(Memory.rooms[name]?.claimTask) as Claim | null;
+  }
+
+  TickCreep(creep: Creep): void {
+    if (!creep.room.My && creep.room.ClaimFlags.length > 0) creep.colony.StakeClaimOnRoom(creep);
   }
 }

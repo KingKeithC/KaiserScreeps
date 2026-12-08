@@ -1,75 +1,17 @@
 import { groupBy } from 'lodash';
-import { Filters, RoomPositionString, SerializeRoomPosition, SerializeRoomPositionTriple } from './Collections';
+import { Filters, SerializeRoomPosition } from './Collections';
+import { AddDirectionToPosition, RoomMapCoordinates } from './Position';
+import type { HostileInfo, MiningPosition } from 'types/room';
 import { BodyCost, PartCounts } from './CreepUtils';
 import { Logger } from './Logger';
+
+export { AddDirectionToPosition, RoomMapCoordinates };
 
 /*
 
   Standalone Functions/Types related to rooms.
 
 */
-
-// GenericStoreBase rather than StoreDefinition so unlimited stores (ruins, tombstones) also match.
-export type StoreTargetable = _HasId & _HasRoomPosition & { store: GenericStoreBase };
-export type ResourceContainer = StoreTargetable | Resource;
-
-// getUsedCapacity returns null only for resources the store type does not hold.
-export type StoreAmount = NonNullable<ReturnType<GenericStoreBase['getUsedCapacity']>>;
-
-export type ContainerAndAmount = [ResourceContainer, StoreAmount];
-
-/* ------------- Interfaces ------------- */
-
-export interface HostileInfo {
-  type: 'creep' | BuildableStructureConstant;
-  id: Id<_HasId & _HasRoomPosition>;
-  ownerUsername: string;
-  pos: RoomPositionString;
-  bodyCost?: number;
-  partCounts?: { [part: string]: number };
-}
-
-// A single Mining Position
-export interface MiningPosition {
-  source: Id<Source> | Id<StructureExtractor>;
-  pos: RoomPositionString;
-  priority: 1 | 2 | 3;
-}
-
-export function isEqualTo(a: MiningPosition, b: MiningPosition): boolean {
-  return a.pos === b.pos && a.source === b.source;
-}
-
-interface MineralInfo {
-  id: Id<Mineral>;
-  density: DensityConstant;
-  mineralAmount: number;
-  mineralType: MineralConstant;
-  ticksToRegeneration?: number | undefined;
-}
-
-interface DepositInfo {
-  id: Id<Deposit>;
-  depositType: DepositConstant;
-  cooldown: number;
-  lastCooldown: number;
-  ticksToDecay: number;
-}
-
-export interface RoomReport {
-  roomName: string;
-  lastSeen: number;
-  hasController: boolean;
-  numberOfSources: number;
-  mines: MiningPosition[];
-  status: RoomStatus;
-  describeExits: Partial<Record<ExitKey, string>> | null;
-  owner?: string;
-  reservation?: ReservationDefinition;
-  mineral?: MineralInfo;
-  deposit?: DepositInfo;
-  hostiles?: HostileInfo[];
-}
 
 /* ------------- Functions ------------- */
 
@@ -80,16 +22,14 @@ export interface RoomReport {
  * @returns A homogenous list of hostile info.
  */
 export function GetHostileInfo(room: Room): HostileInfo[] {
-  const hostileCreeps = room
-    .find(FIND_HOSTILE_CREEPS)
-    .map(c => ({
-      type: 'creep' as const,
-      id: c.id,
-      ownerUsername: c.owner.username,
-      pos: SerializeRoomPosition(c.pos),
-      bodyCost: BodyCost(c.body.map(p => p.type)),
-      partCounts: PartCounts(c.body),
-    }));
+  const hostileCreeps = room.Hostiles.map(c => ({
+    type: 'creep' as const,
+    id: c.id,
+    ownerUsername: c.owner.username,
+    pos: SerializeRoomPosition(c.pos),
+    bodyCost: BodyCost(c.body.map(p => p.type)),
+    partCounts: PartCounts(c.body),
+  }));
 
   const hostileStructures: HostileInfo[] = room
     .find(FIND_HOSTILE_STRUCTURES)
@@ -154,6 +94,24 @@ export function IsWalkable(x: number, y: number, room: Room, terrain: RoomTerrai
   return true;
 }
 
+/**
+ * Only structures beyond the controller-level allowance can be inactive, and `isActive()` is costly,
+ * so it is consulted only for types that exceed it.
+ *
+ * `structures` must hold all of the room's own structures of every type it contains.
+ */
+export function FilterActive<T extends Structure>(room: Room, structures: readonly T[]): T[] {
+  const controller = room.controller;
+  if (!controller?.my) return structures.filter(s => s.isActive());
+
+  const allowances = CONTROLLER_STRUCTURES as Record<string, Record<number, number> | undefined>;
+  const counts = new Map<StructureConstant, number>();
+  for (const s of structures) counts.set(s.structureType, (counts.get(s.structureType) ?? 0) + 1);
+  return structures.filter(
+    s => (counts.get(s.structureType) ?? 0) <= (allowances[s.structureType]?.[controller.level] ?? 0) || s.isActive(),
+  );
+}
+
 export function GetMineable(room: Room): (Source | StructureExtractor)[] {
   const sources: (Source | StructureExtractor)[] = room.find(FIND_SOURCES);
   if (CONTROLLER_STRUCTURES.extractor[room.controller?.level ?? 0] > 0)
@@ -208,7 +166,7 @@ export function GetMiningPositions(room: Room): MiningPosition[] {
               ? 3
               : 2;
 
-          miningPositions.push({ source: s.id, pos: SerializeRoomPositionTriple(x, y, room.name), priority });
+          miningPositions.push({ source: s.id, pos: SerializeRoomPosition({ x, y, roomName: room.name }), priority });
         }
       }
 
@@ -216,55 +174,51 @@ export function GetMiningPositions(room: Room): MiningPosition[] {
   return miningPositions;
 }
 
-/**
- * Given a visible room, generate a report of all the interesting things in it.
- * Meant to be used as the basis for a scouting report.
- * @param rRoom The room being scouted, must be visible.
- * @returns A serializable report of the interesting things in the room.
- */
-export function MakeRoomReport(rRoom: Room): RoomReport {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const minerals = rRoom.find(FIND_MINERALS);
-  if (minerals.length > 1)
-    Logger.crit('Room has more than one mineral to harvest.', { '<room>': rRoom, mineralCount: minerals.length });
-  const mineral = minerals.pop();
+export function RefreshRoomSnapshot(ttl: number, room: Room, scoutOrigin?: string): void {
+  // Skip the refresh only if the room has been visited recently.
+  // If the room has no memory, we should proceed with the refresh.
+  if (room.memory && room.memory.lastVisited && Game.time - room.memory.lastVisited <= ttl) return;
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const deposits = rRoom.find(FIND_DEPOSITS);
-  if (deposits.length > 1)
-    Logger.crit('Room has more than one commodity deposit.', { '<room>': rRoom, depositCount: deposits.length });
-  const deposit = deposits.pop();
+  let distFromScoutOrigin: number | undefined;
+  if (scoutOrigin) distFromScoutOrigin = Game.map.getRoomLinearDistance(room.name, scoutOrigin);
+  if (room.LastVisited)
+    Logger.info('Updating scouting report.', {
+      scoutedRoom: room.name,
+      distFromScoutOrigin,
+      lastSeen: room.LastVisited,
+      ticksSinceLastSeen: Game.time - room.LastVisited,
+    });
+  else Logger.info('Creating scouting report.', { scoutedRoom: room.name, distFromScoutOrigin });
 
-  return {
-    roomName: rRoom.name,
-    lastSeen: Game.time,
-    hasController: rRoom.controller !== undefined,
-    numberOfSources: rRoom.find(FIND_SOURCES).length,
-    mines: GetMiningPositions(rRoom),
-    status: Game.map.getRoomStatus(rRoom.name),
-    describeExits: Game.map.describeExits(rRoom.name),
-    owner: rRoom.controller?.owner?.username,
-    reservation: rRoom.controller?.reservation,
-    mineral: mineral
-      ? {
-          id: mineral.id,
-          density: mineral.density,
-          mineralAmount: mineral.mineralAmount,
-          mineralType: mineral.mineralType,
-          ticksToRegeneration: mineral.ticksToRegeneration,
-        }
-      : undefined,
-    deposit: deposit
-      ? {
-          id: deposit.id,
-          cooldown: deposit.cooldown,
-          depositType: deposit.depositType,
-          lastCooldown: deposit.lastCooldown,
-          ticksToDecay: deposit.ticksToDecay,
-        }
-      : undefined,
-    hostiles: GetHostileInfo(rRoom),
-  };
+  // Do the actual refresh
+  delete room.memory.lastVisited;
+  delete room.memory.controllerId;
+  delete room.memory.numberOfSources;
+  delete room.memory.mines;
+  delete room.memory.status;
+  delete room.memory.describeExits;
+  delete room.memory.owner;
+  delete room.memory.reservation;
+  delete room.memory.mineral;
+  delete room.memory.deposit;
+  delete room.memory.hostiles;
+
+  // Access room property getters to set default values in memory.
+  void [
+    room.HasController,
+    room.NumberOfSources,
+    room.Mines,
+    room.Status,
+    room.DescribeExits,
+    room.Owner,
+    room.Reservation,
+    room.Mineral,
+    room.Deposit,
+    room.ScoutedHostiles,
+  ];
+  room.ScoutedFromOutpost = scoutOrigin;
+  room.DistFromOutpost = distFromScoutOrigin;
+  room.LastVisited = Game.time;
 }
 
 export function FirstBodyByEnergyCapacity(
@@ -284,31 +238,23 @@ export function FirstBodyByEnergyAvailable(
 }
 
 export function GetMinesForRoom(room: Room | string, myUsername: string): MiningPosition[] {
-  Memory.scoutingReports ??= {};
-
-  let existingReport;
   if (typeof room === 'string') {
-    // Not owned, and not visible room.
-
-    // Lookup the existing report for the room, and
-    // if the report has mines, and the room is neutral,
-    // then return those mines.
-    existingReport = Memory.scoutingReports[room];
+    const unseenMemory = Memory.rooms[room];
 
     // No fallback for these since the room is not visible
-    if (!existingReport || !existingReport.mines) {
+    if (!unseenMemory || !unseenMemory.mines) {
       Logger.warn('No existing scouting report or mines found for room.', { room });
       return [];
     }
 
     // Don't return mines for hostile rooms, since we can
     // only mine neutral or owned rooms.
-    if (existingReport.owner !== undefined && existingReport.owner !== myUsername) {
-      Logger.warn('Room is currently hostile, skipping mining positions.', { room, existingReport });
+    if (unseenMemory.owner !== undefined && unseenMemory.owner !== myUsername) {
+      Logger.warn('Room is currently hostile, skipping mining positions.', { room, unseenMemory });
       return [];
     }
 
-    return existingReport.mines;
+    return unseenMemory.mines;
   }
 
   // Verify the room is actually a room and not a string
@@ -317,12 +263,7 @@ export function GetMinesForRoom(room: Room | string, myUsername: string): Mining
     return [];
   }
 
-  // Not an owned room
-  // Get mines from the room's scouting report, and if there is
-  // no scouting report, create a new one and return the mines from that.
-
-  // Lookup report
-  existingReport = Memory.scoutingReports[room.name];
+  const roomMemory = room.memory;
 
   // Check if the room is hostile and return empty before proceeding
   if (
@@ -336,28 +277,24 @@ export function GetMinesForRoom(room: Room | string, myUsername: string): Mining
       currentControllerUsername: room.controller.owner.username,
     });
     return [];
-  } else if (existingReport && existingReport.owner !== undefined && existingReport.owner !== myUsername) {
+  } else if (roomMemory.owner !== undefined && roomMemory.owner !== myUsername) {
     Logger.warn('Room is currently hostile, skipping mining positions.', {
       '<room>': room,
-      reportedControllerUsername: existingReport.owner,
+      reportedControllerUsername: roomMemory.owner,
     });
     return [];
   }
 
   // Quick return if existing report has mines
-  if (existingReport !== undefined && existingReport.mines !== undefined && existingReport.mines.length > 0)
-    return existingReport.mines;
+  if (roomMemory.lastVisited !== undefined && roomMemory.mines !== undefined && roomMemory.mines.length > 0)
+    return roomMemory.mines;
 
-  // Otherwise, we have to make a new report and return the mines from that
-  if (existingReport === undefined) {
-    // Whole report needs to be replaced
-    const report = MakeRoomReport(room);
-    Memory.scoutingReports[room.name] = report;
-    return report.mines;
+  if (roomMemory.lastVisited === undefined) {
+    RefreshRoomSnapshot(CREEP_LIFE_TIME * 2, room);
+    return room.Mines;
   } else {
-    // Just the mines section needs to be replaced
     const mines = GetMiningPositions(room);
-    Memory.scoutingReports[room.name].mines = mines;
+    room.Mines = mines;
     return mines;
   }
 }
@@ -375,47 +312,15 @@ export function FindClosestOfRoom(roomNames: string[], targetRoomName: string): 
   return closestRoom;
 }
 
-export function AddDirectionToPosition(
-  pos: RoomPosition,
-  direction: DirectionConstant,
-  distance: number,
-): RoomPosition {
-  let newX = pos.x;
-  let newY = pos.y;
-  switch (direction) {
-    case TOP:
-      newY -= distance;
-      break;
-    case TOP_RIGHT:
-      newY -= distance;
-      newX += distance;
-      break;
-    case RIGHT:
-      newX += distance;
-      break;
-    case BOTTOM_RIGHT:
-      newY += distance;
-      newX += distance;
-      break;
-    case BOTTOM:
-      newY += distance;
-      break;
-    case BOTTOM_LEFT:
-      newY += distance;
-      newX -= distance;
-      break;
-    case LEFT:
-      newX -= distance;
-      break;
-    case TOP_LEFT:
-      newY -= distance;
-      newX -= distance;
-      break;
-  }
-
-  // Clamp x and y to 0-49
-  newX = Math.max(0, Math.min(49, newX));
-  newY = Math.max(0, Math.min(49, newY));
-
-  return new RoomPosition(newX, newY, pos.roomName);
+/**
+ * Check if a room is a highway room based on its coordinates.
+ *
+ * A room is considered a highway room if its X or Y coordinate is a multiple of 10.
+ *
+ * @param roomName The name of the room to check
+ * @returns `true` if the room is a highway room, `false` otherwise
+ */
+export function IsAHighway(roomName: string): boolean {
+  const [mapX, mapY] = RoomMapCoordinates(roomName);
+  return mapX % 10 === 0 || mapY % 10 === 0;
 }

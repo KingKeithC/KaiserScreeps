@@ -1,62 +1,45 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { Colony } from 'Colony';
-import { CreepExtra } from 'Creep';
-import { GetRandomName } from 'Data';
-import { RoomExtra } from 'Room';
+import { GetRandomName, RoomPathCosts } from 'Data';
+import { Build, Repair, Retire } from 'tasks';
 import { Transfer } from 'tasks/Transfer';
-import { CreepTask } from 'tasks/types';
-import { Filters, GetValueByName, MakeBody, Sorts } from 'utils/Collections';
+import type { CreepRole, RoleClass } from 'types/roles';
+import type { CreepTask } from 'types/tasks';
+import { Filters, Sorts } from 'utils/Collections';
 import { TryCollectFromAdjacent, TryTransferToAdjacent } from 'utils/CreepUtils';
 import { Logger } from 'utils/Logger';
-import { FirstBodyByEnergyCapacity } from 'utils/RoomUtils';
+import { WorldClosestTo } from 'utils/Position';
+import { FilterActive, FirstBodyByEnergyCapacity } from 'utils/RoomUtils';
 
-export interface CreepRole {
-  readonly roleName: string;
-  readonly groupName: string;
-  readonly priority: number; // Lower means higher priority
-
-  toString(): string;
-  TickCreep(creep: CreepExtra): void;
-
-  StartOfTick(): void; // Called at the start of the tick, before ticking rooms.
-  RoomTickStart(room: RoomExtra): void; // Called before ticking the creeps in the room.
-  RoomTickEnd(room: RoomExtra): void; // Called after ticking the creeps in the room.
-  EndOfTick(): void; // Called at the end of the tick, after ticking rooms.
-
-  GetNewCreepName(room: RoomExtra): string; // Return a new name for a newly spawned creep.
-  GetNewCreepBody(room: RoomExtra): BodyPartConstant[]; // Return a new body for creeps of this role. See also https://screepspl.us/services/creep-calculator/
-  SelectNextTask(creep: CreepExtra): CreepTask | null; // Given a creep who just finished a task, find a new task for them.
-
-  GetGlobalQuota(): number | undefined;
-  GetRoomQuota(room: RoomExtra): number;
-
-  GetGlobalCreepsInRole(): CreepExtra[]; // Get all creeps assigned to this role in the colony
-  GetRoomCreepsInRole(room: RoomExtra): CreepExtra[]; // Get all creeps  assigned to this role in the room
-
-  IsSpawnNeeded(room: RoomExtra): boolean; // Decide if a spawn is needed for a room.
-  OnSpawnScheduled(room: RoomExtra, name: string): void; // Run after a creep is started spawning.
-  OnSpawn(creep: CreepExtra): void; // Run on the first tick after a creep is spawned.
-  OnCleanup(room: RoomExtra, creepName: string, creepMemory: CreepMemory): void;
+declare global {
+  interface RoomMemory {
+    roleLimits?: Record<CreepRole['roleName'], number>;
+  }
 }
 
-export interface RoleClass<Role extends CreepRole = CreepRole> {
-  readonly name: Role['roleName'];
-  readonly roleName: Role['roleName'];
-  readonly groupName: Role['groupName'];
-  readonly priority: Role['priority'];
-  readonly prototype: Role;
-  new (colony: Colony): Role;
-}
-
-export abstract class CreepRoleBase {
+export abstract class CreepRoleBase implements CreepRole {
   readonly roleName: string;
   readonly groupName: string;
   readonly priority: number;
 
+  // Room path costs used when routing this role. Lower is preferred; Infinity is unpathable.
+  static readonly OwnedRoomPathCost: number = RoomPathCosts.Owned;
+  static readonly ClaimedRoomPathCost: number = RoomPathCosts.Claimed;
+  static readonly OtherOwnedRoomPathCost: number = RoomPathCosts.OtherOwned;
+  static readonly HighwayRoomPathCost: number = RoomPathCosts.Highway;
+  static readonly NeutralRoomPathCost: number = RoomPathCosts.Neutral;
+  static readonly AllyRoomPathCost: number = RoomPathCosts.Ally;
+  static readonly RivalRoomPathCost: number = RoomPathCosts.Rival;
+  static readonly NeverSeenRoomPathCost: number = RoomPathCosts.NeverSeen;
+  static readonly InvaderRoomPathCost: number = RoomPathCosts.Invader;
+
+  // Task attempts per tick; a finished task chains into the next attempt.
+  static readonly MaxTaskAttempts: number = 1;
+
   // Must be supplied by derived roles.
-  abstract GetNewCreepBody(room: RoomExtra): BodyPartConstant[];
-  abstract SelectNextTask(creep: CreepExtra): CreepTask | null;
-  abstract GetMinQuota(room: RoomExtra): number;
+  abstract GetNewCreepBody(room: Room): BodyPartConstant[];
+  abstract SelectNextTask(creep: Creep): CreepTask | null;
+  abstract GetMinQuota(room: Room): number;
 
   /**
    *
@@ -64,11 +47,11 @@ export abstract class CreepRoleBase {
    *
    * @param room The room in which to check if a spwan is needed.
    */
-  abstract IsSpawnNeeded(room: RoomExtra): boolean;
+  abstract IsSpawnNeeded(room: Room): boolean;
 
   // Init
   protected readonly log: Logger<CreepRoleBase> = new Logger(this, { formatArgs: { '<role>': this } });
-  constructor(protected readonly colony: Colony) {
+  constructor(public readonly colony: Colony) {
     const roleClass = this.constructor as RoleClass;
     this.roleName = roleClass.roleName;
     this.groupName = roleClass.groupName;
@@ -89,159 +72,56 @@ export abstract class CreepRoleBase {
     return `[role ${this.roleName}]`;
   }
 
-  /**
-   * Get a delta for how much the quota should change by.
-   * @param room The room in which to change quotas.
-   * @returns A delta for how much the quota should change
-   */
-  GetQuotaChange(room: RoomExtra): number {
-    return 0;
+  protected QuotaOverride(room: Room): number | undefined {
+    return (room.memory.roleLimits ??= {})[this.roleName];
   }
 
-  /**
-   * Get the maximum allowed quota of this role.
-   *
-   * Defaults to the min quota, no change allowed.
-   *
-   * @param room
-   * @returns
-   */
-  GetMaxQuota(room: RoomExtra): number {
-    return this.GetMinQuota(room);
+  GetRoomQuota(room: Room): number {
+    return this.QuotaOverride(room) ?? this.GetMinQuota(room);
   }
 
-  // Mapping of room name to the current live quota value.
-  private currentRoomQuotas: { [roomName: RoomExtra['name']]: number } = {};
-
-  // Mapping of room name to the last time we called `SetQuota` for it.
-  private roomQuotaChangeCheckTimes: { [roomName: RoomExtra['name']]: number } = {};
-
-  // Default number of ticks between invocations of `GetQuotaChange`
-  protected RoleQuotaChangeFrequency = 500;
-
-  /**
-   * Base quota lookup for current value from cache, while respecting a
-   * room's `roleLimits`, and without updating the `roomQuotaCheckTimes`.
-   */
-  private CurrentQuota(room: RoomExtra): number {
-    const current = GetValueByName(this.currentRoomQuotas, room, () => this.GetRoomCreepsInRole(room).length);
-    const overridenQuota = (room.memory.roleLimits ??= {})[this.roleName];
-    if (overridenQuota !== undefined) {
-      this.log.warn('Quota overridden.', { '<room>': room, current, overridenQuota });
-      return overridenQuota;
+  private cachedGlobalCreepsInRoleTime = 0;
+  private cachedGlobalCreepsInRole?: Creep[];
+  GetGlobalCreepsInRole(): Creep[] {
+    if (Game.time !== this.cachedGlobalCreepsInRoleTime) {
+      this.cachedGlobalCreepsInRoleTime = Game.time;
+      this.cachedGlobalCreepsInRole = undefined;
     }
-    return Math.min(this.GetMaxQuota(room), Math.max(this.GetMinQuota(room), current));
+    return (this.cachedGlobalCreepsInRole ??= Array.from(this.colony.MyCreeps).filter(
+      Filters.CreepMemoryRoleName(this.roleName),
+    ));
   }
 
-  /**
-   * Change the quota for this role in the given room by some amount.
-   *
-   * This function updates the check times for the role, so
-   * automated checking will be delayed until the next cycle by calling this.
-   *
-   * @param room The room to change the quota in.
-   * @param quotaDelta Either a new number for the quota, or a function on the current quota to a new quota.
-   * @param current The current quota, optional to save the lookup if you already have the amount.
-   * @param minQuota The minimum quota, optional to save the lookup if you already have the amount.
-   * @param maxQuota The maximum quota, optional to save the lookup if you already have the amount.
-   * @returns The new (or current if unchanged) quota for the role.
-   */
-  protected ChangeQuota(
-    room: RoomExtra,
-    quotaDelta: number | ((curr: number) => number),
-    updateCheckTime = true,
-    current = this.CurrentQuota(room),
-    minQuota = this.GetMinQuota(room),
-    maxQuota = this.GetMaxQuota(room),
-  ): number {
-    if (updateCheckTime) this.roomQuotaChangeCheckTimes[room.name] = Game.time;
-
-    // Calculate new Quota based on input
-    if (typeof quotaDelta !== 'number') quotaDelta = quotaDelta(current);
-    let newQuota = current + quotaDelta;
-
-    // Early return for no change
-    if (quotaDelta === 0 || newQuota === current) return current;
-
-    // Clamp newQuota to Max
-    if (newQuota > maxQuota) {
-      this.log.warn('Clamping newQuota to maximum.', {
-        '<room>': room,
-        current,
-        minQuota,
-        newQuota,
-        quotaDelta,
-        maxQuota,
-      });
-      newQuota = maxQuota;
+  private cachedRoomCreepsInRole: Record<string, Creep[] | undefined> = {};
+  private cachedRoomCreepsInRoleTime: Record<string, number> = {};
+  GetRoomCreepsInRole(room: Room): Creep[] {
+    const roomName = room.name;
+    if (Game.time !== this.cachedRoomCreepsInRoleTime[roomName]) {
+      this.cachedRoomCreepsInRoleTime[roomName] = Game.time;
+      this.cachedRoomCreepsInRole[roomName] = undefined;
     }
-
-    // Clamp newQuota to Min
-    if (newQuota < minQuota) {
-      this.log.warn('Clamping newQuota to minimum.', {
-        '<room>': room,
-        current,
-        minQuota,
-        newQuota,
-        quotaDelta,
-        maxQuota,
-      });
-      newQuota = minQuota;
-    }
-
-    if (newQuota === current) return current;
-
-    // Assign to cache to be served on later requests, and return
-    this.log.info('Changing quota.', { '<room>': room, current, quotaDelta, newQuota });
-    return (this.currentRoomQuotas[room.name] = newQuota);
+    return (this.cachedRoomCreepsInRole[roomName] ??= room.GetAssignedCreepsOfRole(this.roleName));
   }
 
-  protected TimeSinceQuotaUpdate(room: RoomExtra): number {
-    return Game.time - GetValueByName(this.roomQuotaChangeCheckTimes, room, () => Game.time);
-  }
-
-  /**
-   * Get the current quota for the role in the room.
-   *
-   * Also periodically checks if the quota needs to be changed, and if so
-   * invokes `GetQuotaChange` to fetch changes to the quota, and updates it
-   * accordingly before returning the new value.
-   *
-   * @param room The room in which to get the quota setting.
-   * @param current The current quota, optional to save the lookup if you already have the amount.
-   * @returns The current number of Creeps with this role that should be spawned in the room.
-   */
-  GetRoomQuota(room: RoomExtra, current = this.CurrentQuota(room)) {
-    if (this.TimeSinceQuotaUpdate(room) > this.RoleQuotaChangeFrequency)
-      return this.ChangeQuota(room, this.GetQuotaChange(room), true, current);
-    return current;
-  }
-
-  GetGlobalCreepsInRole(): CreepExtra[] {
-    return this.colony.MyCreeps.filter(Filters.CreepMemoryRoleName(this.roleName));
-  }
-  GetNewCreepName(_room: RoomExtra): string {
+  GetNewCreepName(room: Room): string {
     return GetRandomName();
   }
-  GetRoomCreepsInRole(room: RoomExtra): CreepExtra[] {
-    return room.GetAssignedCreepsOfRole(this.roleName);
-  }
-  OnCleanup(): void {
+  OnCleanup(room: Room, creepName: string, creepMemory: CreepMemory): void {
     return;
   }
-  OnSpawn(_creep: CreepExtra): void {
+  OnSpawn(creep: Creep): void {
     return;
   }
-  OnSpawnScheduled(room: RoomExtra, name: string): void {
+  OnSpawnScheduled(room: Room, name: string): void {
     return;
   }
-  RoomTickEnd(): void {
+  RoomTickEnd(room: Room): void {
     return;
   }
-  RoomTickStart(_room: RoomExtra): void {
+  RoomTickStart(room: Room): void {
     return;
   }
-  TickCreep(_creep: CreepExtra): void {
+  TickCreep(creep: Creep): void {
     return;
   }
   EndOfTick(): void {
@@ -263,7 +143,7 @@ export abstract class CreepRoleBase {
 
   GetFirstAvailableBodyWithZygote(
     potentialBodies: BodyPartConstant[][],
-    room: RoomExtra,
+    room: Room,
     zygote: BodyPartConstant[],
     emergencySpawnTimer?: number,
   ): BodyPartConstant[] {
@@ -274,16 +154,30 @@ export abstract class CreepRoleBase {
   }
 
   /**
+   *
+   * Return the number of creeps we need to spawn of this role in the given room.
+   *
+   * @param room The room for which to calculate the quota deficit.
+   * @returns The number of additional creeps needed to meet the room's quota.
+   */
+  GetRoomNeededCount(room: Room): number {
+    const ableToWork = this.GetCreepsInRoleAbleToWork(room);
+    const maxQuota = this.GetRoomQuota(room);
+    if (!maxQuota) return 0;
+    return Math.max(0, maxQuota - ableToWork.length);
+  }
+
+  /**
    * Return true if living amount of creeps is under the desired amount of creeps.
    *
    * Will result in periodic quota changes if the role is configured to use them.
    *
    * @param room The room in which to check the quota.
-   * @returns True if the room needs
+   * @returns True if the room needs more creeps of this role.
    */
-  IsRoleUnderRoomQuota(room: RoomExtra): boolean {
+  IsRoleUnderRoomQuota(room: Room): boolean {
     const quota = this.GetRoomQuota(room);
-    return quota > 0 && this.GetRoomCreepsInRole(room).length < quota;
+    return quota > 0 && this.GetRoomNeededCount(room) > 0;
   }
 
   IsRoleUnderGlobalQuota(): boolean {
@@ -292,7 +186,7 @@ export abstract class CreepRoleBase {
     return this.GetGlobalCreepsInRole().length < globalQuota;
   }
 
-  HealHurtAlliesOrSelf(creep: CreepExtra): ScreepsReturnCode {
+  HealHurtAlliesOrSelf(creep: Creep): ScreepsReturnCode {
     // Heal whoever in range is the most hurt
     const hurtAllies = this.Searches.HealAllies(creep.pos);
     for (const ally of hurtAllies.sort(Sorts.StructureHitsRatioAsc))
@@ -302,7 +196,7 @@ export abstract class CreepRoleBase {
     return ERR_NOT_FOUND;
   }
 
-  AttackWeakestAdjacentEnemy(creep: CreepExtra): ScreepsReturnCode {
+  AttackWeakestAdjacentEnemy(creep: Creep): ScreepsReturnCode {
     const closeEnemies = creep.pos
       .findInRange(FIND_HOSTILE_CREEPS, 1, { filter: Filters.Damaged })
       .sort(Sorts.StructureHitsRatioAsc);
@@ -310,7 +204,7 @@ export abstract class CreepRoleBase {
     return ERR_NOT_FOUND;
   }
 
-  RangedAttackWeakestHittableEnemy(creep: CreepExtra): ScreepsReturnCode {
+  RangedAttackWeakestHittableEnemy(creep: Creep): ScreepsReturnCode {
     const closeEnemies = creep.pos
       .findInRange(FIND_HOSTILE_CREEPS, 3, { filter: Filters.Damaged })
       .sort(Sorts.StructureHitsRatioAsc);
@@ -318,41 +212,89 @@ export abstract class CreepRoleBase {
     return ERR_NOT_FOUND;
   }
 
-  AttackOrHeal(creep: CreepExtra): ScreepsReturnCode {
+  AttackOrHeal(creep: Creep): ScreepsReturnCode {
     if (creep.getActiveBodyparts(ATTACK) > 0) if (this.AttackWeakestAdjacentEnemy(creep) === OK) return OK;
     if (creep.getActiveBodyparts(RANGED_ATTACK) > 0) if (this.RangedAttackWeakestHittableEnemy(creep) === OK) return OK;
     if (creep.getActiveBodyparts(HEAL) > 0) if (this.HealHurtAlliesOrSelf(creep) === OK) return OK;
     return ERR_NOT_FOUND;
   }
 
-  AmbientWorkerTransfers(creep: CreepExtra): void {
+  AmbientWorkerTransfers(creep: Creep): boolean {
+    // Give any energy to spawns
+    if (creep.HasEnergy && TryTransferToAdjacent(creep, creep.NearbySpawnsOrExtensions, [RESOURCE_ENERGY]) === OK)
+      return true;
+
+    // Remaining tasks are to collect resources, which requires the creep to not be full
+    if (creep.IsFull) return false;
+
+    // Collect resources from most usual places
     if (
-      TryTransferToAdjacent(
-        creep,
-        creep.pos.findInRange(FIND_MY_STRUCTURES, 1, { filter: Filters.StructureSpawnOrExtension }),
-        [RESOURCE_ENERGY],
-      ) === OK
+      TryCollectFromAdjacent(creep, [
+        ...creep.NearbyContainers,
+        ...creep.NearbyLinkReceivers,
+        ...creep.NearbyDroppedResources,
+        ...creep.NearbyTombstones,
+      ]) === OK
     )
-      return;
-    if (TryCollectFromAdjacent(creep, creep.pos.findInRange(FIND_STRUCTURES, 1).filter(Filters.StructureContainer)))
-      return;
-    if (TryCollectFromAdjacent(creep, creep.pos.findInRange(creep.AssignedRoom.LinkReceivers, 1)) === OK) return;
-    if (TryCollectFromAdjacent(creep, creep.pos.findInRange(FIND_DROPPED_RESOURCES, 1)) === OK) return;
-    if (TryCollectFromAdjacent(creep, creep.pos.findInRange(FIND_TOMBSTONES, 1)) === OK) return;
+      return true;
+
+    // We didn't collect or transfer anything
+    return false;
   }
 
-  TowerNotNearMinersAndNeedingEnergy(creep: CreepExtra, minFreepCapacity = 100): Transfer | null {
-    const towers = creep.AssignedRoom.find(FIND_MY_STRUCTURES, {
-      filter: (st): st is StructureTower =>
-        Filters.StructureTower(st) &&
-        st.isActive() &&
-        !(st.pos.findInRange(creep.AssignedRoom.GetAssignedCreepsOfRoleGroup('Miners') ?? [], 1).length > 0),
-    });
-    const towerSupply = Transfer.supply(
-      creep,
-      towers.filter(st => st.store.getFreeCapacity(RESOURCE_ENERGY) >= minFreepCapacity),
+  TowerNotNearMinersAndNeedingEnergy(creep: Creep, minFreepCapacity = 100): Transfer | null {
+    const room = creep.AssignedRoom;
+    const towers = FilterActive(room, room.Towers).filter(
+      st => !(st.pos.findInRange(room.GetAssignedCreepsOfRoleGroup('Miners') ?? [], 1).length > 0),
     );
+    const towerSupply = Transfer.Supply(creep, towers, { minTransferrableAmount: minFreepCapacity });
     if (towerSupply) return towerSupply;
     return null;
+  }
+
+  CollectFromMiner(creep: Creep): CreepTask | null {
+    const miners = creep.AssignedRoom.GetAssignedCreepsOfRole('Miner').filter(m => m.UsedCapacity() > 0);
+    const task = Transfer.Gather(creep, miners);
+    if (task) return task;
+    return null;
+  }
+
+  NearestConstruction(creep: Creep): Build | null {
+    const constructions = creep.colony.FlatMapOverWorkableRooms(room => room.MyConstructionSites);
+    const nearest = WorldClosestTo(creep.pos, constructions);
+    return nearest ? new Build(nearest) : null;
+  }
+
+  NearestRepair(creep: Creep): Repair | null {
+    const assignedRepairs = [...creep.colony.AssignedTasks(Repair, creep)];
+    const damagedStructures = creep.colony.FlatMapOverWorkableRooms(room =>
+      room.My && room.Towers.length > 0 ? [] : (room.RepairPriority ?? []),
+    );
+    const pendingRepairs = damagedStructures.filter(
+      structure => !assignedRepairs.some(task => task.target === structure),
+    );
+    const nearest = WorldClosestTo(creep.pos, pendingRepairs);
+    return nearest ? new Repair(nearest) : null;
+  }
+
+  GetCreepsInRoleAbleToWork(room?: Room, excluding?: Creep): Creep[] {
+    let creeps = this.GetGlobalCreepsInRole();
+    creeps = creeps.filter(c => c !== excluding && !c.spawning && !(c.CurrentTask instanceof Retire));
+    if (room) creeps = creeps.filter(c => c.AssignedRoom === room);
+    return creeps;
+  }
+
+  RetireEnabled = false;
+  RetireWhenIdleFor = 30;
+  ConsiderRetirement(creep: Creep, maxIdlePeriod = this.RetireWhenIdleFor): Retire | null {
+    if (creep.LifetimeIdle <= maxIdlePeriod) return null;
+    if (!this.RetireEnabled) return null;
+    const spawn = creep.AssignedRoom.SpawnsOrExtensions.filter(Filters.StructureSpawn).pop();
+    if (!spawn) return null;
+    const ableToWork = Array.from(this.colony.AssignedTasksWithCreep(Retire, creep))
+      .filter(([_worker, task]) => !(task instanceof Retire))
+      .map(([worker, _task]) => worker);
+    if (ableToWork.length <= this.GetRoomQuota(creep.AssignedRoom)) return null;
+    return new Retire(spawn);
   }
 }

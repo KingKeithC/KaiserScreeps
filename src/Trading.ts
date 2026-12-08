@@ -1,10 +1,25 @@
 import { Colony } from 'Colony';
-import { RoomExtra } from 'Room';
 import { Sorts } from 'utils/Collections';
 import { Logger } from 'utils/Logger';
 
+declare global {
+  interface Memory {
+    tradeEnabled?: boolean;
+    profitableAbovePPU?: number;
+    profitableAboveUnits?: number;
+    lowCostFullfill?: number;
+    tradeLockoutDuration?: number;
+    terminals: Record<Id<StructureTerminal>, TerminalMemory>;
+  }
+
+  interface TerminalMemory {
+    roomName: Room['name'];
+    lastInventory: StoreDefinition;
+  }
+}
+
 interface OrderAnalysis {
-  time: number;
+  time: Game['time'];
   terminal: Id<StructureTerminal>;
   terminalRoom: Room['name'];
   order: Order;
@@ -25,7 +40,7 @@ export class TradingSystem {
   private lastWatchRefresh = -Infinity;
   readonly WatchRefreshInterval = 100;
 
-  OncePerTick(): void {
+  StartOfTick(): void {
     Memory.terminals ??= {};
     // Gather list of best trades from the market
     // Inspect Terminals lastInventory to determine what can be dealt
@@ -33,23 +48,23 @@ export class TradingSystem {
   }
 
   get TradeEnabled(): boolean {
-    return ((Memory as typeof Memory & { tradeEnabled?: boolean }).tradeEnabled ??= false);
+    return (Memory.tradeEnabled ??= false);
   }
 
   get ProfitableAbovePPU(): number {
-    return ((Memory as typeof Memory & { profitableAbovePPU?: number }).profitableAbovePPU ??= 20);
+    return (Memory.profitableAbovePPU ??= 20);
   }
 
   get ProfitableAboveUnits(): number {
-    return ((Memory as typeof Memory & { profitableAboveUnits?: number }).profitableAboveUnits ??= 200);
+    return (Memory.profitableAboveUnits ??= 200);
   }
 
   get LowCostFullfill(): number {
-    return ((Memory as typeof Memory & { lowCostFullfill?: number }).lowCostFullfill ??= 20);
+    return (Memory.lowCostFullfill ??= 20);
   }
 
   get TradeLockoutDuration(): number {
-    return ((Memory as typeof Memory & { tradeLockoutDuration?: number }).tradeLockoutDuration ??= 100);
+    return (Memory.tradeLockoutDuration ??= 100);
   }
 
   // 'Opportunity: ${estProfit} (${estProfitPerUnit}/u) of ${resourceType} sell ${fulfillableQty} @ ${price} from ${origin} to ${dest}: ${order}',
@@ -126,13 +141,15 @@ export class TradingSystem {
   }
 
   private tradeLockout: { [terminalId: string]: number } = {};
-  ExecuteBestDeal(room: RoomExtra, terminal: StructureTerminal): void {
+  ExecuteBestDeal(room: Room, terminal: StructureTerminal): void {
     if (terminal.cooldown) return;
     if (this.tradeLockout[terminal.id] && Game.time < this.tradeLockout[terminal.id]) return;
 
     const o = this.GetWatchedOrders().pop();
     if (o === undefined) return;
     this.WatchedOrders.delete(o.order.id);
+
+    const lowCostDeal = o.costToTransact < this.LowCostFullfill;
 
     if (
       o.isProfitable &&
@@ -142,7 +159,8 @@ export class TradingSystem {
       const deal = Game.market.deal(o.order.id, o.fulfillableQty, room.name);
       if (deal === OK) {
         Logger.crit('Market deal completed.', { '<room>': room, deal: o, remaining: this.WatchedOrders.size });
-        this.tradeLockout[terminal.id] = Game.time + this.TradeLockoutDuration;
+        // Lock out the terminal if this was not a low-cost deal.
+        if (!lowCostDeal) this.tradeLockout[terminal.id] = Game.time + this.TradeLockoutDuration;
         return;
       } else
         Logger.warn('Market deal failed.', {
@@ -154,7 +172,7 @@ export class TradingSystem {
     }
   }
 
-  OncePerRoom(room: RoomExtra) {
+  OncePerRoom(room: Room) {
     if (room.terminal === undefined) return;
     Memory.terminals[room.terminal.id] ??= this.InitializeTerminal(room.terminal);
     this.RefreshWatchedOrders(room.terminal);

@@ -1,4 +1,4 @@
-import { ContainerAndAmount, ResourceContainer, StoreAmount, StoreTargetable } from 'utils/RoomUtils';
+import type { ContainerAndAmount, ResourceContainer, StoreAmount, StoreTargetable } from 'types/position';
 import { Ledger, StoreId } from './Ledger';
 
 export type HolderRole = 'source' | 'store' | 'creep';
@@ -45,15 +45,31 @@ export class LogisticsSystem {
     return this.storesIn(roomName).holders;
   }
 
-  // Collectable sources of a resource in the given rooms, with their amounts at the start of the tick.
-  Sources(roomNames: Room['name'][], resourceType: ResourceConstant): ContainerAndAmount[] {
-    const found: ContainerAndAmount[] = [];
+  // Resource types with at least one collectable source in the given rooms.
+  SourceTypes(roomNames: Room['name'][]): Set<ResourceConstant> {
+    const types = new Set<ResourceConstant>();
     for (const roomName of roomNames) {
-      const sources = this.rooms.get(roomName)?.sources.get(resourceType);
+      const sources = this.rooms.get(roomName)?.sources;
       if (sources === undefined) continue;
-      for (const entry of sources.values()) found.push(entry);
+      for (const resourceType of sources.keys()) types.add(resourceType);
     }
-    return found;
+    return types;
+  }
+
+  // Collectable sources of a resource in the given rooms, with their amounts at the start of the tick.
+  *Sources(
+    roomNames: Room['name'][],
+    resourceTypes: ResourceConstant[],
+  ): Generator<ContainerAndAmount, void, undefined> {
+    for (const roomName of roomNames) {
+      const sources = this.rooms.get(roomName)?.sources;
+      if (sources === undefined) continue;
+      for (const resourceType of resourceTypes) {
+        const bySource = sources.get(resourceType);
+        if (bySource === undefined) continue;
+        for (const entry of bySource.values()) yield entry;
+      }
+    }
   }
 
   // Capacity already promised to collectors of a source this tick.
@@ -82,11 +98,11 @@ export class LogisticsSystem {
   private IndexRoom(room: Room): void {
     const stores = this.storesIn(room.name);
 
-    for (const pile of room.find(FIND_DROPPED_RESOURCES)) {
+    for (const pile of room.DroppedResources) {
       stores.holders.set(pile.id, 'source');
       if (pile.amount > 0) addSource(stores, pile.resourceType, pile, pile.amount);
     }
-    for (const tomb of room.find(FIND_TOMBSTONES)) this.IndexStore(stores, tomb, 'source');
+    for (const tomb of room.Tombstones) this.IndexStore(stores, tomb, 'source');
     for (const ruin of room.find(FIND_RUINS)) this.IndexStore(stores, ruin, 'source');
 
     for (const structure of room.find(FIND_STRUCTURES)) {
