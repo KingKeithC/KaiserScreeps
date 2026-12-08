@@ -1,7 +1,7 @@
 {
   "version": "2.0.0",
   "tasks": [
-    { "type": "npm", "script": "test && push", "problemMatcher": "$tsc", "label": "safe-push", "dependsOn": "install" },
+    { "type": "npm", "script": "safe-push", "problemMatcher": "$tsc", "label": "safe-push", "dependsOn": "install" },
     { "type": "npm", "script": "build", "problemMatcher": "$tsc", "label": "build", "dependsOn": "install" },
     {
       "type": "npm",
@@ -53,7 +53,7 @@
     },
     { "type": "npm", "script": "push-sim", "problemMatcher": [], "label": "push-sim", "dependsOn": "install" },
     { "type": "npm", "script": "watch-sim", "problemMatcher": [], "label": "watch-sim", "dependsOn": "install" },
-    { "type": "npm", "script": "force-push", "problemMatcher": "$tsc", "label": "push", "dependsOn": "install" },
+    { "type": "npm", "script": "push", "problemMatcher": "$tsc", "label": "push", "dependsOn": "install" },
     {
       "type": "shell",
       "command": "nix-shell -p docker-compose --run 'npm run ui -- --agent'",
