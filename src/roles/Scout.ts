@@ -21,7 +21,7 @@ export class Scout extends CreepRoleBase implements CreepRole {
   }
 
   GetMinQuota(): number {
-    return 0;
+    return 1;
   }
 
   IsSpawnNeeded(): boolean {
