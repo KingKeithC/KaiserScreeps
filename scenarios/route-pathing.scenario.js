@@ -103,7 +103,6 @@ async function run(opts = {}) {
             role: 'Scout',
             room: ORIGIN,
             spawning: false,
-            neverSeenRoomPathCost: 1,
             currentTask: INITIAL_TASK,
           },
         },
