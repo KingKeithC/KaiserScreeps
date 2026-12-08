@@ -46,6 +46,16 @@ async function run(opts = {}) {
     const finalRCL = await world.getRcl(HOME);
     console.log(`Reached RCL${finalRCL} in ${HOME} after ${world.report.ticksRun} ticks.`);
     assert.ok(finalRCL >= TARGET_RCL, `the room should have made it to RCL${TARGET_RCL}`);
+
+    const memory = await world.readMemory(USERNAME);
+    const roleCounts = {
+      haulers: creeps.filter(creep => memory.creeps?.[creep.name]?.role === 'Hauler').length,
+      workers: creeps.filter(creep => memory.creeps?.[creep.name]?.role === 'Worker').length,
+      scouts: creeps.filter(creep => memory.creeps?.[creep.name]?.role === 'Scout').length,
+      miners: creeps.filter(creep => memory.creeps?.[creep.name]?.role === 'Miner').length,
+    };
+    assert.deepEqual(roleCounts, { haulers: 1, workers: 2, scouts: 0, miners: 2 });
+
     await assertAndSaveMetrics(
       'bootstrap-to-rcl2',
       world.report,

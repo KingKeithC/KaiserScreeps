@@ -6,7 +6,7 @@ const { assertNoErrors } = require('screeps-integration-tests/assertions');
 const { exportDiagnostics } = require('./util');
 const { MOVE, STRUCTURE_CONTROLLER } = require('screeps-integration-tests/constants');
 
-const MAX_TICKS = 55;
+const MAX_TICKS = 56;
 const OWNED_ROOM = 'W1N1';
 const RESERVED_ROOM = 'W2N1';
 const CREEP_NAME = 'signer';

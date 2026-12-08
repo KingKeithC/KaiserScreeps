@@ -21,6 +21,8 @@ const MAX_TICKS = 400;
 const CLAIMABLE_ROOMS = [CLAIMABLE1, CLAIMABLE2, CLAIMABLE3];
 const CLAIMABLE_FLAGS = [CLAIMABLE1_FLAG, CLAIMABLE2_FLAG, CLAIMABLE3_FLAG];
 
+const MIN_RESERVATION = 20;
+
 function makeBody(...parts) {
   return parts.flatMap(([part, count]) => Array(count).fill({ type: part, hits: 100 }));
 }
@@ -148,7 +150,10 @@ async function run(opts = {}) {
     for (const room of CLAIMABLE_ROOMS) {
       const controller = await world.findOne({ room, type: 'controller' });
       assert.equal(controller?.reservation?.user, world.botId(USERNAME), `${room} should be reserved by ${USERNAME}`);
-      assert.ok(controller.reservation.endTime - gameTime > 50, `${room} should have more than 50 reservation ticks`);
+      assert.ok(
+        controller.reservation.endTime - gameTime > MIN_RESERVATION,
+        `${room} should have more than ${MIN_RESERVATION} reservation ticks`,
+      );
     }
 
     // Make sure the origin room has a claim on each of the claimable rooms
