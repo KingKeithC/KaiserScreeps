@@ -8,7 +8,7 @@ const DIAGNOSTICS_DIR = path.join(__dirname, '..', 'diagnostics');
 /** Write the world report to diagnostics/ so failed runs can be inspected. Call before the final assertions. */
 function exportDiagnostics(scenarioName, scenarioWorld) {
   const { report, server } = scenarioWorld;
-  const diagnostics = { report, env: server.common.storage.env };
+  const diagnostics = { report, db: server.common.storage.db };
 
   console.log(`${scenarioName} @ T=${report.ticksRun}: Exporting Diagnostics...`);
 
