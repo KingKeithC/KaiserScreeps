@@ -284,9 +284,14 @@ export class Transfer extends TargetTask<ResourceContainer> {
    * @param options Additional constraints to apply when finding a transfer target.
    * @returns A Transfer task if a suitable target is found, otherwise null.
    */
-  public static Gather(collector: Creep, candidates: Candidate[] = [], options: TransferOptions = {}): Transfer | null {
+  public static Gather(
+    collector: Creep,
+    candidates: Candidate[] = [],
+    includeStorage = true,
+    options: TransferOptions = {},
+  ): Transfer | null {
     options.allowedRooms ??= collector.colony.FlatMapOverWorkableRooms(room => [room.name]);
-    options.excludeStructureTypes ??= [STRUCTURE_STORAGE];
+    if (!includeStorage) options.excludeStructureTypes ??= [STRUCTURE_STORAGE];
 
     if (candidates.length === 0)
       // Populate default candidates from the workable area
@@ -340,7 +345,7 @@ export class Transfer extends TargetTask<ResourceContainer> {
    * @returns A Transfer task if a suitable storage target is found, otherwise null.
    */
   public static RetrieveEnergyFromStorage(creep: Creep, respectBuffer = true) {
-    return this.Gather(creep, creep.colony.Storage(creep.AssignedRoom), {
+    return this.Gather(creep, creep.colony.Storage(creep.AssignedRoom), true, {
       resourceTypes: [RESOURCE_ENERGY],
       retainAmount: respectBuffer ? creep.AssignedRoom.StorageWartimeEnergyBuffer : 0,
     });

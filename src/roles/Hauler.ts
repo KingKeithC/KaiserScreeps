@@ -89,14 +89,20 @@ export class Hauler extends CreepRoleBase implements CreepRole {
       const linkReceiver = creep.AssignedRoom.LinkReceivers.find(
         link => link.isActive() && link.store.getFreeCapacity(RESOURCE_ENERGY) > 0,
       );
-      if (linkReceiver) gather = Transfer.Gather(creep, [linkReceiver], { allowedRooms });
+      if (linkReceiver) gather = Transfer.Gather(creep, [linkReceiver], false, { allowedRooms });
 
       // Look for energy in our allowed rooms first
-      gather ??= Transfer.Gather(creep, undefined, { resourceTypes: [RESOURCE_ENERGY], allowedRooms });
+      // If the assigned room is not full on energy, include storage in the consideration.
+      gather ??= Transfer.Gather(
+        creep,
+        undefined,
+        creep.AssignedRoom.energyAvailable < creep.AssignedRoom.energyCapacityAvailable,
+        { resourceTypes: [RESOURCE_ENERGY], allowedRooms },
+      );
 
       // Then look for anything and everything in other allowed rooms
       if (allowedRooms.length > 1 && haulerCount > 1)
-        gather ??= Transfer.Gather(creep, undefined, { resourceTypes: RESOURCES_NON_ENERGY });
+        gather ??= Transfer.Gather(creep, undefined, false, { resourceTypes: RESOURCES_NON_ENERGY });
 
       gather ??= this.CollectFromMiner(creep);
 
