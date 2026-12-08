@@ -133,8 +133,7 @@ export class Mine extends PreferredPositionTask<Source | StructureExtractor> {
     }
     if (Mine.isMiner(creep)) return false;
 
-    const position = DeserializeRoomPosition(this.targetPos);
-    const occupier = position.lookFor(LOOK_CREEPS).pop();
+    const occupier = this.targetPosition.lookFor(LOOK_CREEPS).pop();
     if (occupier !== undefined && occupier.id !== creep.id) return true;
 
     return (source instanceof Source && source.energy === 0) || creep.store.getFreeCapacity(RESOURCE_ENERGY) === 0;

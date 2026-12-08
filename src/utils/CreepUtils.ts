@@ -1,6 +1,4 @@
 import { countBy, Dictionary } from 'lodash';
-import { DeserializeRoomPosition } from './Position';
-import type { RoomPositionString } from 'types/position';
 
 export function BodyCost(body: (BodyPartConstant | BodyPartDefinition)[]): number {
   let cost = 0;
@@ -12,8 +10,7 @@ export function PartCounts(body: BodyPartDefinition[]): Dictionary<number> {
   return countBy(body, part => part.type);
 }
 
-export function EdgeStoodOn(pos: RoomPosition | RoomPositionString): ExitConstant | null {
-  if (typeof pos === 'string') pos = DeserializeRoomPosition(pos);
+export function EdgeStoodOn(pos: RoomPosition): ExitConstant | null {
   if (pos.y === 0) return FIND_EXIT_TOP;
   else if (pos.x === 49) return FIND_EXIT_RIGHT;
   else if (pos.y === 49) return FIND_EXIT_BOTTOM;
@@ -21,8 +18,7 @@ export function EdgeStoodOn(pos: RoomPosition | RoomPositionString): ExitConstan
   else return null;
 }
 
-export function EdgeStoodNextTo(pos: RoomPosition | RoomPositionString): ExitConstant | null {
-  if (typeof pos === 'string') pos = DeserializeRoomPosition(pos);
+export function EdgeStoodNextTo(pos: RoomPosition): ExitConstant | null {
   if (pos.y === 1) return FIND_EXIT_TOP;
   else if (pos.x === 48) return FIND_EXIT_RIGHT;
   else if (pos.y === 48) return FIND_EXIT_BOTTOM;

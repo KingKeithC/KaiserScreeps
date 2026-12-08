@@ -39,6 +39,33 @@ export function AddOffsetToRoomName(roomName: string, offsetX: number, offsetY: 
   return `${ewOut}${mapXOut}${nsOut}${mapYOut}`;
 }
 
+const ROOM_SIZE = 50;
+
+function WorldCoordinates(pos: RoomPosition): [number, number] {
+  const [mapX, mapY, ew, ns] = RoomMapCoordinates(pos.roomName);
+  return [(ew === 'W' ? -mapX - 1 : mapX) * ROOM_SIZE + pos.x, (ns === 'N' ? -mapY - 1 : mapY) * ROOM_SIZE + pos.y];
+}
+
+// Chebyshev distance in tiles; unlike getRangeTo, it is measured across room boundaries.
+export function WorldRange(a: RoomPosition, b: RoomPosition): number {
+  const [ax, ay] = WorldCoordinates(a);
+  const [bx, by] = WorldCoordinates(b);
+  return Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+}
+
+export function WorldClosestTo<T extends _HasRoomPosition>(target: RoomPosition, candidates: T[]): T | null {
+  let closest: T | null = null;
+  let closestDistance = Infinity;
+  for (const candidate of candidates) {
+    const distance = WorldRange(target, candidate.pos);
+    if (distance < closestDistance) {
+      closestDistance = distance;
+      closest = candidate;
+    }
+  }
+  return closest;
+}
+
 export function AddDirectionToPosition(
   pos: RoomPosition,
   direction: DirectionConstant,
@@ -128,44 +155,12 @@ export function DeserializePath(str: SerializedPath): RoomPosition[] {
   return path;
 }
 
-export function ReverseMovePath(input: MovePath): MovePath {
-  const reversedPath = [...input.path].reverse();
-  return {
-    origin: input.goal,
-    goal: input.origin,
-    path: reversedPath,
-    time: Game.time,
-    moveMode: input.moveMode,
-    range: input.range,
-    allowedRooms: input.allowedRooms,
-    reversed: true,
-  };
-}
-
 export function SerializeMovePath(input: MovePath): SerializedMovePath {
-  return {
-    origin: SerializeRoomPosition(input.origin),
-    goal: SerializeRoomPosition(input.goal),
-    path: SerializePath(input.path),
-    time: input.time,
-    moveMode: input.moveMode,
-    range: input.range,
-    allowedRooms: input.allowedRooms,
-    reversed: input.reversed,
-  };
+  return { path: SerializePath(input.path), time: input.time, moveMode: input.moveMode };
 }
 
 export function DeserializeMovePath(input: SerializedMovePath): MovePath {
-  return {
-    origin: DeserializeRoomPosition(input.origin),
-    goal: DeserializeRoomPosition(input.goal),
-    path: DeserializePath(input.path),
-    time: input.time,
-    moveMode: input.moveMode,
-    range: input.range,
-    allowedRooms: input.allowedRooms,
-    reversed: input.reversed,
-  };
+  return { path: DeserializePath(input.path), time: input.time, moveMode: input.moveMode };
 }
 
 export function* IterRing(

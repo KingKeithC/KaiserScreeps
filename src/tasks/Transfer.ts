@@ -4,6 +4,7 @@ import { ResourceContainerUsedRatio } from 'utils/Collections';
 import type { ResourceContainer, RoomPositionString } from 'types/position';
 import { Ledger, StoreId } from 'logistics/Ledger';
 import { TargetTask } from './TargetTask';
+import { WorldClosestTo } from 'utils/Position';
 
 /** A positive quantity moves resources from the creep into the target; a negative one moves them out. */
 export type TransferEntry = [resourceType: ResourceConstant, quantity: number];
@@ -441,9 +442,8 @@ export class Transfer extends TargetTask<ResourceContainer> {
           if (planned.length > 0) plans.set(candidate, planned);
         }
 
-        const target = creep.FindNearest(Array.from(plans.keys()));
-        const entries = target && plans.get(target);
-        if (target && entries) return new Transfer(target, ...entries);
+        const nearest = WorldClosestTo(creep.pos, Array.from(plans.keys()));
+        if (nearest && plans.has(nearest)) return new Transfer(nearest, ...plans.get(nearest)!);
       }
     }
     return null;

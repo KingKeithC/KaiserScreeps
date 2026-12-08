@@ -15,23 +15,24 @@ export type MoveGoals = RoomPosition | MoveGoal | MoveGoal[];
 
 export type SerializedPath = string;
 export interface SerializedMovePath {
-  origin: RoomPositionString;
-  goal: RoomPositionString;
   path: SerializedPath;
   time: Game['time'];
   moveMode: MoveMode;
-  range: MoveGoal['range'];
-  allowedRooms: Room['name'][];
-  reversed?: boolean;
 }
 
 export interface MovePath {
-  origin: RoomPosition;
-  goal: RoomPosition;
   path: RoomPosition[];
   time: Game['time'];
   moveMode: MoveMode;
+}
+
+export interface NearestCandidate<T> {
+  candidates: T[];
+  nearest: T;
+  path: MovePath | null;
   range: MoveGoal['range'];
-  allowedRooms: Room['name'][];
-  reversed?: boolean;
+}
+
+export interface MoveCreepOpts extends MoveToOpts {
+  path?: MovePath;
 }

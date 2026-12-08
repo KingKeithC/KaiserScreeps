@@ -8,6 +8,7 @@ import type { CreepTask } from 'types/tasks';
 import { Filters, Sorts } from 'utils/Collections';
 import { TryCollectFromAdjacent, TryTransferToAdjacent } from 'utils/CreepUtils';
 import { Logger } from 'utils/Logger';
+import { WorldClosestTo } from 'utils/Position';
 import { FilterActive, FirstBodyByEnergyCapacity } from 'utils/RoomUtils';
 
 declare global {
@@ -260,7 +261,7 @@ export abstract class CreepRoleBase implements CreepRole {
 
   NearestConstruction(creep: Creep): Build | null {
     const constructions = creep.colony.FlatMapOverWorkableRooms(room => room.MyConstructionSites);
-    const nearest = creep.FindNearest(constructions, 3);
+    const nearest = WorldClosestTo(creep.pos, constructions);
     return nearest ? new Build(nearest) : null;
   }
 
@@ -272,7 +273,7 @@ export abstract class CreepRoleBase implements CreepRole {
     const pendingRepairs = damagedStructures.filter(
       structure => !assignedRepairs.some(task => task.target === structure),
     );
-    const nearest = creep.FindNearest(pendingRepairs, 3);
+    const nearest = WorldClosestTo(creep.pos, pendingRepairs);
     return nearest ? new Repair(nearest) : null;
   }
 

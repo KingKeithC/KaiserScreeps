@@ -158,7 +158,8 @@ function doTask(creep: Creep, currentTask: CreepTask | null): CreepTask | null {
       creep.log.warn('Cancelled task due to no path.', { task, taskResult });
       task.isCompleteFlag = true;
     } else if (moveResult !== ERR_TIRED && moveResult !== OK && moveResult !== OK_MOVE_DONE) {
-      creep.log.debug('Unhandled move result.', { moveResult, task, taskResult });
+      creep.log.warn('Cancelled task due to unhandled move result.', { moveResult, task, taskResult });
+      task.isCompleteFlag = true;
     }
   } else if (!state.blockMovement) {
     creep.log.debug('Task result was not ok and not a move.', { task, taskResult });
@@ -191,7 +192,5 @@ Creep.prototype.IsAMiningMiner = function (this: Creep): boolean {
 
 Creep.prototype.IsInAssignedMiningPosition = function (this: Creep): boolean {
   if (!this.IsAMiningMiner()) return false;
-
-  const miningTask = this.CurrentTask as Mine;
-  return miningTask.movementRange === 0 && SerializeRoomPosition(this.pos) === miningTask.miningPosition.pos;
+  return SerializeRoomPosition(this.pos) === (this.CurrentTask as Mine).miningPosition.pos;
 };

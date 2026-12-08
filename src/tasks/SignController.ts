@@ -48,9 +48,7 @@ export class SignController extends TargetTask<StructureController> implements C
   }
 
   protected isIntentBlocked(creep: Creep): boolean {
-    const pos = this.targetRoomPosition;
-    if (!pos) return true;
-
+    const pos = this.targetPosition;
     // If there are other creeps on the target position, the intent is blocked.
     return IsWalkable(pos.x, pos.y, creep.room) && pos.lookFor(LOOK_CREEPS).some(c => c.id !== creep.id);
   }

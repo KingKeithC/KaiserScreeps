@@ -5,6 +5,12 @@ import { RefreshRoomSnapshot } from 'utils/RoomUtils';
 import { CreepRoleBase } from './Role';
 import type { CreepRole } from 'types/roles';
 
+declare global {
+  interface CreepMemory {
+    lastMoveAssignedTick?: number;
+  }
+}
+
 export class Scout extends CreepRoleBase implements CreepRole {
   readonly groupName = 'Scouts';
   readonly roleName = 'Scout';
@@ -15,6 +21,7 @@ export class Scout extends CreepRoleBase implements CreepRole {
   RandomMoveRadius = 3;
   MaxSearchAttempts = 10;
   ScoutStuckRetargetTicks = 100;
+  MoveTaskCooldownTicks = 20;
 
   GetNewCreepBody(): BodyPartConstant[] {
     return MakeBody([MOVE, 1]);
@@ -24,8 +31,8 @@ export class Scout extends CreepRoleBase implements CreepRole {
     return 1;
   }
 
-  IsSpawnNeeded(): boolean {
-    return true;
+  IsSpawnNeeded(room: Room): boolean {
+    return room.controller ? room.controller.level >= 3 : false;
   }
 
   OnSpawn(creep: Creep): void {
@@ -51,12 +58,20 @@ export class Scout extends CreepRoleBase implements CreepRole {
   }
 
   SelectNextTask(creep: Creep): CreepTask | null {
+    const lastAssigned = creep.memory.lastMoveAssignedTick;
+    if (lastAssigned !== undefined && Game.time - lastAssigned < this.MoveTaskCooldownTicks) return null;
+
     const flaggedRoom = this.FindUnclaimedFlaggedRoom(creep);
-    if (flaggedRoom) return new Move(new RoomPosition(25, 25, flaggedRoom), 20);
+    if (flaggedRoom) return this.AssignMove(creep, new Move(new RoomPosition(25, 25, flaggedRoom), 20));
 
     const newRoom = this.FindNearbyRandomRoom(creep);
-    if (newRoom) return new Move(new RoomPosition(25, 25, newRoom), 40);
+    if (newRoom) return this.AssignMove(creep, new Move(new RoomPosition(25, 25, newRoom), 40));
     return null;
+  }
+
+  private AssignMove(creep: Creep, task: Move): Move {
+    creep.memory.lastMoveAssignedTick = Game.time;
+    return task;
   }
 
   // Nearest invisible claim-flagged room with no saved claim task and not recently scouted.
