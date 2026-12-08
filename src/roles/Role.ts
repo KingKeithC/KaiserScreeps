@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { Colony } from 'Colony';
-import { GetRandomName } from 'Data';
+import { GetRandomName, RoomPathCosts } from 'Data';
 import { Build, Repair, Retire } from 'tasks';
 import { Transfer } from 'tasks/Transfer';
 import type { CreepRole, RoleClass } from 'types/roles';
@@ -20,6 +20,17 @@ export abstract class CreepRoleBase implements CreepRole {
   readonly roleName: string;
   readonly groupName: string;
   readonly priority: number;
+
+  // Room path costs used when routing this role. Lower is preferred; Infinity is unpathable.
+  static readonly OwnedRoomPathCost: number = RoomPathCosts.Owned;
+  static readonly ClaimedRoomPathCost: number = RoomPathCosts.Claimed;
+  static readonly OtherOwnedRoomPathCost: number = RoomPathCosts.OtherOwned;
+  static readonly HighwayRoomPathCost: number = RoomPathCosts.Highway;
+  static readonly NeutralRoomPathCost: number = RoomPathCosts.Neutral;
+  static readonly AllyRoomPathCost: number = RoomPathCosts.Ally;
+  static readonly RivalRoomPathCost: number = RoomPathCosts.Rival;
+  static readonly NeverSeenRoomPathCost: number = RoomPathCosts.NeverSeen;
+  static readonly InvaderRoomPathCost: number = RoomPathCosts.Invader;
 
   // Must be supplied by derived roles.
   abstract GetNewCreepBody(room: Room): BodyPartConstant[];

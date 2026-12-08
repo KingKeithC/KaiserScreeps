@@ -10,6 +10,8 @@ export class Scout extends CreepRoleBase implements CreepRole {
   readonly roleName = 'Scout';
   readonly priority = 20;
 
+  static override readonly NeverSeenRoomPathCost = 1;
+
   RandomMoveRadius = 3;
   MaxSearchAttempts = 10;
   ScoutStuckRetargetTicks = 100;
@@ -28,7 +30,6 @@ export class Scout extends CreepRoleBase implements CreepRole {
 
   OnSpawn(creep: Creep): void {
     creep.notifyWhenAttacked(false);
-    creep.NeverSeenRoomPathCost = 1;
   }
 
   TickCreep(creep: Creep): void {
