@@ -37,6 +37,8 @@ export class Hauler extends CreepRoleBase implements CreepRole {
   }
 
   SelectNextTask(creep: Creep): CreepTask | null {
+    const haulerCount = creep.AssignedRoom.OwnedCreeps.filter(c => c.role.roleName === 'Hauler').length;
+
     // Store any non-energy resources first
     if (creep.HasNonEnergy) {
       const storeNonEnergy = Transfer.ToStorage(creep);
@@ -80,9 +82,13 @@ export class Hauler extends CreepRoleBase implements CreepRole {
       );
       if (linkReceiver) gather = Transfer.Gather(creep, [linkReceiver], { allowedRooms });
 
-      // Look for energy first, and then anything else
+      // Look for energy in our allowed rooms first
       gather ??= Transfer.Gather(creep, undefined, { resourceTypes: [RESOURCE_ENERGY], allowedRooms });
-      gather ??= Transfer.Gather(creep, undefined, { resourceTypes: RESOURCES_NON_ENERGY, allowedRooms });
+
+      // Then look for anything and everything in other allowed rooms
+      if (allowedRooms.length > 1 && haulerCount > 1)
+        gather ??= Transfer.Gather(creep, undefined, { resourceTypes: RESOURCES_NON_ENERGY });
+
       if (gather) return gather;
     }
 
