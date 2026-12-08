@@ -55,9 +55,9 @@ export abstract class TargetTask<Target extends Targetable> extends TaskBase imp
     return this.movementRange ?? (this.constructor as typeof TargetTask).minRangeToAct;
   }
 
-  private cachedTargetPosition?: RoomPosition;
+  // Not cached: a cached RoomPosition would be persisted to Memory as a plain object and lose its prototype.
   get targetPosition(): RoomPosition {
-    return (this.cachedTargetPosition ??= DeserializeRoomPosition(this.targetPos));
+    return DeserializeRoomPosition(this.targetPos);
   }
 
   protected movementResult(

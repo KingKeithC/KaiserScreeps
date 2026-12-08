@@ -65,7 +65,7 @@ export class Scout extends CreepRoleBase implements CreepRole {
     if (flaggedRoom) return this.AssignMove(creep, new Move(new RoomPosition(25, 25, flaggedRoom), 20));
 
     const newRoom = this.FindNearbyRandomRoom(creep);
-    if (newRoom) return this.AssignMove(creep, new Move(new RoomPosition(25, 25, newRoom), 40));
+    if (newRoom) return this.AssignMove(creep, new Move(new RoomPosition(25, 25, newRoom), 20));
     return null;
   }
 
