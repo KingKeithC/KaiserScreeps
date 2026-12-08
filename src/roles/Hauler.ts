@@ -100,6 +100,8 @@ export class Hauler extends CreepRoleBase implements CreepRole {
         { resourceTypes: [RESOURCE_ENERGY], allowedRooms },
       );
 
+      // gather ??= Transfer.RetrieveEnergyFromStorage(creep);
+
       // Then look for anything and everything in other allowed rooms
       if (allowedRooms.length > 1 && haulerCount > 1)
         gather ??= Transfer.Gather(creep, undefined, false, { resourceTypes: RESOURCES_NON_ENERGY });

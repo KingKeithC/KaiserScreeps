@@ -293,13 +293,17 @@ export class Transfer extends TargetTask<ResourceContainer> {
     options.allowedRooms ??= collector.colony.FlatMapOverWorkableRooms(room => [room.name]);
     if (!includeStorage) options.excludeStructureTypes ??= [STRUCTURE_STORAGE];
 
-    if (candidates.length === 0)
+    if (candidates.length === 0) {
       // Populate default candidates from the workable area
       for (const [source, _s] of collector.colony.Logistics.Sources(
         options.allowedRooms,
         (options.resourceTypes ??= RESOURCES_ALL),
       ))
         candidates.push(source);
+
+      // Also include storage structures from the assigned room if allowed
+      if (includeStorage) candidates.push(...collector.colony.Storage(collector.AssignedRoom));
+    }
 
     if (candidates.length === 0) {
       collector.log.warn('No collection candidates found for Gather task.', { transferOptions: options });
