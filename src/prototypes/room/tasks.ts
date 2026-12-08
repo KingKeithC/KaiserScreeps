@@ -8,7 +8,7 @@ import { AssignedTasksWithEntity, DeserializeRoomPosition, Filters, TasksOfEntit
 declare global {
   interface Room {
     readonly AssignedCreeps: Creep[];
-    readonly UnworkedClaims: Room['name'][];
+    readonly ClaimTask: Claim | null;
     GetAssignedCreepsOfRole(...roleNames: CreepRole['roleName'][]): Creep[];
     GetAssignedCreepsOfRoleGroup(roleGroupName: CreepRole['groupName']): Creep[];
     /** Pass `excluding` to omit a creep's own (possibly just-completed) task from the results. */
@@ -38,18 +38,12 @@ Object.defineProperties(Room.prototype, {
       ));
     },
   },
-  UnworkedClaims: {
+  ClaimTask: {
     configurable: true,
-    get(this: Room): Room['name'][] {
-      const unworked = new Set<string>();
-      this.ClaimedNearby.forEach(rn => unworked.add(rn));
-      this.colony
-        .GetClaimFlags()
-        .filter(flag => Game.map.getRoomLinearDistance(flag.pos.roomName, this.name) === 1)
-        .forEach(flag => unworked.add(flag.pos.roomName));
-      for (const [_c, claimTask] of this.colony.AssignedTasksWithCreep(Claim))
-        unworked.delete(claimTask.targetRoomPosition.roomName);
-      return Array.from(unworked.values());
+    get(this: Room): Claim | null {
+      const state = this.TickCache;
+      if (state.claimTask === undefined) state.claimTask = Claim.ForRoom(this);
+      return state.claimTask;
     },
   },
 });

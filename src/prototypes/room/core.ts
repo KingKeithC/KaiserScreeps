@@ -1,10 +1,15 @@
 import type { Colony } from 'Colony';
+import type { Claim } from 'tasks/Claim';
 import { Logger } from 'utils/Logger';
 import { RefreshRoomSnapshot } from 'utils/RoomUtils';
 
 declare const global: { Colony: Colony };
 
 declare global {
+  interface RoomMemory {
+    claimTask?: Claim | null;
+  }
+
   interface Room {
     readonly colony: Colony;
     readonly log: Logger<Room>;
@@ -46,6 +51,9 @@ Room.prototype.StartOfTick = function (this: Room): void {
 Room.prototype.EndOfTick = function (this: Room): void {
   // Delete stale cost matrices
   if (this.CostMatrixIsStale) this.ClearStructureDependentData();
+
+  // Persist the claim so claimers can reach this room while it is not visible.
+  this.memory.claimTask = this.ClaimTask ?? undefined;
 };
 
 Room.prototype.Main = function (this: Room): void {

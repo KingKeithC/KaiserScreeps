@@ -41,12 +41,43 @@ export class Scout extends CreepRoleBase implements CreepRole {
       });
 
     RefreshRoomSnapshot(this.colony.ScoutInterval, creep.room, creep.memory.room);
+    this.RefreshClaimTask(creep.room);
+  }
+
+  // Reading the getter generates the room's claim task; EndOfTick saves it to memory.
+  RefreshClaimTask(room: Room): void {
+    void room.ClaimTask;
   }
 
   SelectNextTask(creep: Creep): CreepTask | null {
+    const flaggedRoom = this.FindUnclaimedFlaggedRoom(creep);
+    if (flaggedRoom) return new Move(new RoomPosition(25, 25, flaggedRoom), 20);
+
     const newRoom = this.FindNearbyRandomRoom(creep);
     if (newRoom) return new Move(new RoomPosition(25, 25, newRoom), 40);
     return null;
+  }
+
+  // Nearest invisible claim-flagged room with no saved claim task and not recently scouted.
+  FindUnclaimedFlaggedRoom(creep: Creep): string | null {
+    let nearest: string | null = null;
+    let nearestDist = Infinity;
+    for (const flag of this.colony.GetClaimFlags()) {
+      const roomName = flag.pos.roomName;
+      if (roomName in Game.rooms) continue;
+
+      const roomMemory = Memory.rooms[roomName];
+      if (roomMemory?.claimTask) continue;
+      const lastSeen = roomMemory?.lastVisited;
+      if (lastSeen && Game.time - lastSeen < this.colony.ScoutInterval) continue;
+
+      const dist = Game.map.getRoomLinearDistance(creep.room.name, roomName);
+      if (dist < nearestDist) {
+        nearest = roomName;
+        nearestDist = dist;
+      }
+    }
+    return nearest;
   }
 
   FindNearbyRandomRoom(creep: Creep): string | null {

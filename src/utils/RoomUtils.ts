@@ -192,7 +192,7 @@ export function RefreshRoomSnapshot(ttl: number, room: Room, scoutOrigin?: strin
 
   // Do the actual refresh
   delete room.memory.lastVisited;
-  delete room.memory.hasController;
+  delete room.memory.controllerId;
   delete room.memory.numberOfSources;
   delete room.memory.mines;
   delete room.memory.status;

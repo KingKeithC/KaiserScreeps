@@ -1,3 +1,4 @@
+import type { Claim } from 'tasks/Claim';
 import type { CreepRole } from 'types/roles';
 import type { MiningPosition, RoomOrName } from 'types/room';
 import type { Logger } from 'utils/Logger';
@@ -36,6 +37,7 @@ export interface RoomTickCache extends TickCacheBase {
   claimFlags?: Flag[];
   tryToClaim?: boolean;
   tryToReserve?: boolean;
+  claimTask?: Claim | null;
 }
 
 declare global {

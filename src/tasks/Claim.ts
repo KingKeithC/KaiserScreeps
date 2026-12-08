@@ -18,6 +18,14 @@ export class Claim extends TargetTask<StructureController> {
     super(controller, 1);
   }
 
+  /** The claim on a room's controller, or null if the room is not an active claim target. */
+  public static ForRoom(room: Room): Claim | null {
+    const controller = room.controller;
+    if (!controller || controller.my) return null;
+    if (room.ClaimFlags.length === 0 && !room.colony.AllClaimedNearby.has(room.name)) return null;
+    return new Claim(controller, room.TryToClaim);
+  }
+
   isCreepAbleToContinue(): boolean {
     return true; // If a claimer is a alive, then it's good to go
   }

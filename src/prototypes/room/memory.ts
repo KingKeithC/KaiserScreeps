@@ -5,7 +5,7 @@ import type { ControllerSignText, DepositInfo, HostileInfo, MineralInfo, MiningP
 declare global {
   interface RoomMemory {
     lastVisited?: Game['time'];
-    hasController?: boolean;
+    controllerId?: StructureController['id'];
     numberOfSources?: number;
     status?: RoomStatus;
     describeExits?: Partial<Record<ExitKey, Room['name']>> | null;
@@ -41,9 +41,10 @@ declare global {
 
   interface Room {
     readonly ControllerSign: ControllerSignText | undefined;
+    readonly HasController: boolean;
+    readonly ControllerId: RoomMemory['controllerId'];
     Mines: NonNullable<RoomMemory['mines']>;
     LastVisited: RoomMemory['lastVisited'];
-    HasController: NonNullable<RoomMemory['hasController']>;
     NumberOfSources: NonNullable<RoomMemory['numberOfSources']>;
     Status: NonNullable<RoomMemory['status']>;
     DescribeExits: RoomMemory['describeExits'];
@@ -104,11 +105,14 @@ Object.defineProperties(Room.prototype, {
   },
   HasController: {
     configurable: true,
-    get(this: Room): RoomMemory['hasController'] {
-      return (this.memory.hasController ??= this.controller !== undefined);
+    get(this: Room): Room['HasController'] {
+      return this.ControllerId !== undefined;
     },
-    set(this: Room, value: RoomMemory['hasController']) {
-      this.memory.hasController = value;
+  },
+  ControllerId: {
+    configurable: true,
+    get(this: Room): RoomMemory['controllerId'] {
+      return (this.memory.controllerId ??= this.controller?.id);
     },
   },
   NumberOfSources: {

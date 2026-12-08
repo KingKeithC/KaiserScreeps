@@ -101,25 +101,18 @@ async function run(opts = {}) {
 
     // Fetch the inital state of the world from our bot's POV
     const initialState = world.evalInBot(
-      `JSON.stringify({ rooms: Object.keys(Game.rooms), flags: Object.keys(Game.flags), unworkedClaims: (Colony.Rooms.get('${ORIGIN}').UnworkedClaims) })`,
+      `JSON.stringify({ rooms: Object.keys(Game.rooms), flags: Object.keys(Game.flags) })`,
       USERNAME,
     );
     await world.tick(1);
     exportDiagnostics('room-claiming', world.report);
     assertBotWorked(world.report);
-    const { rooms, flags, unworkedClaims } = await initialState;
+    const { rooms, flags } = await initialState;
 
     // Ensure we can see each flag
     for (const flag of [ORIGIN_FLAG, ...CLAIMABLE_FLAGS]) {
       assert.ok(flags.includes(flag), `${flag} should be in Game.flags`);
     }
-
-    // Ensure the flagged rooms are in the list of unworked claims
-    assert.deepEqual(
-      [...unworkedClaims].sort(),
-      [...CLAIMABLE_ROOMS].sort(),
-      'the colony should have one unworked claim for each claim flag',
-    );
 
     // Ensure we only have visibility on the origin room
     assert.deepEqual(rooms, [ORIGIN], 'only the origin room should be visible at the start of the scenario');
